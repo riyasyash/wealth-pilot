@@ -1,0 +1,266 @@
+import logging
+import time
+from dataclasses import dataclass
+from typing import Any
+from copy import deepcopy
+
+import litellm
+from tenacity import (
+    retry,
+    retry_if_exception,
+    stop_after_attempt,
+    wait_exponential,
+)
+
+from app.core.config import LLMConfig
+
+logger = logging.getLogger(__name__)
+
+MAX_ATTEMPTS = 3
+
+
+def is_daily_quota_exceeded(exc: BaseException) -> bool:
+    message = str(exc).lower()
+
+    return any(
+        indicator in message
+        for indicator in (
+            "generaterequestsperdayperprojectpermodel",
+            "generate_content_free_tier_requests",
+            "requests per day limit exceeded",
+        )
+    )
+
+
+def is_transient_error(exc: BaseException) -> bool:
+    if is_daily_quota_exceeded(exc):
+        return False
+
+    return isinstance(
+        exc,
+        (
+            litellm.ServiceUnavailableError,
+            litellm.RateLimitError,
+            litellm.Timeout,
+        ),
+    )
+
+
+def get_status_code(exc: BaseException) -> int | None:
+    """Extract an HTTP status code when the provider exception exposes one."""
+    for attribute in ("status_code", "status", "http_status"):
+        value = getattr(exc, attribute, None)
+        if isinstance(value, int):
+            return value
+    return None
+
+
+def record_attempt(retry_state) -> None:
+    """Attach the latest attempt number to the exception."""
+    if retry_state.outcome and retry_state.outcome.failed:
+        exc = retry_state.outcome.exception()
+        if exc is not None:
+            exc._llm_attempts = retry_state.attempt_number
+
+
+def log_retry(retry_state) -> None:
+    exc = retry_state.outcome.exception()
+
+    logger.warning(
+        "Retrying LLM request: model=%s attempt=%d/%d error_type=%s " "status_code=%s",
+        retry_state.kwargs.get("model", "unknown"),
+        retry_state.attempt_number,
+        MAX_ATTEMPTS,
+        type(exc).__name__ if exc else "unknown",
+        get_status_code(exc) if exc else None,
+    )
+
+
+def normalize_json_schema(schema: dict) -> dict:
+    """
+    Normalize Pydantic JSON Schema for gateway compatibility.
+
+    Domain constraints remain enforced by Pydantic after generation.
+    """
+    if isinstance(schema, list):
+        return [normalize_json_schema(item) for item in schema]
+
+    if not isinstance(schema, dict):
+        return schema
+
+    normalized = {}
+
+    for key, value in schema.items():
+        # The gateway's structured-output implementation rejects this.
+        if key == "exclusiveMinimum":
+            continue
+
+        normalized[key] = normalize_json_schema(value)
+
+    properties = normalized.get("properties")
+
+    if isinstance(properties, dict):
+        normalized["required"] = list(properties.keys())
+        normalized["additionalProperties"] = False
+
+    return normalized
+
+
+class LLMClientError(Exception):
+    """Raised when an LLM request fails or returns an unusable response."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        model: str | None = None,
+        provider_error_type: str | None = None,
+        status_code: int | None = None,
+        attempts: int = 1,
+        retryable: bool = False,
+    ):
+        super().__init__(message)
+        self.model = model
+        self.provider_error_type = provider_error_type
+        self.status_code = status_code
+        self.attempts = attempts
+        self.retryable = retryable
+
+
+@dataclass(frozen=True)
+class LLMResult:
+    content: str
+    model: str
+    prompt_tokens: int | None
+    completion_tokens: int | None
+    latency_ms: float
+    finish_reason: str | None
+
+
+class LLMClient:
+    def __init__(self, config: LLMConfig):
+        self.config = config
+
+    @retry(
+        retry=retry_if_exception(is_transient_error),
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=2, max=8),
+        before_sleep=log_retry,
+        reraise=True,
+    )
+    def _call_provider(self, **kwargs):
+        return litellm.completion(**kwargs)
+
+    def complete(
+        self,
+        messages: list[dict[str, str]],
+        response_format: Any | None = None,
+    ) -> LLMResult:
+        start = time.perf_counter()
+        if response_format and response_format.get("type") == "json_schema":
+            response_format = deepcopy(response_format)
+
+            json_schema = response_format.get("json_schema", {})
+            schema = json_schema.get("schema")
+
+            if schema:
+                json_schema["schema"] = normalize_json_schema(schema)
+        model = self.config.model
+
+        if self.config.llm_mode == "gateway":
+            model = f"openai/{model}"
+        kwargs = {
+            "model": model,
+            "messages": messages,
+            "max_tokens": self.config.max_tokens,
+            "timeout": self.config.timeout,
+        }
+        if self.config.llm_mode == "gateway" or not self.config.model.startswith(
+            "gemini/"
+        ):
+            kwargs["temperature"] = self.config.temperature
+        if self.config.api_key:
+            kwargs["api_key"] = self.config.api_key
+
+        if self.config.api_base:
+            kwargs["api_base"] = self.config.api_base
+
+        if response_format is not None:
+            kwargs["response_format"] = response_format
+
+        try:
+            response = self._call_provider(**kwargs)
+
+            choice = response.choices[0]
+            message = choice.message
+            content = message.content
+
+            if not isinstance(content, str) or not content.strip():
+                finish_reason = getattr(choice, "finish_reason", None)
+
+                if finish_reason == "length":
+                    raise LLMClientError(
+                        f"LLM output token limit reached: model={self.config.model}",
+                        model=self.config.model,
+                    )
+
+                raise LLMClientError(
+                    f"LLM returned empty or non-text content: "
+                    f"model={self.config.model}",
+                    model=self.config.model,
+                )
+
+            usage = getattr(response, "usage", None)
+            choice = response.choices[0]
+
+            return LLMResult(
+                content=content,
+                model=getattr(response, "model", self.config.model),
+                prompt_tokens=getattr(usage, "prompt_tokens", None),
+                completion_tokens=getattr(usage, "completion_tokens", None),
+                latency_ms=(time.perf_counter() - start) * 1000,
+                finish_reason=getattr(choice, "finish_reason", None),
+            )
+
+        except LLMClientError:
+            raise
+
+        except Exception as exc:
+            attempts = getattr(exc, "_llm_attempts", 1)
+            status_code = get_status_code(exc)
+            retryable = is_transient_error(exc)
+
+            logger.exception(
+                "LLM request failed: model=%s attempts=%d "
+                "provider_error_type=%s status_code=%s retryable=%s",
+                self.config.model,
+                attempts,
+                type(exc).__name__,
+                status_code,
+                retryable,
+            )
+
+            provider_message = str(exc)
+
+            logger.exception(
+                "LLM request failed: model=%s attempts=%d "
+                "provider_error_type=%s status_code=%s provider_message=%s",
+                self.config.model,
+                attempts,
+                type(exc).__name__,
+                status_code,
+                provider_message[:1000],
+            )
+
+            raise LLMClientError(
+                f"LLM request failed: model={self.config.model}, "
+                f"provider_error={type(exc).__name__}, "
+                f"status_code={status_code}, "
+                f"attempts={attempts}, "
+                f"details={provider_message[:1000]}",
+                model=self.config.model,
+                provider_error_type=type(exc).__name__,
+                status_code=status_code,
+                attempts=attempts,
+                retryable=retryable,
+            ) from exc

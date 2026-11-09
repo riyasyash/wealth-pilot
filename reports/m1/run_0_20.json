@@ -1,0 +1,1766 @@
+{
+  "dataset": "data/wealthpilot/intake/records.jsonl",
+  "offset": 0,
+  "limit": 20,
+  "summary": {
+    "total_records": 20,
+    "successful_records": 20,
+    "failed_records": 0,
+    "success_rate": 1.0,
+    "application_field_checks": 80,
+    "application_field_accuracy": 1.0,
+    "disclosed_financial_field_checks": 39,
+    "disclosed_financial_extraction_accuracy": 1.0,
+    "financial_abstention_checks": 120,
+    "financial_abstention_accuracy": 1.0,
+    "financial_fields_ambiguous": 1,
+    "mean_latency_ms": 3837.4318520945963,
+    "p50_latency_ms": 1428.7283334997483,
+    "p95_latency_ms": 11571.214124909602,
+    "mean_attempts": 1,
+    "status_distribution": {
+      "incomplete": 20
+    }
+  },
+  "results": [
+    {
+      "record_id": "WEALTHPILOT-00000",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Douglas Industries",
+          "actual": "Douglas Industries",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Auto Components",
+          "actual": "Sector.AUTO_COMPONENTS",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "1700000",
+          "actual": "1700000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "48",
+          "actual": "48",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "85000000",
+          "actual": "85000000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "ambiguous",
+          "scored": false,
+          "reason": "Field is mentioned, but exact comparison is unsafe",
+          "actual": "216"
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 2166.8851249851286,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00001",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Parker Enterprises",
+          "actual": "Parker Enterprises",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Logistics",
+          "actual": "Sector.LOGISTICS",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "12750000",
+          "actual": "12750000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "36",
+          "actual": "36",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "85000000",
+          "actual": "85000000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "69",
+          "actual": "69",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 11739.871000056155,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00002",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Jones Industries",
+          "actual": "Jones Industries",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Auto Components",
+          "actual": "Sector.AUTO_COMPONENTS",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "850000",
+          "actual": "850000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "24",
+          "actual": "24",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "49935000",
+          "actual": "49935000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "50",
+          "actual": "50",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 1471.9187919981778,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00003",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Anderson Exports",
+          "actual": "Anderson Exports",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Textiles",
+          "actual": "Sector.TEXTILES",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "12750000",
+          "actual": "12750000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "48",
+          "actual": "48",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "85000000",
+          "actual": "85000000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "6",
+          "actual": "6",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 1340.0984589243308,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00004",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Cannon Works",
+          "actual": "Cannon Works",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Textiles",
+          "actual": "Sector.TEXTILES",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "900000",
+          "actual": "900000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "24",
+          "actual": "24",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "9000000",
+          "actual": "9000000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "88",
+          "actual": "88",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 1263.7602919712663,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00005",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Smith Exports",
+          "actual": "Smith Exports",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Pharma Packaging",
+          "actual": "Sector.PHARMA_PACKAGING",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "1800000",
+          "actual": "1800000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "60",
+          "actual": "60",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "18000000",
+          "actual": "18000000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "110",
+          "actual": "110",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 1356.0715831117705,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00006",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Williams Exports",
+          "actual": "Williams Exports",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Retail Trade",
+          "actual": "Sector.RETAIL_TRADE",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "200000",
+          "actual": "200000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "24",
+          "actual": "24",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "1200000",
+          "actual": "1200000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "128",
+          "actual": "128",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 1310.5339580215514,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00007",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Weber Industries",
+          "actual": "Weber Industries",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Retail Trade",
+          "actual": "Sector.RETAIL_TRADE",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "900000",
+          "actual": "900000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "24",
+          "actual": "24",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "12499000",
+          "actual": "12499000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "156",
+          "actual": "156",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 4290.3606669278815,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00008",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Carter Works",
+          "actual": "Carter Works",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Light Engineering",
+          "actual": "Sector.LIGHT_ENGINEERING",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "6300000",
+          "actual": "6300000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "24",
+          "actual": "24",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "42000000",
+          "actual": "42000000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "201",
+          "actual": "201",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 1666.3321250816807,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00009",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Potter Works",
+          "actual": "Potter Works",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Light Engineering",
+          "actual": "Sector.LIGHT_ENGINEERING",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "200000",
+          "actual": "200000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "24",
+          "actual": "24",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "4500000",
+          "actual": "4500000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "54",
+          "actual": "54",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 1014.9056250229478,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00010",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Ramos Works",
+          "actual": "Ramos Works",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Textiles",
+          "actual": "Sector.TEXTILES",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "700000",
+          "actual": "700000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "60",
+          "actual": "60",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "19608000",
+          "actual": "19608000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "197",
+          "actual": "197",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 9257.43820797652,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00011",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Dalton Industries",
+          "actual": "Dalton Industries",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Textiles",
+          "actual": "Sector.TEXTILES",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "200000",
+          "actual": "200000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "60",
+          "actual": "60",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "1200000",
+          "actual": "1200000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "105",
+          "actual": "105",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 10341.204916941933,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00012",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Stein Traders",
+          "actual": "Stein Traders",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Retail Trade",
+          "actual": "Sector.RETAIL_TRADE",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "6300000",
+          "actual": "6300000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "36",
+          "actual": "36",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "42000000",
+          "actual": "42000000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "164",
+          "actual": "164",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 1272.6666670059785,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00013",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Smith Exports",
+          "actual": "Smith Exports",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Light Engineering",
+          "actual": "Sector.LIGHT_ENGINEERING",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "200000",
+          "actual": "200000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "48",
+          "actual": "48",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "10823000",
+          "actual": "10823000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "66",
+          "actual": "66",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 1191.428874968551,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00014",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Flynn Exports",
+          "actual": "Flynn Exports",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Textiles",
+          "actual": "Sector.TEXTILES",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "200000",
+          "actual": "200000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "24",
+          "actual": "24",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "4500000",
+          "actual": "4500000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "52",
+          "actual": "52",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 1385.5378750013188,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00015",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Fisher Traders",
+          "actual": "Fisher Traders",
+          "correct": true
+        },
+        "sector": {
+          "expected": "IT Services",
+          "actual": "Sector.IT_SERVICES",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "200000",
+          "actual": "200000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "72",
+          "actual": "72",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "1200000",
+          "actual": "1200000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "190",
+          "actual": "190",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 1061.9884169427678,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00016",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Wright Industries",
+          "actual": "Wright Industries",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Light Engineering",
+          "actual": "Sector.LIGHT_ENGINEERING",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "200000",
+          "actual": "200000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "60",
+          "actual": "60",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "1285000",
+          "actual": "1285000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "200",
+          "actual": "200",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 2679.9114160239697,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00017",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Gonzalez Industries",
+          "actual": "Gonzalez Industries",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Retail Trade",
+          "actual": "Sector.RETAIL_TRADE",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "350000",
+          "actual": "350000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "36",
+          "actual": "36",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "19152000",
+          "actual": "19152000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "92",
+          "actual": "92",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 9050.052708014846,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00018",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Williams Works",
+          "actual": "Williams Works",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Auto Components",
+          "actual": "Sector.AUTO_COMPONENTS",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "200000",
+          "actual": "200000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "36",
+          "actual": "36",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "1200000",
+          "actual": "1200000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "12",
+          "actual": "12",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 1316.4562080055475,
+      "attempts": 1,
+      "error": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00019",
+      "status": "incomplete",
+      "field_results": {
+        "business_name": {
+          "expected": "Hernandez Works",
+          "actual": "Hernandez Works",
+          "correct": true
+        },
+        "sector": {
+          "expected": "Food Processing",
+          "actual": "Sector.FOOD_PROCESSING",
+          "correct": true
+        },
+        "requested_amount_inr": {
+          "expected": "700000",
+          "actual": "700000",
+          "correct": true
+        },
+        "requested_tenor_months": {
+          "expected": "60",
+          "actual": "60",
+          "correct": true
+        }
+      },
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "18000000",
+          "actual": "18000000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "expected": "184",
+          "actual": "184",
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "expected": null,
+          "actual": "None",
+          "correct": true
+        }
+      },
+      "latency_ms": 11571.214124909602,
+      "attempts": 1,
+      "error": null
+    }
+  ]
+}

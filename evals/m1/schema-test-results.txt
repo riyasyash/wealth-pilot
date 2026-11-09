@@ -1,0 +1,39 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.15.0, pytest-9.2.0, pluggy-1.7.0 -- /Users/riyasyash/Documents/Workspace/hobby/WealthPilot/wealth-pilot/.venv/bin/python
+cachedir: .pytest_cache
+hypothesis profile 'default'
+rootdir: /Users/riyasyash/Documents/Workspace/hobby/WealthPilot/wealth-pilot
+configfile: pytest.ini (WARNING: ignoring pytest config in pyproject.toml!)
+testpaths: tests
+plugins: hypothesis-6.170.15, cov-7.1.0, mock-3.17.0
+collecting ... collected 17 items
+
+tests/test_schemas.py::test_valid_application PASSED                     [  5%]
+tests/test_schemas.py::test_invalid_loan_values_are_rejected[-1700000-requested_amount_inr] PASSED [ 11%]
+tests/test_schemas.py::test_invalid_loan_values_are_rejected[purpose-abc] PASSED [ 17%]
+tests/test_schemas.py::test_invalid_loan_values_are_rejected[0-requested_tenor_months] PASSED [ 23%]
+tests/test_schemas.py::test_invalid_loan_values_are_rejected[application_id-ABC-1-123] PASSED [ 29%]
+tests/test_schemas.py::test_invalid_loan_values_are_rejected[ABC-1-123-applicant_id] PASSED [ 35%]
+tests/test_schemas.py::test_invalid_loan_application_ids_are_rejected PASSED [ 41%]
+tests/test_schemas.py::test_ebitda_cannot_exceed_revenue PASSED          [ 47%]
+tests/test_schemas.py::test_invalid_financial_values_are_rejected[annual_revenue_inr--1000] PASSED [ 52%]
+tests/test_schemas.py::test_invalid_financial_values_are_rejected[annual_revenue_inr-0] PASSED [ 58%]
+tests/test_schemas.py::test_invalid_financial_values_are_rejected[existing_debt_inr--100] PASSED [ 64%]
+tests/test_schemas.py::test_invalid_financial_values_are_rejected[months_operating--1] PASSED [ 70%]
+tests/test_schemas.py::test_invalid_financial_values_are_rejected[500000-ebitda_inr] PASSED [ 76%]
+tests/test_schemas.py::test_invalid_financial_values_are_rejected[annual_revenue_inr-400000] PASSED [ 82%]
+tests/test_schemas.py::test_invalid_financial_values_are_rejected[1000000-annual_revenue_inr] PASSED [ 88%]
+tests/test_schemas.py::test_invalid_financial_values_are_rejected[100000-existing_debt_inr] PASSED [ 94%]
+tests/test_schemas.py::test_ebitda_equal_to_revenue_is_valid PASSED      [100%]
+
+================================ tests coverage ================================
+_______________ coverage: platform darwin, python 3.15.0-final-0 _______________
+
+Name                     Stmts   Miss Branch BrPart  Cover   Missing
+--------------------------------------------------------------------
+app/domain/__init__.py       0      0      0      0   100%
+app/domain/models.py        56      0      4      0   100%
+--------------------------------------------------------------------
+TOTAL                       56      0      4      0   100%
+Required test coverage of 80.0% reached. Total coverage: 100.00%
+============================== 17 passed in 0.23s ==============================
