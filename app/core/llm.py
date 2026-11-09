@@ -145,6 +145,7 @@ class LLMResult:
     finish_reason: str | None
     cost_usd: float | None = None
     tool_calls: tuple[LLMToolCall, ...] = ()
+    reasoning_content: Any | None = None
 
 
 def _read_field(value: Any, field: str, default=None):
@@ -252,18 +253,31 @@ class LLMClient:
             kwargs["tool_choice"] = tool_choice
 
         try:
+            logger.info(
+                "LLM request diagnostics: model=%s messages=%d "
+                "prompt_chars=%d tools=%d tool_names=%s "
+                "max_tokens=%d",
+                model,
+                len(messages),
+                sum(len(str(message.get("content") or "")) for message in messages),
+                len(tools or []),
+                [tool["function"]["name"] for tool in (tools or [])],
+                self.config.max_tokens,
+            )
             response = self._call_provider(**kwargs)
 
             choice = response.choices[0]
             message = choice.message
+            
             content = message.content
             tool_calls = _parse_tool_calls(message)
+            reasoning_content = _read_field(message, "reasoning_content")
 
             if not isinstance(content, str) or not content.strip():
                 content = None
 
             if content is None and not tool_calls:
-                finish_reason = getattr(choice, "finish_reason", None)
+                finish_reason = _read_field(choice, "finish_reason")
 
                 if finish_reason == "length":
                     raise LLMClientError(
@@ -273,7 +287,8 @@ class LLMClient:
 
                 raise LLMClientError(
                     f"LLM returned empty or non-text content: "
-                    f"model={self.config.model}",
+                    f"model={self.config.model}, "
+                    f"finish_reason={finish_reason}",
                     model=self.config.model,
                 )
 
@@ -311,6 +326,7 @@ class LLMClient:
                 finish_reason=getattr(choice, "finish_reason", None),
                 cost_usd=cost_usd,
                 tool_calls=tool_calls,
+                reasoning_content=reasoning_content,
             )
 
         except LLMClientError:
@@ -320,17 +336,6 @@ class LLMClient:
             attempts = getattr(exc, "_llm_attempts", 1)
             status_code = get_status_code(exc)
             retryable = is_transient_error(exc)
-
-            logger.exception(
-                "LLM request failed: model=%s attempts=%d "
-                "provider_error_type=%s status_code=%s retryable=%s",
-                self.config.model,
-                attempts,
-                type(exc).__name__,
-                status_code,
-                retryable,
-            )
-
             provider_message = str(exc)
 
             logger.exception(

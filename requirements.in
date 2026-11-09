@@ -1,4 +1,4 @@
-litellm
+litellm[proxy]
 pydantic
 python-dotenv
 tenacity

@@ -121,3 +121,14 @@ def test_underwriting_request_rejects_negative_export_receivables():
 
     with pytest.raises(ValidationError):
         UnderwritingRequest.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    "value", [Decimal("NaN"), Decimal("Infinity"), Decimal("-Infinity")]
+)
+def test_underwriting_request_rejects_non_finite_export_receivables(value):
+    payload = valid_request()
+    payload["export_receivables_usd"] = value
+
+    with pytest.raises(ValidationError):
+        UnderwritingRequest.model_validate(payload)

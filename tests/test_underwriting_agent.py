@@ -49,7 +49,7 @@ def valid_bureau_report(**overrides):
     return CreditBureauReport.model_validate(payload)
 
 
-def llm_result(*, content=None, tool_calls=()):
+def llm_result(*, content=None, tool_calls=(), reasoning_content=None):
     return LLMResult(
         content=content,
         model="test-model",
@@ -58,6 +58,7 @@ def llm_result(*, content=None, tool_calls=()):
         latency_ms=1.0,
         finish_reason="tool_calls" if tool_calls else "stop",
         tool_calls=tuple(tool_calls),
+        reasoning_content=reasoning_content,
     )
 
 
@@ -101,7 +102,16 @@ def test_agent_returns_validated_risk_analysis_without_tool_calls():
 
     assert result.risk_level == "medium"
     assert len(llm.calls) == 1
-    assert len(llm.calls[0]["kwargs"]["tools"]) == 5
+    assert len(llm.calls[0]["kwargs"]["tools"]) == 4
+    tool_names = {tool["function"]["name"] for tool in llm.calls[0]["kwargs"]["tools"]}
+
+    assert "convert_currency" not in tool_names
+    assert tool_names == {
+        "calculate_dscr",
+        "calculate_loan_interest",
+        "get_credit_bureau_report",
+        "get_bank_statement_analysis",
+    }
     assert llm.calls[0]["kwargs"]["tool_choice"] == "auto"
     assert len(result.policy_checks) == 10
 
@@ -402,6 +412,7 @@ def test_policy_findings_are_included_in_llm_context():
     assert "MIN_DSCR" in prompt
     assert "REVENUE_VERIFICATION" in prompt
 
+
 def test_agent_accepts_evidence_from_successful_tool_execution(monkeypatch):
     def fake_calculate_dscr(args):
         return {
@@ -438,10 +449,12 @@ def test_agent_accepts_evidence_from_successful_tool_execution(monkeypatch):
         }
     ]
 
-    llm = FakeLLM([
-        llm_result(tool_calls=[call]),
-        llm_result(content=json.dumps(analysis)),
-    ])
+    llm = FakeLLM(
+        [
+            llm_result(tool_calls=[call]),
+            llm_result(content=json.dumps(analysis)),
+        ]
+    )
 
     agent = UnderwritingAgent(
         llm,
@@ -467,9 +480,7 @@ def test_agent_rejects_evidence_for_unexecuted_tool_call():
         }
     ]
 
-    llm = FakeLLM([
-        llm_result(content=json.dumps(analysis))
-    ])
+    llm = FakeLLM([llm_result(content=json.dumps(analysis))])
 
     agent = UnderwritingAgent(
         llm,
@@ -516,10 +527,12 @@ def test_agent_rejects_evidence_for_nonexistent_field(monkeypatch):
         }
     ]
 
-    llm = FakeLLM([
-        llm_result(tool_calls=[call]),
-        llm_result(content=json.dumps(analysis)),
-    ])
+    llm = FakeLLM(
+        [
+            llm_result(tool_calls=[call]),
+            llm_result(content=json.dumps(analysis)),
+        ]
+    )
 
     agent = UnderwritingAgent(
         llm,
@@ -566,10 +579,12 @@ def test_agent_rejects_tool_name_mismatch(monkeypatch):
         }
     ]
 
-    llm = FakeLLM([
-        llm_result(tool_calls=[call]),
-        llm_result(content=json.dumps(analysis)),
-    ])
+    llm = FakeLLM(
+        [
+            llm_result(tool_calls=[call]),
+            llm_result(content=json.dumps(analysis)),
+        ]
+    )
 
     agent = UnderwritingAgent(
         llm,
@@ -616,10 +631,12 @@ def test_agent_replaces_llm_fabricated_finding_with_actual_value(monkeypatch):
         }
     ]
 
-    llm = FakeLLM([
-        llm_result(tool_calls=[call]),
-        llm_result(content=json.dumps(analysis)),
-    ])
+    llm = FakeLLM(
+        [
+            llm_result(tool_calls=[call]),
+            llm_result(content=json.dumps(analysis)),
+        ]
+    )
 
     agent = UnderwritingAgent(
         llm,
@@ -630,3 +647,111 @@ def test_agent_replaces_llm_fabricated_finding_with_actual_value(monkeypatch):
 
     assert result.evidence[0].finding == 'dscr = "1.35"'
     assert "9.99" not in result.evidence[0].finding
+
+
+def test_agent_preserves_reasoning_content_across_tool_rounds(monkeypatch):
+    def fake_calculate_dscr(args):
+        return {
+            "dscr": "1.35",
+            "currency": "INR",
+        }
+
+    monkeypatch.setattr(
+        financial,
+        "calculate_dscr",
+        fake_calculate_dscr,
+    )
+
+    call = LLMToolCall(
+        id="call_dscr_reasoning",
+        name="calculate_dscr",
+        arguments=json.dumps(
+            {
+                "ebitda_inr": "2633000",
+                "existing_annual_debt_service_inr": "296000",
+                "proposed_loan_amount_inr": "900000",
+                "tenor_months": 36,
+            }
+        ),
+    )
+
+    reasoning = "opaque-provider-reasoning-metadata"
+
+    llm = FakeLLM(
+        [
+            llm_result(
+                tool_calls=[call],
+                reasoning_content=reasoning,
+            ),
+            llm_result(content=VALID_ANALYSIS),
+        ]
+    )
+
+    agent = UnderwritingAgent(llm)
+    agent.analyze(valid_request())
+
+    second_round_messages = llm.calls[1]["messages"]
+
+    assistant_message = next(
+        message
+        for message in second_round_messages
+        if message["role"] == "assistant" and message.get("tool_calls")
+    )
+
+    assert assistant_message["reasoning_content"] == reasoning
+
+
+def test_resolve_evidence_path_without_data_prefix():
+    data = {"dscr": "1.7914"}
+
+    assert UnderwritingAgent._resolve_evidence_path(data, "dscr") == "1.7914"
+
+
+def test_resolve_evidence_path_with_data_prefix():
+    data = {"dscr": "1.7914"}
+
+    assert UnderwritingAgent._resolve_evidence_path(data, "data.dscr") == "1.7914"
+
+
+def test_resolve_evidence_path_rejects_unknown_field():
+    data = {"dscr": "1.7914"}
+
+    with pytest.raises(UnderwritingAgentError):
+        UnderwritingAgent._resolve_evidence_path(data, "data.nonexistent")
+
+
+def test_resolve_evidence_path_supports_bracket_list_index():
+    data = {
+        "data_quality_notes": [
+            "First note",
+            "Second note",
+            "Third note",
+        ]
+    }
+
+    assert (
+        UnderwritingAgent._resolve_evidence_path(data, "data.data_quality_notes[2]")
+        == "Third note"
+    )
+
+
+def test_resolve_evidence_path_supports_dot_list_index():
+    data = {
+        "data_quality_notes": [
+            "First note",
+            "Second note",
+            "Third note",
+        ]
+    }
+
+    assert (
+        UnderwritingAgent._resolve_evidence_path(data, "data.data_quality_notes.2")
+        == "Third note"
+    )
+
+
+def test_resolve_evidence_path_rejects_out_of_range_index():
+    data = {"data_quality_notes": ["First note"]}
+
+    with pytest.raises(UnderwritingAgentError):
+        UnderwritingAgent._resolve_evidence_path(data, "data.data_quality_notes[2]")

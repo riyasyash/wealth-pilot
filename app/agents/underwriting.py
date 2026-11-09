@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from collections.abc import Callable
 
 from app.core.llm import LLMClient, LLMClientError
@@ -72,14 +73,52 @@ class UnderwritingAgent:
         tool_schemas = self.registry.get_tool_schemas()
         executed_tool_calls = 0
         executed_tool_results = {}
+        required_tool_names = {
+            "calculate_dscr",
+            "calculate_loan_interest",
+            "get_credit_bureau_report",
+            "get_bank_statement_analysis",
+        }
+
+        if request.export_receivables_usd > 0:
+            required_tool_names.add("convert_currency")
 
         for round_number in range(1, self.max_rounds + 1):
             try:
-                response = self.llm.complete(
-                    messages,
-                    tools=tool_schemas,
-                    tool_choice="auto",
-                )
+                completed_tool_names = {
+                    execution["tool_name"]
+                    for execution in executed_tool_results.values()
+                }
+
+                pending_tool_names = required_tool_names - completed_tool_names
+
+                available_tools = [
+                    schema
+                    for schema in tool_schemas
+                    if schema["function"]["name"] in pending_tool_names
+                ]
+
+                if available_tools:
+                    response = self.llm.complete(
+                        messages,
+                        tools=available_tools,
+                        tool_choice="auto",
+                    )
+                else:
+                    messages.append(
+                        {
+                            "role": "user",
+                            "content": self._build_evidence_manifest(
+                                executed_tool_results
+                            ),
+                        }
+                    )
+
+                    response = self.llm.complete(
+                        messages,
+                        response_format=_risk_analysis_response_format(),
+                    )
+
             except LLMClientError:
                 raise
             except Exception as exc:
@@ -95,23 +134,28 @@ class UnderwritingAgent:
             tool_calls = response.tool_calls or ()
 
             if tool_calls:
-                messages.append(
-                    {
-                        "role": "assistant",
-                        "content": response.content,
-                        "tool_calls": [
-                            {
-                                "id": call.id,
-                                "type": "function",
-                                "function": {
-                                    "name": call.name,
-                                    "arguments": call.arguments,
-                                },
-                            }
-                            for call in tool_calls
-                        ],
-                    }
-                )
+                assistant_message = {
+                    "role": "assistant",
+                    "content": response.content,
+                    "tool_calls": [
+                        {
+                            "id": call.id,
+                            "type": "function",
+                            "function": {
+                                "name": call.name,
+                                "arguments": call.arguments,
+                            },
+                        }
+                        for call in tool_calls
+                    ],
+                }
+
+                # Some reasoning models require this metadata to be replayed
+                # alongside their previous assistant tool-call message.
+                if response.reasoning_content is not None:
+                    assistant_message["reasoning_content"] = response.reasoning_content
+
+                messages.append(assistant_message)
 
                 for call in tool_calls:
                     if executed_tool_calls >= self.max_tool_calls:
@@ -159,7 +203,8 @@ class UnderwritingAgent:
                 )
 
             try:
-                analysis = RiskAnalysis.model_validate_json(response.content)
+                json_content = extract_json_object(response.content)
+                analysis = RiskAnalysis.model_validate_json(json_content)
             except Exception as exc:
                 logger.warning(
                     "Underwriting final response validation failed: "
@@ -290,6 +335,19 @@ class UnderwritingAgent:
     def _resolve_evidence_path(data, path: str):
         """Resolve a dot-separated path inside a successful tool result."""
 
+        # Normalize list indexes: records[0] -> records.0
+        path = re.sub(r"\[(\d+)\]", r".\1", path)
+
+        # Reject unsupported or malformed bracket expressions.
+        if "[" in path or "]" in path:
+            raise UnderwritingAgentError(
+                "The model cited an invalid evidence field path."
+            )
+
+        # Accept paths relative to either the envelope or inner data.
+        if path.startswith("data."):
+            path = path.removeprefix("data.")
+
         parts = path.split(".")
 
         if not parts or any(not part for part in parts):
@@ -335,6 +393,14 @@ class UnderwritingAgent:
             execution = executed_tool_results.get(item.tool_call_id)
 
             if execution is None:
+                logger.warning(
+                    "Invalid evidence reference: tool_call_id=%s tool_name=%s "
+                    "source=%s available_tool_call_ids=%s",
+                    item.tool_call_id,
+                    item.tool_name,
+                    item.source,
+                    list(executed_tool_results.keys()),
+                )
                 raise UnderwritingAgentError(
                     "The model cited a tool call that was not successfully executed."
                 )
@@ -358,3 +424,73 @@ class UnderwritingAgent:
             validated.append(item.model_copy(update={"finding": canonical_finding}))
 
         return validated
+
+    @staticmethod
+    def _build_evidence_manifest(executed_tool_results: dict) -> str:
+        manifest = [
+            {
+                "tool_call_id": tool_call_id,
+                "tool_name": execution["tool_name"],
+            }
+            for tool_call_id, execution in executed_tool_results.items()
+        ]
+
+        return (
+            "EVIDENCE REFERENCE MANIFEST\n"
+            "The following are the ONLY successful tool executions that may be cited.\n"
+            "Use the exact tool_call_id and matching tool_name shown below.\n"
+            "The source must be a field path in that execution's returned data "
+            "from the preceding tool messages.\n"
+            "Never create, modify, or guess an ID.\n"
+            "If a finding cannot be tied to one of these executions, do not cite it.\n\n"
+            f"{json.dumps(manifest, indent=2)}"
+        )
+
+
+def extract_json_object(content: str) -> str:
+    """Extract a JSON object from raw JSON or a Markdown code fence."""
+
+    content = content.strip()
+
+    fenced = re.fullmatch(
+        r"```(?:json)?\s*(.*?)\s*```",
+        content,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+
+    if fenced:
+        content = fenced.group(1).strip()
+
+    start = content.find("{")
+    end = content.rfind("}")
+
+    if start == -1 or end == -1 or end <= start:
+        raise ValueError("No complete JSON object found in model response")
+
+    return content[start : end + 1]
+
+
+def _risk_analysis_response_format() -> dict:
+    schema = RiskAnalysis.model_json_schema()
+
+    # Policy checks are application-generated.
+    # The model must never generate authoritative policy findings.
+    schema["properties"].pop("policy_checks", None)
+
+    if "required" in schema:
+        schema["required"] = [
+            field for field in schema["required"] if field != "policy_checks"
+        ]
+
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "risk_analysis",
+            "description": (
+                "Evidence-backed SME underwriting risk analysis. "
+                "Not a lending decision."
+            ),
+            "strict": True,
+            "schema": schema,
+        },
+    }

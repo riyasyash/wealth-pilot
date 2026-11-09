@@ -46,6 +46,7 @@ class UnderwritingRequest(BaseModel):
         "current_assets_inr",
         "current_liabilities_inr",
         "requested_amount_inr",
+        "export_receivables_usd",
     )
     @classmethod
     def validate_finite_amounts(cls, value: Decimal) -> Decimal:
