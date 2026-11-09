@@ -1,0 +1,101 @@
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.domain.models import Sector
+
+
+class UnderwritingRequest(BaseModel):
+    """Validated, proxy-free inputs for an underwriting assessment."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    applicant_id: str = Field(pattern=r"^ASH-A-\d{5}$")
+    sector: Sector
+
+    requested_amount_inr: Decimal = Field(gt=0)
+    requested_tenor_months: int = Field(ge=1, le=120)
+
+    annual_revenue_inr: Decimal = Field(gt=0)
+    ebitda_inr: Decimal
+    existing_debt_inr: Decimal = Field(ge=0)
+    existing_annual_debt_service_inr: Decimal = Field(ge=0)
+
+    current_assets_inr: Decimal = Field(ge=0)
+    current_liabilities_inr: Decimal = Field(ge=0)
+    months_operating: int = Field(ge=0)
+
+    statement_start_month: str = Field(
+        pattern=r"^\d{4}-(0[1-9]|1[0-2])$"
+    )
+    statement_end_month: str = Field(
+        pattern=r"^\d{4}-(0[1-9]|1[0-2])$"
+    )
+
+    @field_validator(
+        "annual_revenue_inr",
+        "ebitda_inr",
+        "existing_debt_inr",
+        "existing_annual_debt_service_inr",
+        "current_assets_inr",
+        "current_liabilities_inr",
+        "requested_amount_inr",
+    )
+    @classmethod
+    def validate_finite_amounts(cls, value: Decimal) -> Decimal:
+        if not value.is_finite():
+            raise ValueError("Financial values must be finite")
+        return value
+
+    @model_validator(mode="after")
+    def validate_financial_relationships(self):
+        if self.ebitda_inr > self.annual_revenue_inr:
+            raise ValueError("EBITDA cannot exceed annual revenue")
+
+        if self.statement_end_month < self.statement_start_month:
+            raise ValueError(
+                "Statement end month must be on or after start month"
+            )
+
+        return self
+
+
+class EvidenceItem(BaseModel):
+    """A finding grounded in a specific tool result."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tool_name: Literal[
+        "calculate_dscr",
+        "calculate_loan_interest",
+        "convert_currency",
+        "get_credit_bureau_report",
+        "get_bank_statement_analysis",
+    ]
+
+    source: str = Field(min_length=1)
+    finding: str = Field(min_length=1)
+
+
+class RiskAnalysis(BaseModel):
+    """Evidence-backed risk assessment. Not a lending decision."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    risk_level: Literal[
+        "low",
+        "medium",
+        "high",
+        "unable_to_assess",
+    ]
+
+    summary: str = Field(min_length=1)
+
+    key_risks: list[str] = Field(default_factory=list)
+    mitigants: list[str] = Field(default_factory=list)
+    missing_information: list[str] = Field(default_factory=list)
+
+    evidence: list[EvidenceItem] = Field(default_factory=list)
+
+    limitations: list[str] = Field(default_factory=list)

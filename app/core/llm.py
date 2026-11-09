@@ -137,7 +137,7 @@ class LLMToolCall:
 
 @dataclass(frozen=True)
 class LLMResult:
-    content: str
+    content: str | None
     model: str
     prompt_tokens: int | None
     completion_tokens: int | None
@@ -208,7 +208,7 @@ class LLMClient:
 
     def complete(
         self,
-        messages: list[dict[str, str]],
+        messages: list[dict[str, Any]],
         response_format: Any | None = None,
         tools: list[dict] | None = None,
         tool_choice: str | dict | None = None,
