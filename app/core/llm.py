@@ -1,5 +1,6 @@
 import logging
 import time
+import json
 from dataclasses import dataclass
 from typing import Any
 from copy import deepcopy
@@ -128,6 +129,13 @@ class LLMClientError(Exception):
 
 
 @dataclass(frozen=True)
+class LLMToolCall:
+    id: str
+    name: str
+    arguments: str
+
+
+@dataclass(frozen=True)
 class LLMResult:
     content: str
     model: str
@@ -136,6 +144,52 @@ class LLMResult:
     latency_ms: float
     finish_reason: str | None
     cost_usd: float | None = None
+    tool_calls: tuple[LLMToolCall, ...] = ()
+
+
+def _read_field(value: Any, field: str, default=None):
+    """Read a field from either a LiteLLM object or dictionary."""
+    if isinstance(value, dict):
+        return value.get(field, default)
+
+    return getattr(value, field, default)
+
+
+def _parse_tool_calls(message: Any) -> tuple[LLMToolCall, ...]:
+    """Normalize provider tool calls into a stable internal representation."""
+    raw_calls = _read_field(message, "tool_calls", None) or []
+    parsed = []
+
+    for call in raw_calls:
+        function = _read_field(call, "function")
+        if function is None:
+            continue
+
+        call_id = _read_field(call, "id")
+        name = _read_field(function, "name")
+        arguments = _read_field(function, "arguments")
+
+        if not isinstance(call_id, str) or not call_id:
+            continue
+
+        if not isinstance(name, str) or not name:
+            continue
+
+        if isinstance(arguments, dict):
+            arguments = json.dumps(arguments)
+
+        if not isinstance(arguments, str):
+            continue
+
+        parsed.append(
+            LLMToolCall(
+                id=call_id,
+                name=name,
+                arguments=arguments,
+            )
+        )
+
+    return tuple(parsed)
 
 
 class LLMClient:
@@ -156,6 +210,8 @@ class LLMClient:
         self,
         messages: list[dict[str, str]],
         response_format: Any | None = None,
+        tools: list[dict] | None = None,
+        tool_choice: str | dict | None = None,
     ) -> LLMResult:
         start = time.perf_counter()
         if response_format and response_format.get("type") == "json_schema":
@@ -189,14 +245,24 @@ class LLMClient:
         if response_format is not None:
             kwargs["response_format"] = response_format
 
+        if tools is not None:
+            kwargs["tools"] = tools
+
+        if tool_choice is not None:
+            kwargs["tool_choice"] = tool_choice
+
         try:
             response = self._call_provider(**kwargs)
 
             choice = response.choices[0]
             message = choice.message
             content = message.content
+            tool_calls = _parse_tool_calls(message)
 
             if not isinstance(content, str) or not content.strip():
+                content = None
+
+            if content is None and not tool_calls:
                 finish_reason = getattr(choice, "finish_reason", None)
 
                 if finish_reason == "length":
@@ -244,6 +310,7 @@ class LLMClient:
                 latency_ms=(time.perf_counter() - start) * 1000,
                 finish_reason=getattr(choice, "finish_reason", None),
                 cost_usd=cost_usd,
+                tool_calls=tool_calls,
             )
 
         except LLMClientError:

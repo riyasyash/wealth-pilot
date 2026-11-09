@@ -31,9 +31,7 @@ def test_llm_client_calls_litellm():
     )
 
     with patch("app.core.llm.litellm.completion", return_value=fake_response) as mock:
-        result = client.complete([
-            {"role": "user", "content": "Hello"}
-        ])
+        result = client.complete([{"role": "user", "content": "Hello"}])
 
     assert result.content == "Hello WealthPilot"
     assert result.prompt_tokens == 10
@@ -58,9 +56,7 @@ def test_llm_client_wraps_provider_errors():
         side_effect=RuntimeError("Provider unavailable"),
     ):
         with pytest.raises(LLMClientError):
-            client.complete([
-                {"role": "user", "content": "Hello"}
-            ])
+            client.complete([{"role": "user", "content": "Hello"}])
 
 
 def test_llm_client_rejects_empty_response():
@@ -83,9 +79,8 @@ def test_llm_client_rejects_empty_response():
         return_value=fake_response,
     ):
         with pytest.raises(LLMClientError, match="empty or non-text"):
-            client.complete([
-                {"role": "user", "content": "Hello"}
-            ])
+            client.complete([{"role": "user", "content": "Hello"}])
+
 
 def test_llm_client_passes_optional_parameters():
     config = LLMConfig(
@@ -124,6 +119,7 @@ def test_llm_client_passes_optional_parameters():
     assert kwargs["api_base"] == "https://example.com"
     assert kwargs["response_format"] == response_format
 
+
 def test_gemini_does_not_receive_temperature():
     config = LLMConfig(
         model="gemini/gemini-test",
@@ -145,11 +141,10 @@ def test_gemini_does_not_receive_temperature():
         "app.core.llm.litellm.completion",
         return_value=fake_response,
     ) as mock:
-        client.complete([
-            {"role": "user", "content": "Hello"}
-        ])
+        client.complete([{"role": "user", "content": "Hello"}])
 
     assert "temperature" not in mock.call_args.kwargs
+
 
 def test_normalize_json_schema_removes_exclusive_minimum():
     schema = {
@@ -179,3 +174,139 @@ def test_normalize_json_schema_removes_exclusive_minimum():
     assert "exclusiveMinimum" in (
         schema["properties"]["annual_revenue_inr"]["anyOf"][0]
     )
+
+
+def test_llm_client_returns_tool_calls_without_text_content():
+    config = LLMConfig(model="reflection/beem")
+    client = LLMClient(config)
+
+    fake_response = SimpleNamespace(
+        model="reflection/beem",
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(
+                    content=None,
+                    tool_calls=[
+                        SimpleNamespace(
+                            id="call_123",
+                            function=SimpleNamespace(
+                                name="calculate_dscr",
+                                arguments=(
+                                    '{"ebitda_inr": 1000000,'
+                                    '"existing_annual_debt_service_inr": 100000,'
+                                    '"proposed_loan_amount_inr": 500000,'
+                                    '"tenor_months": 36}'
+                                ),
+                            ),
+                        )
+                    ],
+                ),
+                finish_reason="tool_calls",
+            )
+        ],
+        usage=SimpleNamespace(
+            prompt_tokens=100,
+            completion_tokens=50,
+        ),
+    )
+
+    tools = [
+        {
+            "type": "function",
+            "function": {
+                "name": "calculate_dscr",
+                "description": "Calculate DSCR",
+                "parameters": {
+                    "type": "object",
+                    "properties": {},
+                },
+            },
+        }
+    ]
+
+    with patch(
+        "app.core.llm.litellm.completion",
+        return_value=fake_response,
+    ) as mock:
+        result = client.complete(
+            [{"role": "user", "content": "Calculate DSCR"}],
+            tools=tools,
+            tool_choice="auto",
+        )
+
+    assert result.content is None
+    assert len(result.tool_calls) == 1
+
+    tool_call = result.tool_calls[0]
+
+    assert tool_call.id == "call_123"
+    assert tool_call.name == "calculate_dscr"
+    assert '"tenor_months": 36' in tool_call.arguments
+
+    kwargs = mock.call_args.kwargs
+    assert kwargs["tools"] == tools
+    assert kwargs["tool_choice"] == "auto"
+
+
+def test_llm_client_supports_text_and_tool_calls_together():
+    config = LLMConfig(model="reflection/beem")
+    client = LLMClient(config)
+
+    fake_response = SimpleNamespace(
+        model="reflection/beem",
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(
+                    content="I will calculate the DSCR.",
+                    tool_calls=[
+                        SimpleNamespace(
+                            id="call_456",
+                            function=SimpleNamespace(
+                                name="calculate_dscr",
+                                arguments="{}",
+                            ),
+                        )
+                    ],
+                ),
+                finish_reason="tool_calls",
+            )
+        ],
+        usage=None,
+    )
+
+    with patch(
+        "app.core.llm.litellm.completion",
+        return_value=fake_response,
+    ):
+        result = client.complete(
+            [{"role": "user", "content": "Assess this application"}]
+        )
+
+    assert result.content == "I will calculate the DSCR."
+    assert len(result.tool_calls) == 1
+
+
+def test_llm_client_rejects_empty_response_without_tool_calls():
+    config = LLMConfig(model="reflection/beem")
+    client = LLMClient(config)
+
+    fake_response = SimpleNamespace(
+        model="reflection/beem",
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(
+                    content=None,
+                    tool_calls=None,
+                ),
+                finish_reason="stop",
+            )
+        ],
+        usage=None,
+    )
+
+    with patch(
+        "app.core.llm.litellm.completion",
+        return_value=fake_response,
+    ):
+        with pytest.raises(LLMClientError, match="empty or non-text content"):
+            client.complete(messages=[{"role": "user", "content": "Hello"}])

@@ -80,9 +80,7 @@ class BankStatementLookupInput(ExternalDataInput):
         if end < start:
             raise ValueError("end_month must be on or after start_month")
 
-        requested_months = (
-            (end.year - start.year) * 12 + end.month - start.month + 1
-        )
+        requested_months = (end.year - start.year) * 12 + end.month - start.month + 1
         if requested_months > 36:
             raise ValueError("A maximum of 36 months can be requested")
 
