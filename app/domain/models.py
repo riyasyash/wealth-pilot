@@ -89,9 +89,7 @@ class ExtractedLoanApplication(BaseModel):
     sector: Sector | None = None
 
     requested_amount_inr: Decimal | None = Field(default=None, gt=0)
-    requested_tenor_months: int | None = Field(
-        default=None, ge=1, le=120
-    )
+    requested_tenor_months: int | None = Field(default=None, ge=1, le=120)
 
     purpose: str | None = None
     location: str | None = None
@@ -105,9 +103,7 @@ class ExtractedFinancialSnapshot(BaseModel):
     annual_revenue_inr: Decimal | None = Field(default=None, gt=0)
     ebitda_inr: Decimal | None = None
     existing_debt_inr: Decimal | None = Field(default=None, ge=0)
-    existing_annual_debt_service_inr: Decimal | None = Field(
-        default=None, ge=0
-    )
+    existing_annual_debt_service_inr: Decimal | None = Field(default=None, ge=0)
     current_assets_inr: Decimal | None = Field(default=None, ge=0)
     current_liabilities_inr: Decimal | None = Field(default=None, ge=0)
     months_operating: int | None = Field(default=None, ge=0)
@@ -160,16 +156,16 @@ class ExtractionMetadata(BaseModel):
     model: str
     attempts: int = Field(ge=1)
     latency_ms: Optional[float] = None
+    prompt_tokens: Optional[int] = Field(default=None, ge=0)
+    completion_tokens: Optional[int] = Field(default=None, ge=0)
+    cost_usd: Optional[float] = Field(default=None, ge=0)
 
 
 class IntakeResult(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
     loan_application: LoanApplication
     financial_snapshot: ExtractedFinancialSnapshot
-
-    raw_narrative: str = Field(min_length=1)
-    extraction_metadata: Optional[ExtractionMetadata] = None
+    raw_narrative: str
+    extraction_metadata: ExtractionMetadata
     validation_status: str = "validated"
 
     @property

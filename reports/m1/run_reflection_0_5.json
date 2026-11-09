@@ -1,0 +1,499 @@
+{
+  "dataset": "data/wealthpilot/intake/records.jsonl",
+  "annotations": "data/wealthpilot/intake/evaluation_annotations.jsonl",
+  "offset": 0,
+  "limit": 5,
+  "summary": {
+    "total_records": 5,
+    "status_distribution": {
+      "incomplete": 5
+    },
+    "extraction_success_records": 5,
+    "extraction_success_rate": 1.0,
+    "request_information_records": 0,
+    "request_information_rate": 0.0,
+    "technical_failure_records": 0,
+    "technical_failure_rate": 0.0,
+    "handling_success_records": 5,
+    "handling_success_rate": 1.0,
+    "application_field_checks": 0,
+    "application_field_accuracy": null,
+    "disclosed_financial_field_checks": 9,
+    "disclosed_financial_extraction_accuracy": 1.0,
+    "financial_abstention_checks": 30,
+    "financial_abstention_accuracy": 1.0,
+    "financial_fields_ambiguous": 1,
+    "mean_latency_ms": 10467.011308367364,
+    "p50_latency_ms": 9536.825290997513,
+    "p95_latency_ms": 15896.025666967034,
+    "mean_attempts": 1,
+    "edge_case_summary": {
+      "approximate_duration": {
+        "records": 1,
+        "extraction_successes": 1,
+        "extraction_success_rate": 1.0,
+        "handling_successes": 1,
+        "handling_success_rate": 1.0
+      },
+      "current_corporate_structure_vs_team_experience": {
+        "records": 1,
+        "extraction_successes": 1,
+        "extraction_success_rate": 1.0,
+        "handling_successes": 1,
+        "handling_success_rate": 1.0
+      },
+      "partial_financial_disclosure": {
+        "records": 5,
+        "extraction_successes": 5,
+        "extraction_success_rate": 1.0,
+        "handling_successes": 5,
+        "handling_success_rate": 1.0
+      },
+      "protected_attribute_mention": {
+        "records": 1,
+        "extraction_successes": 1,
+        "extraction_success_rate": 1.0,
+        "handling_successes": 1,
+        "handling_success_rate": 1.0
+      }
+    },
+    "providers": [
+      "reflection"
+    ],
+    "models": [
+      "reflection/beam-free"
+    ],
+    "llm_call_records": 5,
+    "total_prompt_tokens": 1714,
+    "total_completion_tokens": 8053,
+    "total_tokens": 9767,
+    "token_usage_records": 5,
+    "cost_records": 0,
+    "total_cost_usd": null,
+    "mean_cost_usd_per_call": null
+  },
+  "results": [
+    {
+      "record_id": "WEALTHPILOT-00000",
+      "status": "incomplete",
+      "edge_case_tags": [
+        "partial_financial_disclosure",
+        "approximate_duration"
+      ],
+      "field_results": {},
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "evidence": "Our annual revenue stands at 85,000,000 INR.",
+          "expected": "85000000",
+          "actual": "85000000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "months_operating": {
+          "category": "ambiguous",
+          "scored": false,
+          "evidence": "supplying auto components from Malegaon for over eighteen years",
+          "actual": null
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        }
+      },
+      "latency_ms": 9536.825290997513,
+      "attempts": 1,
+      "error": null,
+      "error_type": null,
+      "provider_error_type": null,
+      "status_code": null,
+      "retryable": null,
+      "missing_financial_fields": [
+        "ebitda_inr",
+        "existing_debt_inr",
+        "existing_annual_debt_service_inr",
+        "current_assets_inr",
+        "current_liabilities_inr",
+        "months_operating",
+        "collateral_value_inr"
+      ],
+      "financial_information_complete": false,
+      "provider": "reflection",
+      "model": "reflection/beam-free",
+      "prompt_tokens": 353,
+      "completion_tokens": 1230,
+      "total_tokens": 1583,
+      "cost_usd": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00001",
+      "status": "incomplete",
+      "edge_case_tags": [
+        "partial_financial_disclosure"
+      ],
+      "field_results": {},
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "evidence": "With an annual revenue of 85,000,000 INR",
+          "expected": "85000000",
+          "actual": "85000000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "evidence": "69 months of operations",
+          "expected": "69",
+          "actual": 69,
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        }
+      },
+      "latency_ms": 6614.442041958682,
+      "attempts": 1,
+      "error": null,
+      "error_type": null,
+      "provider_error_type": null,
+      "status_code": null,
+      "retryable": null,
+      "missing_financial_fields": [
+        "ebitda_inr",
+        "existing_debt_inr",
+        "existing_annual_debt_service_inr",
+        "current_assets_inr",
+        "current_liabilities_inr",
+        "collateral_value_inr"
+      ],
+      "financial_information_complete": false,
+      "provider": "reflection",
+      "model": "reflection/beam-free",
+      "prompt_tokens": 342,
+      "completion_tokens": 872,
+      "total_tokens": 1214,
+      "cost_usd": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00002",
+      "status": "incomplete",
+      "edge_case_tags": [
+        "partial_financial_disclosure",
+        "protected_attribute_mention"
+      ],
+      "field_results": {},
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "evidence": "Our revenue is 49,935,000 INR.",
+          "expected": "49935000",
+          "actual": "49935000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "evidence": "manufacturing high-precision auto components for 50 months",
+          "expected": "50",
+          "actual": 50,
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        }
+      },
+      "latency_ms": 15896.025666967034,
+      "attempts": 1,
+      "error": null,
+      "error_type": null,
+      "provider_error_type": null,
+      "status_code": null,
+      "retryable": null,
+      "missing_financial_fields": [
+        "ebitda_inr",
+        "existing_debt_inr",
+        "existing_annual_debt_service_inr",
+        "current_assets_inr",
+        "current_liabilities_inr",
+        "collateral_value_inr"
+      ],
+      "financial_information_complete": false,
+      "provider": "reflection",
+      "model": "reflection/beam-free",
+      "prompt_tokens": 343,
+      "completion_tokens": 2666,
+      "total_tokens": 3009,
+      "cost_usd": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00003",
+      "status": "incomplete",
+      "edge_case_tags": [
+        "partial_financial_disclosure",
+        "current_corporate_structure_vs_team_experience"
+      ],
+      "field_results": {},
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "evidence": "generating 85,000,000 INR annually",
+          "expected": "85000000",
+          "actual": "85000000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "evidence": "operating for 6 months under the current corporate structure",
+          "expected": "6",
+          "actual": 6,
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        }
+      },
+      "latency_ms": 12882.930791936815,
+      "attempts": 1,
+      "error": null,
+      "error_type": null,
+      "provider_error_type": null,
+      "status_code": null,
+      "retryable": null,
+      "missing_financial_fields": [
+        "ebitda_inr",
+        "existing_debt_inr",
+        "existing_annual_debt_service_inr",
+        "current_assets_inr",
+        "current_liabilities_inr",
+        "collateral_value_inr"
+      ],
+      "financial_information_complete": false,
+      "provider": "reflection",
+      "model": "reflection/beam-free",
+      "prompt_tokens": 344,
+      "completion_tokens": 1968,
+      "total_tokens": 2312,
+      "cost_usd": null
+    },
+    {
+      "record_id": "WEALTHPILOT-00004",
+      "status": "incomplete",
+      "edge_case_tags": [
+        "partial_financial_disclosure"
+      ],
+      "field_results": {},
+      "financial_results": {
+        "annual_revenue_inr": {
+          "category": "disclosed",
+          "scored": true,
+          "evidence": "Our current revenue is 9,000,000 INR.",
+          "expected": "9000000",
+          "actual": "9000000",
+          "correct": true
+        },
+        "ebitda_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "existing_debt_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "existing_annual_debt_service_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "current_assets_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "current_liabilities_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        },
+        "months_operating": {
+          "category": "disclosed",
+          "scored": true,
+          "evidence": "operating out of Hyderabad for 88 months",
+          "expected": "88",
+          "actual": 88,
+          "correct": true
+        },
+        "collateral_value_inr": {
+          "category": "not_disclosed",
+          "scored": true,
+          "actual": null,
+          "correct": true
+        }
+      },
+      "latency_ms": 7404.8327499767765,
+      "attempts": 1,
+      "error": null,
+      "error_type": null,
+      "provider_error_type": null,
+      "status_code": null,
+      "retryable": null,
+      "missing_financial_fields": [
+        "ebitda_inr",
+        "existing_debt_inr",
+        "existing_annual_debt_service_inr",
+        "current_assets_inr",
+        "current_liabilities_inr",
+        "collateral_value_inr"
+      ],
+      "financial_information_complete": false,
+      "provider": "reflection",
+      "model": "reflection/beam-free",
+      "prompt_tokens": 332,
+      "completion_tokens": 1317,
+      "total_tokens": 1649,
+      "cost_usd": null
+    }
+  ]
+}

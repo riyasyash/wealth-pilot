@@ -26,6 +26,19 @@ class IntakeExtractionError(Exception):
 class IncompleteApplicationError(Exception):
     """Raised when mandatory application information is unavailable."""
 
+    def __init__(
+        self,
+        message: str,
+        *,
+        extraction: IntakeExtraction | None = None,
+        metadata: ExtractionMetadata | None = None,
+        missing_fields: list[str] | None = None,
+    ):
+        super().__init__(message)
+        self.extraction = extraction
+        self.metadata = metadata
+        self.missing_fields = missing_fields or []
+
 
 class IntakeAgent:
     def __init__(self, llm: LLMClient, max_attempts: int = 2):
@@ -87,6 +100,15 @@ class IntakeAgent:
                 )
 
                 extracted = IntakeExtraction.model_validate_json(response.content)
+                metadata = ExtractionMetadata(
+                    provider=self._provider_name(self.llm.config.model),
+                    model=response.model,
+                    attempts=attempt,
+                    latency_ms=(time.perf_counter() - started_at) * 1000,
+                    prompt_tokens=getattr(response, "prompt_tokens", None),
+                    completion_tokens=getattr(response, "completion_tokens", None),
+                    cost_usd=getattr(response, "cost_usd", None),
+                )
                 required_fields = (
                     "business_name",
                     "sector",
@@ -103,7 +125,10 @@ class IntakeAgent:
 
                 if missing_fields:
                     raise IncompleteApplicationError(
-                        f"Missing mandatory application information: {missing_fields}"
+                        f"Missing mandatory application information: {missing_fields}",
+                        extraction=extracted,
+                        metadata=metadata,
+                        missing_fields=missing_fields,
                     )
                 loan_application = LoanApplication(
                     application_id=application_id,
@@ -126,12 +151,7 @@ class IntakeAgent:
                     loan_application=loan_application,
                     financial_snapshot=extracted.financial_snapshot,
                     raw_narrative=application_text,
-                    extraction_metadata=ExtractionMetadata(
-                        provider=self._provider_name(self.llm.config.model),
-                        model=response.model,
-                        attempts=attempt,
-                        latency_ms=(time.perf_counter() - started_at) * 1000,
-                    ),
+                    extraction_metadata=metadata,
                     validation_status=(
                         "incomplete"
                         if extracted.financial_snapshot.missing_fields

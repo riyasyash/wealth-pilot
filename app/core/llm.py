@@ -135,6 +135,7 @@ class LLMResult:
     completion_tokens: int | None
     latency_ms: float
     finish_reason: str | None
+    cost_usd: float | None = None
 
 
 class LLMClient:
@@ -212,6 +213,28 @@ class LLMClient:
 
             usage = getattr(response, "usage", None)
             choice = response.choices[0]
+            hidden_params = getattr(response, "_hidden_params", None)
+
+            cost_usd = (
+                hidden_params.get("response_cost")
+                if isinstance(hidden_params, dict)
+                else None
+            )
+
+            if cost_usd is None:
+                try:
+                    cost_usd = litellm.completion_cost(completion_response=response)
+                except Exception as cost_exc:
+                    logger.debug(
+                        "LLM cost unavailable: model=%s error_type=%s",
+                        self.config.model,
+                        type(cost_exc).__name__,
+                    )
+
+            try:
+                cost_usd = float(cost_usd) if cost_usd is not None else None
+            except (TypeError, ValueError):
+                cost_usd = None
 
             return LLMResult(
                 content=content,
@@ -220,6 +243,7 @@ class LLMClient:
                 completion_tokens=getattr(usage, "completion_tokens", None),
                 latency_ms=(time.perf_counter() - start) * 1000,
                 finish_reason=getattr(choice, "finish_reason", None),
+                cost_usd=cost_usd,
             )
 
         except LLMClientError:
