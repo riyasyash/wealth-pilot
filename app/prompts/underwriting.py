@@ -57,6 +57,15 @@ CORE RULES
     and data.coverage_pct. Do not cite data.missing_months
     as a whole. Use individual list indexes only when discussing
     a specific missing month.
+25. Deterministic evidence sufficiency findings are application-generated
+    and authoritative.
+26. If evidence sufficiency is "insufficient", risk_level must be
+    "unable_to_assess".
+27. If evidence sufficiency is "limited", do not classify the applicant
+    as low risk. Use "unable_to_assess" unless sufficient evidence
+    supports a directional medium or high risk assessment.
+28. Do not interpret passing policy checks as proof of evidence completeness.
+29. Do not describe partial bank statement coverage as complete.
 
 The risk_level describes the evidence-based risk profile, not a lending
 decision. Be conservative, specific, transparent, and auditable.

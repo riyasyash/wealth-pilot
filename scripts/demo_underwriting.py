@@ -52,6 +52,7 @@ class RecordingLLM:
                 "cost_usd": response.cost_usd,
                 "finish_reason": response.finish_reason,
                 "tool_calls": calls,
+                "response_content": response.content,
             }
         )
 
@@ -143,7 +144,22 @@ def main():
     )
 
     request = build_demo_request()
-    analysis = agent.analyze(request)
+    try:
+        analysis = agent.analyze(request)
+    except Exception:
+        print("\n=== FAILED DEMO DIAGNOSTICS ===")
+        print(
+            json.dumps(
+                {
+                    "llm_rounds": recording_llm.rounds,
+                    "tool_executions": registry.executions,
+                },
+                indent=2,
+                ensure_ascii=False,
+                default=str,
+            )
+        )
+        raise
 
     executed_successfully = {
         item["tool_name"]

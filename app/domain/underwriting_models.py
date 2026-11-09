@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.domain.models import Sector
 from app.domain.policy_models import RuleEvaluation
+from app.domain.evidence_models import EvidenceSufficiency
 
 
 class UnderwritingRequest(BaseModel):
@@ -110,3 +111,4 @@ class RiskAnalysis(BaseModel):
 
     limitations: list[str] = Field(default_factory=list)
     policy_checks: list[RuleEvaluation] = Field(default_factory=list)
+    evidence_sufficiency: EvidenceSufficiency | None = None

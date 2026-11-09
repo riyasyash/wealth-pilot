@@ -151,7 +151,7 @@ def test_agent_executes_tool_and_preserves_tool_call_id(monkeypatch):
     agent = make_agent(llm, required_tool_names=("calculate_dscr",))
     result = agent.analyze(valid_request())
 
-    assert result.risk_level == "medium"
+    assert result.risk_level == "unable_to_assess"
     assert len(executed) == 1
 
     second_messages = llm.calls[1]["messages"]
@@ -232,7 +232,9 @@ def test_agent_never_executes_more_than_tool_call_limit(monkeypatch):
         ]
     )
 
-    agent = make_agent(llm, max_tool_calls=1,required_tool_names=("calculate_loan_interest",))
+    agent = make_agent(
+        llm, max_tool_calls=1, required_tool_names=("calculate_loan_interest",)
+    )
     agent.analyze(valid_request())
 
     assert len(executed) == 1
@@ -291,7 +293,10 @@ def test_agent_stops_after_maximum_llm_rounds():
 
 def test_agent_prompt_does_not_include_proxy_attributes():
     llm = FakeLLM([llm_result(content=VALID_ANALYSIS)])
-    agent = UnderwritingAgent(llm, required_tool_names=set(),)
+    agent = UnderwritingAgent(
+        llm,
+        required_tool_names=set(),
+    )
 
     agent.analyze(valid_request())
 
@@ -463,7 +468,7 @@ def test_agent_accepts_evidence_from_successful_tool_execution(monkeypatch):
     agent = make_agent(
         llm,
         bureau_lookup=lambda args: valid_bureau_report(),
-        required_tool_names=("calculate_dscr",)
+        required_tool_names=("calculate_dscr",),
     )
 
     result = agent.analyze(valid_request())
@@ -488,9 +493,7 @@ def test_agent_rejects_evidence_for_unexecuted_tool_call():
     llm = FakeLLM([llm_result(content=json.dumps(analysis))])
 
     agent = UnderwritingAgent(
-        llm,
-        bureau_lookup=lambda args: valid_bureau_report(),
-        required_tool_names=set()
+        llm, bureau_lookup=lambda args: valid_bureau_report(), required_tool_names=set()
     )
 
     with pytest.raises(
@@ -543,7 +546,7 @@ def test_agent_rejects_evidence_for_nonexistent_field(monkeypatch):
     agent = make_agent(
         llm,
         bureau_lookup=lambda args: valid_bureau_report(),
-        required_tool_names=("calculate_dscr",)
+        required_tool_names=("calculate_dscr",),
     )
 
     with pytest.raises(
@@ -596,7 +599,7 @@ def test_agent_rejects_tool_name_mismatch(monkeypatch):
     agent = make_agent(
         llm,
         bureau_lookup=lambda args: valid_bureau_report(),
-        required_tool_names=("calculate_dscr",)
+        required_tool_names=("calculate_dscr",),
     )
 
     with pytest.raises(
@@ -649,7 +652,7 @@ def test_agent_replaces_llm_fabricated_finding_with_actual_value(monkeypatch):
     agent = make_agent(
         llm,
         bureau_lookup=lambda args: valid_bureau_report(),
-        required_tool_names=("calculate_dscr",)
+        required_tool_names=("calculate_dscr",),
     )
 
     result = agent.analyze(valid_request())
@@ -827,7 +830,7 @@ def test_agent_passes_tool_failure_to_llm_and_retries(monkeypatch):
 
     result = agent.analyze(valid_request())
 
-    assert result.risk_level == "medium"
+    assert result.risk_level == "unable_to_assess"
     assert attempts == 2
 
     retry_messages = llm.calls[1]["messages"]
@@ -837,3 +840,126 @@ def test_agent_passes_tool_failure_to_llm_and_retries(monkeypatch):
 
     assert failed_result["ok"] is False
     assert failed_result["error"]["code"] == "REFERENCE_DATA_UNAVAILABLE"
+
+
+def test_agent_does_not_accept_low_risk_with_partial_bank_coverage(monkeypatch):
+    from app.domain.external_data_models import BankStatementAnalysis
+    from app.tools import external_data
+
+    monkeypatch.setattr(
+        financial,
+        "calculate_dscr",
+        lambda args: {"dscr": "1.79", "currency": "INR"},
+    )
+    monkeypatch.setattr(
+        financial,
+        "calculate_loan_interest",
+        lambda args: {"monthly_emi_inr": "10000"},
+    )
+    monkeypatch.setattr(
+        external_data,
+        "get_credit_bureau_report",
+        lambda args: valid_bureau_report(),
+    )
+    monkeypatch.setattr(
+        external_data,
+        "get_bank_statement_analysis",
+        lambda args: BankStatementAnalysis(
+            applicant_id="ASH-A-00000",
+            start_month="2025-01",
+            end_month="2026-06",
+            requested_month_count=18,
+            available_month_count=1,
+            statement_count=1,
+            coverage_pct=Decimal("5.56"),
+            coverage_status="partial",
+            available_months=["2025-01"],
+            missing_months=[
+                "2025-02",
+                "2025-03",
+                "2025-04",
+                "2025-05",
+                "2025-06",
+                "2025-07",
+                "2025-08",
+                "2025-09",
+                "2025-10",
+                "2025-11",
+                "2025-12",
+                "2026-01",
+                "2026-02",
+                "2026-03",
+                "2026-04",
+                "2026-05",
+                "2026-06",
+            ],
+            duplicate_months=[],
+            records=[],
+            data_quality_notes=[],
+        ),
+    )
+
+    calls = [
+        LLMToolCall(
+            id="dscr",
+            name="calculate_dscr",
+            arguments=json.dumps(
+                {
+                    "ebitda_inr": "2633000",
+                    "existing_annual_debt_service_inr": "296000",
+                    "proposed_loan_amount_inr": "900000",
+                    "tenor_months": 36,
+                }
+            ),
+        ),
+        LLMToolCall(
+            id="interest",
+            name="calculate_loan_interest",
+            arguments=json.dumps(
+                {
+                    "principal_inr": "900000",
+                    "annual_interest_rate_pct": "14",
+                    "tenor_months": 36,
+                }
+            ),
+        ),
+        LLMToolCall(
+            id="bureau",
+            name="get_credit_bureau_report",
+            arguments=json.dumps({"applicant_id": "ASH-A-00000"}),
+        ),
+        LLMToolCall(
+            id="bank",
+            name="get_bank_statement_analysis",
+            arguments=json.dumps(
+                {
+                    "applicant_id": "ASH-A-00000",
+                    "start_month": "2025-01",
+                    "end_month": "2026-06",
+                }
+            ),
+        ),
+    ]
+
+    low_risk_analysis = json.loads(VALID_ANALYSIS)
+    low_risk_analysis["risk_level"] = "low"
+    low_risk_analysis["summary"] = "The applicant is low risk."
+
+    llm = FakeLLM(
+        [
+            llm_result(tool_calls=calls),
+            llm_result(content=json.dumps(low_risk_analysis)),
+        ]
+    )
+
+    agent = UnderwritingAgent(
+        llm,
+        bureau_lookup=lambda args: valid_bureau_report(),
+    )
+
+    result = agent.analyze(valid_request())
+
+    assert result.evidence_sufficiency.status == "limited"
+    assert result.evidence_sufficiency.coverage_pct == Decimal("5.56")
+    assert result.risk_level == "unable_to_assess"
+    assert "low-risk classification cannot be supported" in result.summary
