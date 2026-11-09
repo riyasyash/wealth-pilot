@@ -255,6 +255,7 @@ class UnderwritingAgent:
             "months_operating": request.months_operating,
             "statement_start_month": request.statement_start_month,
             "statement_end_month": request.statement_end_month,
+            "export_receivables_usd": str(request.export_receivables_usd),
         }
 
         policy_context = {
@@ -264,7 +265,13 @@ class UnderwritingAgent:
 
         return (
             "Assess the following validated underwriting request. "
-            "Retrieve bank statement evidence and use other tools when relevant. "
+            "Retrieve the credit-bureau report and bank-statement evidence. "
+            "Calculate DSCR using the supplied financial inputs. "
+            "After obtaining the DSCR result, calculate monthly EMI, "
+            "total repayment and interest using its assessment_rate_pct. "
+            "If export_receivables_usd is greater than zero, convert that "
+            "amount from USD to INR using the configured reference rates. "
+            "Do not call tools when required inputs are unavailable. "
             "Do not infer missing values.\n\n"
             "<underwriting_request>\n"
             f"{json.dumps(payload, indent=2)}\n"

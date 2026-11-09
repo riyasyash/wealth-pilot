@@ -29,6 +29,14 @@ class UnderwritingRequest(BaseModel):
 
     statement_start_month: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
     statement_end_month: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    export_receivables_usd: Decimal = Field(
+        default=Decimal("0"),
+        ge=0,
+        description=(
+            "Export receivables denominated in USD. "
+            "Zero when no export receivables are reported."
+        ),
+    )
 
     @field_validator(
         "annual_revenue_inr",

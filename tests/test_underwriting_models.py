@@ -98,3 +98,26 @@ def test_risk_analysis_rejects_approval_decision_fields():
             summary="Strong financial profile.",
             decision="approved",
         )
+
+
+def test_underwriting_request_supports_export_receivables():
+    payload = valid_request()
+    payload["export_receivables_usd"] = Decimal("310000")
+
+    request = UnderwritingRequest.model_validate(payload)
+
+    assert request.export_receivables_usd == Decimal("310000")
+
+
+def test_underwriting_request_defaults_export_receivables_to_zero():
+    request = UnderwritingRequest.model_validate(valid_request())
+
+    assert request.export_receivables_usd == Decimal("0")
+
+
+def test_underwriting_request_rejects_negative_export_receivables():
+    payload = valid_request()
+    payload["export_receivables_usd"] = Decimal("-1")
+
+    with pytest.raises(ValidationError):
+        UnderwritingRequest.model_validate(payload)
