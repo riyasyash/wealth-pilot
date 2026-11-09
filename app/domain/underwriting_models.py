@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.domain.models import Sector
+from app.domain.policy_models import RuleEvaluation
 
 
 class UnderwritingRequest(BaseModel):
@@ -26,12 +27,8 @@ class UnderwritingRequest(BaseModel):
     current_liabilities_inr: Decimal = Field(ge=0)
     months_operating: int = Field(ge=0)
 
-    statement_start_month: str = Field(
-        pattern=r"^\d{4}-(0[1-9]|1[0-2])$"
-    )
-    statement_end_month: str = Field(
-        pattern=r"^\d{4}-(0[1-9]|1[0-2])$"
-    )
+    statement_start_month: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    statement_end_month: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
 
     @field_validator(
         "annual_revenue_inr",
@@ -54,15 +51,13 @@ class UnderwritingRequest(BaseModel):
             raise ValueError("EBITDA cannot exceed annual revenue")
 
         if self.statement_end_month < self.statement_start_month:
-            raise ValueError(
-                "Statement end month must be on or after start month"
-            )
+            raise ValueError("Statement end month must be on or after start month")
 
         return self
 
 
 class EvidenceItem(BaseModel):
-    """A finding grounded in a specific tool result."""
+    """A finding tied to a successful, specific tool execution."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -74,7 +69,13 @@ class EvidenceItem(BaseModel):
         "get_bank_statement_analysis",
     ]
 
-    source: str = Field(min_length=1)
+    tool_call_id: str = Field(min_length=1)
+    source: str = Field(
+        min_length=1,
+        description=(
+            "Dot-separated field path within the successful tool result's data."
+        ),
+    )
     finding: str = Field(min_length=1)
 
 
@@ -99,3 +100,4 @@ class RiskAnalysis(BaseModel):
     evidence: list[EvidenceItem] = Field(default_factory=list)
 
     limitations: list[str] = Field(default_factory=list)
+    policy_checks: list[RuleEvaluation] = Field(default_factory=list)

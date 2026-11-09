@@ -78,14 +78,17 @@ def test_risk_analysis_accepts_evidence_backed_assessment():
         evidence=[
             EvidenceItem(
                 tool_name="calculate_dscr",
-                source="DSCR calculation",
-                finding="Calculated DSCR is 1.35.",
+                tool_call_id="call_dscr_1",
+                source="dscr",
+                finding='dscr = "1.35"',
             )
         ],
     )
 
     assert analysis.risk_level == "medium"
     assert len(analysis.evidence) == 1
+    assert analysis.evidence[0].tool_call_id == "call_dscr_1"
+    assert analysis.evidence[0].source == "dscr"
 
 
 def test_risk_analysis_rejects_approval_decision_fields():

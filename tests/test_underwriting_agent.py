@@ -11,6 +11,9 @@ from app.core.llm import LLMResult, LLMToolCall
 from app.domain.models import Sector
 from app.domain.underwriting_models import UnderwritingRequest
 from app.tools import financial
+from datetime import date
+from app.domain.external_data_models import CreditBureauReport
+from app.tools.external_data import ExternalDataToolError
 
 
 def valid_request():
@@ -29,6 +32,21 @@ def valid_request():
         statement_start_month="2025-05",
         statement_end_month="2026-04",
     )
+
+
+def valid_bureau_report(**overrides):
+    payload = {
+        "applicant_id": "ASH-A-00000",
+        "bureau_score": 750,
+        "enquiries_last_6m": 1,
+        "active_trade_lines": 3,
+        "dpd_30_last_12m": 0,
+        "dpd_90_ever": False,
+        "written_off_amount_inr": Decimal("0"),
+        "report_pulled_on": date(2026, 7, 1),
+    }
+    payload.update(overrides)
+    return CreditBureauReport.model_validate(payload)
 
 
 def llm_result(*, content=None, tool_calls=()):
@@ -50,13 +68,7 @@ VALID_ANALYSIS = json.dumps(
         "key_risks": ["Statement coverage is incomplete."],
         "mitigants": ["The applicant has an established operating history."],
         "missing_information": ["Complete bank statement coverage."],
-        "evidence": [
-            {
-                "tool_name": "calculate_dscr",
-                "source": "DSCR calculation: dscr",
-                "finding": "Calculated DSCR is 1.35.",
-            }
-        ],
+        "evidence": [],
         "limitations": ["Bank inflows are not verified revenue."],
     }
 )
@@ -91,6 +103,7 @@ def test_agent_returns_validated_risk_analysis_without_tool_calls():
     assert len(llm.calls) == 1
     assert len(llm.calls[0]["kwargs"]["tools"]) == 5
     assert llm.calls[0]["kwargs"]["tool_choice"] == "auto"
+    assert len(result.policy_checks) == 10
 
 
 def test_agent_executes_tool_and_preserves_tool_call_id(monkeypatch):
@@ -295,3 +308,325 @@ def test_agent_rejects_unreasonable_execution_limits():
 
     with pytest.raises(ValueError):
         UnderwritingAgent(llm, max_tool_calls=9)
+
+
+def test_agent_attaches_deterministic_policy_checks():
+    llm = FakeLLM([llm_result(content=VALID_ANALYSIS)])
+
+    agent = UnderwritingAgent(
+        llm,
+        bureau_lookup=lambda args: valid_bureau_report(),
+    )
+
+    result = agent.analyze(valid_request())
+
+    assert len(result.policy_checks) == 10
+
+    rule_ids = {check.rule_id for check in result.policy_checks}
+
+    assert "MIN_DSCR" in rule_ids
+    assert "MAX_LEVERAGE" in rule_ids
+    assert "MIN_BUREAU_SCORE" in rule_ids
+    assert "REVENUE_VERIFICATION" in rule_ids
+
+
+def test_llm_cannot_override_deterministic_policy_status():
+    # The LLM attempts to claim that the bureau score passed.
+    llm_analysis = json.loads(VALID_ANALYSIS)
+    llm_analysis["policy_checks"] = [
+        {
+            "rule_id": "MIN_BUREAU_SCORE",
+            "status": "pass",
+            "observed_value": "900",
+            "threshold": "450",
+            "source": "fabricated",
+            "explanation": "The score passed.",
+        }
+    ]
+
+    llm = FakeLLM([llm_result(content=json.dumps(llm_analysis))])
+
+    agent = UnderwritingAgent(
+        llm,
+        bureau_lookup=lambda args: valid_bureau_report(bureau_score=400),
+    )
+
+    result = agent.analyze(valid_request())
+
+    bureau_check = next(
+        check for check in result.policy_checks if check.rule_id == "MIN_BUREAU_SCORE"
+    )
+
+    assert bureau_check.status == "fail"
+    assert bureau_check.observed_value == "400"
+    assert bureau_check.threshold == "450"
+
+
+def test_missing_bureau_report_remains_not_assessable():
+    def unavailable_bureau(args):
+        raise ExternalDataToolError(
+            "BUREAU_REPORT_NOT_FOUND",
+            "No bureau report exists.",
+        )
+
+    llm = FakeLLM([llm_result(content=VALID_ANALYSIS)])
+
+    agent = UnderwritingAgent(
+        llm,
+        bureau_lookup=unavailable_bureau,
+    )
+
+    result = agent.analyze(valid_request())
+
+    bureau_check = next(
+        check for check in result.policy_checks if check.rule_id == "MIN_BUREAU_SCORE"
+    )
+
+    assert bureau_check.status == "not_assessable"
+    assert bureau_check.observed_value is None
+
+
+def test_policy_findings_are_included_in_llm_context():
+    llm = FakeLLM([llm_result(content=VALID_ANALYSIS)])
+
+    agent = UnderwritingAgent(
+        llm,
+        bureau_lookup=lambda args: valid_bureau_report(),
+    )
+
+    agent.analyze(valid_request())
+
+    prompt = llm.calls[0]["messages"][1]["content"]
+
+    assert "<deterministic_policy_findings>" in prompt
+    assert "MIN_DSCR" in prompt
+    assert "REVENUE_VERIFICATION" in prompt
+
+def test_agent_accepts_evidence_from_successful_tool_execution(monkeypatch):
+    def fake_calculate_dscr(args):
+        return {
+            "dscr": "1.35",
+            "currency": "INR",
+        }
+
+    monkeypatch.setattr(
+        financial,
+        "calculate_dscr",
+        fake_calculate_dscr,
+    )
+
+    call = LLMToolCall(
+        id="call_dscr_1",
+        name="calculate_dscr",
+        arguments=json.dumps(
+            {
+                "ebitda_inr": "2633000",
+                "existing_annual_debt_service_inr": "296000",
+                "proposed_loan_amount_inr": "900000",
+                "tenor_months": 36,
+            }
+        ),
+    )
+
+    analysis = json.loads(VALID_ANALYSIS)
+    analysis["evidence"] = [
+        {
+            "tool_name": "calculate_dscr",
+            "tool_call_id": "call_dscr_1",
+            "source": "dscr",
+            "finding": "DSCR is 1.35",
+        }
+    ]
+
+    llm = FakeLLM([
+        llm_result(tool_calls=[call]),
+        llm_result(content=json.dumps(analysis)),
+    ])
+
+    agent = UnderwritingAgent(
+        llm,
+        bureau_lookup=lambda args: valid_bureau_report(),
+    )
+
+    result = agent.analyze(valid_request())
+
+    assert len(result.evidence) == 1
+    assert result.evidence[0].tool_call_id == "call_dscr_1"
+    assert result.evidence[0].source == "dscr"
+    assert result.evidence[0].finding == 'dscr = "1.35"'
+
+
+def test_agent_rejects_evidence_for_unexecuted_tool_call():
+    analysis = json.loads(VALID_ANALYSIS)
+    analysis["evidence"] = [
+        {
+            "tool_name": "calculate_dscr",
+            "tool_call_id": "fabricated_call",
+            "source": "dscr",
+            "finding": "DSCR is 1.35",
+        }
+    ]
+
+    llm = FakeLLM([
+        llm_result(content=json.dumps(analysis))
+    ])
+
+    agent = UnderwritingAgent(
+        llm,
+        bureau_lookup=lambda args: valid_bureau_report(),
+    )
+
+    with pytest.raises(
+        UnderwritingAgentError,
+        match="not successfully executed",
+    ):
+        agent.analyze(valid_request())
+
+
+def test_agent_rejects_evidence_for_nonexistent_field(monkeypatch):
+    def fake_calculate_dscr(args):
+        return {"dscr": "1.35"}
+
+    monkeypatch.setattr(
+        financial,
+        "calculate_dscr",
+        fake_calculate_dscr,
+    )
+
+    call = LLMToolCall(
+        id="call_dscr_2",
+        name="calculate_dscr",
+        arguments=json.dumps(
+            {
+                "ebitda_inr": "2633000",
+                "existing_annual_debt_service_inr": "296000",
+                "proposed_loan_amount_inr": "900000",
+                "tenor_months": 36,
+            }
+        ),
+    )
+
+    analysis = json.loads(VALID_ANALYSIS)
+    analysis["evidence"] = [
+        {
+            "tool_name": "calculate_dscr",
+            "tool_call_id": "call_dscr_2",
+            "source": "fabricated_field",
+            "finding": "Some fabricated result",
+        }
+    ]
+
+    llm = FakeLLM([
+        llm_result(tool_calls=[call]),
+        llm_result(content=json.dumps(analysis)),
+    ])
+
+    agent = UnderwritingAgent(
+        llm,
+        bureau_lookup=lambda args: valid_bureau_report(),
+    )
+
+    with pytest.raises(
+        UnderwritingAgentError,
+        match="does not exist",
+    ):
+        agent.analyze(valid_request())
+
+
+def test_agent_rejects_tool_name_mismatch(monkeypatch):
+    def fake_calculate_dscr(args):
+        return {"dscr": "1.35"}
+
+    monkeypatch.setattr(
+        financial,
+        "calculate_dscr",
+        fake_calculate_dscr,
+    )
+
+    call = LLMToolCall(
+        id="call_dscr_3",
+        name="calculate_dscr",
+        arguments=json.dumps(
+            {
+                "ebitda_inr": "2633000",
+                "existing_annual_debt_service_inr": "296000",
+                "proposed_loan_amount_inr": "900000",
+                "tenor_months": 36,
+            }
+        ),
+    )
+
+    analysis = json.loads(VALID_ANALYSIS)
+    analysis["evidence"] = [
+        {
+            "tool_name": "calculate_loan_interest",
+            "tool_call_id": "call_dscr_3",
+            "source": "dscr",
+            "finding": "Some result",
+        }
+    ]
+
+    llm = FakeLLM([
+        llm_result(tool_calls=[call]),
+        llm_result(content=json.dumps(analysis)),
+    ])
+
+    agent = UnderwritingAgent(
+        llm,
+        bureau_lookup=lambda args: valid_bureau_report(),
+    )
+
+    with pytest.raises(
+        UnderwritingAgentError,
+        match="does not match",
+    ):
+        agent.analyze(valid_request())
+
+
+def test_agent_replaces_llm_fabricated_finding_with_actual_value(monkeypatch):
+    def fake_calculate_dscr(args):
+        return {"dscr": "1.35"}
+
+    monkeypatch.setattr(
+        financial,
+        "calculate_dscr",
+        fake_calculate_dscr,
+    )
+
+    call = LLMToolCall(
+        id="call_dscr_4",
+        name="calculate_dscr",
+        arguments=json.dumps(
+            {
+                "ebitda_inr": "2633000",
+                "existing_annual_debt_service_inr": "296000",
+                "proposed_loan_amount_inr": "900000",
+                "tenor_months": 36,
+            }
+        ),
+    )
+
+    analysis = json.loads(VALID_ANALYSIS)
+    analysis["evidence"] = [
+        {
+            "tool_name": "calculate_dscr",
+            "tool_call_id": "call_dscr_4",
+            "source": "dscr",
+            "finding": "The DSCR is 9.99 and the loan is safe.",
+        }
+    ]
+
+    llm = FakeLLM([
+        llm_result(tool_calls=[call]),
+        llm_result(content=json.dumps(analysis)),
+    ])
+
+    agent = UnderwritingAgent(
+        llm,
+        bureau_lookup=lambda args: valid_bureau_report(),
+    )
+
+    result = agent.analyze(valid_request())
+
+    assert result.evidence[0].finding == 'dscr = "1.35"'
+    assert "9.99" not in result.evidence[0].finding
