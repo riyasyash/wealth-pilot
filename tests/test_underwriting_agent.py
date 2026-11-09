@@ -62,6 +62,14 @@ def llm_result(*, content=None, tool_calls=(), reasoning_content=None):
     )
 
 
+def make_agent(llm, *, required_tool_names=(), **kwargs):
+    return UnderwritingAgent(
+        llm,
+        required_tool_names=set(required_tool_names),
+        **kwargs,
+    )
+
+
 VALID_ANALYSIS = json.dumps(
     {
         "risk_level": "medium",
@@ -94,26 +102,18 @@ class FakeLLM:
         return self.responses.pop(0)
 
 
-def test_agent_returns_validated_risk_analysis_without_tool_calls():
+def test_agent_rejects_final_response_before_required_tools():
     llm = FakeLLM([llm_result(content=VALID_ANALYSIS)])
-    agent = UnderwritingAgent(llm)
+    agent = UnderwritingAgent(
+        llm,
+        bureau_lookup=lambda args: valid_bureau_report(),
+    )
 
-    result = agent.analyze(valid_request())
-
-    assert result.risk_level == "medium"
-    assert len(llm.calls) == 1
-    assert len(llm.calls[0]["kwargs"]["tools"]) == 4
-    tool_names = {tool["function"]["name"] for tool in llm.calls[0]["kwargs"]["tools"]}
-
-    assert "convert_currency" not in tool_names
-    assert tool_names == {
-        "calculate_dscr",
-        "calculate_loan_interest",
-        "get_credit_bureau_report",
-        "get_bank_statement_analysis",
-    }
-    assert llm.calls[0]["kwargs"]["tool_choice"] == "auto"
-    assert len(result.policy_checks) == 10
+    with pytest.raises(
+        UnderwritingAgentError,
+        match="before completing all required tools",
+    ):
+        agent.analyze(valid_request())
 
 
 def test_agent_executes_tool_and_preserves_tool_call_id(monkeypatch):
@@ -148,7 +148,7 @@ def test_agent_executes_tool_and_preserves_tool_call_id(monkeypatch):
         ]
     )
 
-    agent = UnderwritingAgent(llm)
+    agent = make_agent(llm, required_tool_names=("calculate_dscr",))
     result = agent.analyze(valid_request())
 
     assert result.risk_level == "medium"
@@ -184,7 +184,7 @@ def test_agent_returns_structured_unknown_tool_result():
         ]
     )
 
-    agent = UnderwritingAgent(llm)
+    agent = make_agent(llm)
     agent.analyze(valid_request())
 
     tool_message = next(
@@ -232,7 +232,7 @@ def test_agent_never_executes_more_than_tool_call_limit(monkeypatch):
         ]
     )
 
-    agent = UnderwritingAgent(llm, max_tool_calls=1)
+    agent = make_agent(llm, max_tool_calls=1,required_tool_names=("calculate_loan_interest",))
     agent.analyze(valid_request())
 
     assert len(executed) == 1
@@ -291,7 +291,7 @@ def test_agent_stops_after_maximum_llm_rounds():
 
 def test_agent_prompt_does_not_include_proxy_attributes():
     llm = FakeLLM([llm_result(content=VALID_ANALYSIS)])
-    agent = UnderwritingAgent(llm)
+    agent = UnderwritingAgent(llm, required_tool_names=set(),)
 
     agent.analyze(valid_request())
 
@@ -326,6 +326,7 @@ def test_agent_attaches_deterministic_policy_checks():
     agent = UnderwritingAgent(
         llm,
         bureau_lookup=lambda args: valid_bureau_report(),
+        required_tool_names=set(),
     )
 
     result = agent.analyze(valid_request())
@@ -359,6 +360,7 @@ def test_llm_cannot_override_deterministic_policy_status():
     agent = UnderwritingAgent(
         llm,
         bureau_lookup=lambda args: valid_bureau_report(bureau_score=400),
+        required_tool_names=set(),
     )
 
     result = agent.analyze(valid_request())
@@ -384,6 +386,7 @@ def test_missing_bureau_report_remains_not_assessable():
     agent = UnderwritingAgent(
         llm,
         bureau_lookup=unavailable_bureau,
+        required_tool_names=set(),
     )
 
     result = agent.analyze(valid_request())
@@ -402,6 +405,7 @@ def test_policy_findings_are_included_in_llm_context():
     agent = UnderwritingAgent(
         llm,
         bureau_lookup=lambda args: valid_bureau_report(),
+        required_tool_names=set(),
     )
 
     agent.analyze(valid_request())
@@ -456,9 +460,10 @@ def test_agent_accepts_evidence_from_successful_tool_execution(monkeypatch):
         ]
     )
 
-    agent = UnderwritingAgent(
+    agent = make_agent(
         llm,
         bureau_lookup=lambda args: valid_bureau_report(),
+        required_tool_names=("calculate_dscr",)
     )
 
     result = agent.analyze(valid_request())
@@ -485,6 +490,7 @@ def test_agent_rejects_evidence_for_unexecuted_tool_call():
     agent = UnderwritingAgent(
         llm,
         bureau_lookup=lambda args: valid_bureau_report(),
+        required_tool_names=set()
     )
 
     with pytest.raises(
@@ -534,9 +540,10 @@ def test_agent_rejects_evidence_for_nonexistent_field(monkeypatch):
         ]
     )
 
-    agent = UnderwritingAgent(
+    agent = make_agent(
         llm,
         bureau_lookup=lambda args: valid_bureau_report(),
+        required_tool_names=("calculate_dscr",)
     )
 
     with pytest.raises(
@@ -586,9 +593,10 @@ def test_agent_rejects_tool_name_mismatch(monkeypatch):
         ]
     )
 
-    agent = UnderwritingAgent(
+    agent = make_agent(
         llm,
         bureau_lookup=lambda args: valid_bureau_report(),
+        required_tool_names=("calculate_dscr",)
     )
 
     with pytest.raises(
@@ -638,9 +646,10 @@ def test_agent_replaces_llm_fabricated_finding_with_actual_value(monkeypatch):
         ]
     )
 
-    agent = UnderwritingAgent(
+    agent = make_agent(
         llm,
         bureau_lookup=lambda args: valid_bureau_report(),
+        required_tool_names=("calculate_dscr",)
     )
 
     result = agent.analyze(valid_request())
@@ -687,7 +696,7 @@ def test_agent_preserves_reasoning_content_across_tool_rounds(monkeypatch):
         ]
     )
 
-    agent = UnderwritingAgent(llm)
+    agent = make_agent(llm, required_tool_names=("calculate_dscr",))
     agent.analyze(valid_request())
 
     second_round_messages = llm.calls[1]["messages"]
@@ -755,3 +764,76 @@ def test_resolve_evidence_path_rejects_out_of_range_index():
 
     with pytest.raises(UnderwritingAgentError):
         UnderwritingAgent._resolve_evidence_path(data, "data.data_quality_notes[2]")
+
+
+def test_agent_passes_tool_failure_to_llm_and_retries(monkeypatch):
+    attempts = 0
+
+    def fail_once_then_succeed(args):
+        nonlocal attempts
+        attempts += 1
+
+        if attempts == 1:
+            raise financial.FinancialToolError(
+                "REFERENCE_DATA_UNAVAILABLE",
+                "Reference rates are temporarily unavailable.",
+            )
+
+        return {
+            "dscr": "1.35",
+            "currency": "INR",
+        }
+
+    monkeypatch.setattr(
+        financial,
+        "calculate_dscr",
+        fail_once_then_succeed,
+    )
+
+    call = LLMToolCall(
+        id="call_dscr_retry",
+        name="calculate_dscr",
+        arguments=json.dumps(
+            {
+                "ebitda_inr": "2633000",
+                "existing_annual_debt_service_inr": "296000",
+                "proposed_loan_amount_inr": "900000",
+                "tenor_months": 36,
+            }
+        ),
+    )
+
+    llm = FakeLLM(
+        [
+            llm_result(tool_calls=[call]),
+            llm_result(
+                tool_calls=[
+                    LLMToolCall(
+                        id="call_dscr_retry_2",
+                        name="calculate_dscr",
+                        arguments=call.arguments,
+                    )
+                ]
+            ),
+            llm_result(content=VALID_ANALYSIS),
+        ]
+    )
+
+    agent = make_agent(
+        llm,
+        required_tool_names=("calculate_dscr",),
+        bureau_lookup=lambda args: valid_bureau_report(),
+    )
+
+    result = agent.analyze(valid_request())
+
+    assert result.risk_level == "medium"
+    assert attempts == 2
+
+    retry_messages = llm.calls[1]["messages"]
+    tool_messages = [message for message in retry_messages if message["role"] == "tool"]
+
+    failed_result = json.loads(tool_messages[-1]["content"])
+
+    assert failed_result["ok"] is False
+    assert failed_result["error"]["code"] == "REFERENCE_DATA_UNAVAILABLE"

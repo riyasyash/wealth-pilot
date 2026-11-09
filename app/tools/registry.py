@@ -37,9 +37,12 @@ class ToolRegistry:
                 ToolDefinition(
                     name="calculate_dscr",
                     description=(
-                        "Calculate DSCR using EBITDA, existing annual debt "
-                        "service, proposed loan amount and tenor. Uses the "
-                        "configured assessment interest rate."
+                        "Calculate DSCR using EBITDA, existing annual debt service, proposed "
+                        "loan amount and tenor. Uses the configured assessment interest rate. "
+                        "Returns a JSON object containing ebitda_inr, existing_annual_debt_service_inr, "
+                        "proposed_loan_amount_inr, tenor_months, assessment_rate_pct, "
+                        "monthly_emi_inr, proposed_annual_debt_service_inr, "
+                        "total_annual_debt_service_inr, dscr and currency."
                     ),
                     input_model=CalculateDSCRInput,
                     handler=financial.calculate_dscr,
@@ -47,8 +50,10 @@ class ToolRegistry:
                 ToolDefinition(
                     name="calculate_loan_interest",
                     description=(
-                        "Calculate EMI, total repayment and interest for a "
-                        "monthly reducing-balance loan."
+                        "Calculate EMI, total repayment and interest for a monthly "
+                        "reducing-balance loan. Returns a JSON object containing principal_inr, "
+                        "annual_interest_rate_pct, tenor_months, monthly_emi_inr, "
+                        "total_repayment_inr, total_interest_inr, repayment_method and currency."
                     ),
                     input_model=CalculateLoanInterestInput,
                     handler=financial.calculate_loan_interest,
@@ -56,8 +61,10 @@ class ToolRegistry:
                 ToolDefinition(
                     name="convert_currency",
                     description=(
-                        "Convert a monetary amount using configured INR "
-                        "reference rates. These are not live market rates."
+                        "Convert a monetary amount using configured INR reference rates. "
+                        "These are not live market rates. Returns a JSON object containing "
+                        "original_amount, converted_amount, from_currency, to_currency, "
+                        "rate and rate_as_of."
                     ),
                     input_model=ConvertCurrencyInput,
                     handler=financial.convert_currency,
@@ -65,8 +72,10 @@ class ToolRegistry:
                 ToolDefinition(
                     name="get_credit_bureau_report",
                     description=(
-                        "Retrieve raw credit-bureau attributes for an "
-                        "applicant. This tool does not make a risk decision."
+                        "Retrieve raw credit-bureau attributes for an applicant. This tool "
+                        "does not make a risk decision. Returns a JSON object containing "
+                        "applicant_id, bureau_score, enquiries_last_6m, active_trade_lines, "
+                        "dpd_30_last_12m, dpd_90_ever, written_off_amount_inr and report_pulled_on."
                     ),
                     input_model=CreditBureauLookupInput,
                     handler=external_data.get_credit_bureau_report,
@@ -74,9 +83,12 @@ class ToolRegistry:
                 ToolDefinition(
                     name="get_bank_statement_analysis",
                     description=(
-                        "Retrieve bank statement rows and explicit coverage "
-                        "information for an applicant and month range. "
-                        "Inflows are not verified revenue."
+                        "Retrieve bank statement rows and explicit coverage information for "
+                        "an applicant and month range. Inflows are not verified revenue. "
+                        "Returns a JSON object containing applicant_id, start_month, end_month, "
+                        "requested_month_count, available_month_count, statement_count, "
+                        "coverage_pct, coverage_status, available_months, missing_months, "
+                        "duplicate_months, records and data_quality_notes."
                     ),
                     input_model=BankStatementLookupInput,
                     handler=external_data.get_bank_statement_analysis,
@@ -159,9 +171,7 @@ class ToolRegistry:
                     "message": "Tool arguments failed schema validation.",
                     "details": [
                         {
-                            "field": ".".join(
-                                str(part) for part in error["loc"]
-                            ),
+                            "field": ".".join(str(part) for part in error["loc"]),
                             "message": error["msg"],
                         }
                         for error in exc.errors()

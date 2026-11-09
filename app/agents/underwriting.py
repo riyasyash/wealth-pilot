@@ -24,6 +24,14 @@ logger = logging.getLogger(__name__)
 
 MAX_LLM_ROUNDS = 5
 MAX_TOOL_CALLS = 8
+DEFAULT_REQUIRED_TOOL_NAMES = frozenset(
+    {
+        "calculate_dscr",
+        "calculate_loan_interest",
+        "get_credit_bureau_report",
+        "get_bank_statement_analysis",
+    }
+)
 
 
 class UnderwritingAgentError(Exception):
@@ -42,6 +50,7 @@ class UnderwritingAgent:
         ) = None,
         max_rounds: int = MAX_LLM_ROUNDS,
         max_tool_calls: int = MAX_TOOL_CALLS,
+        required_tool_names: set[str] | None = None,
     ):
         if not 1 <= max_rounds <= MAX_LLM_ROUNDS:
             raise ValueError(f"max_rounds must be between 1 and {MAX_LLM_ROUNDS}")
@@ -51,6 +60,18 @@ class UnderwritingAgent:
 
         self.llm = llm
         self.registry = registry or ToolRegistry()
+        self.required_tool_names = set(
+            DEFAULT_REQUIRED_TOOL_NAMES
+            if required_tool_names is None
+            else required_tool_names
+        )
+
+        unknown_required_tools = self.required_tool_names - set(self.registry.names)
+        if unknown_required_tools:
+            raise ValueError(
+                "Required tools are not registered: "
+                + ", ".join(sorted(unknown_required_tools))
+            )
         self.policies = policies or load_policy_bundle()
         self.bureau_lookup = bureau_lookup or external_data.get_credit_bureau_report
         self.max_rounds = max_rounds
@@ -73,14 +94,13 @@ class UnderwritingAgent:
         tool_schemas = self.registry.get_tool_schemas()
         executed_tool_calls = 0
         executed_tool_results = {}
-        required_tool_names = {
-            "calculate_dscr",
-            "calculate_loan_interest",
-            "get_credit_bureau_report",
-            "get_bank_statement_analysis",
-        }
+        required_tool_names = set(self.required_tool_names)
 
         if request.export_receivables_usd > 0:
+            if "convert_currency" not in self.registry.names:
+                raise UnderwritingAgentError(
+                    "Currency conversion is required but the tool is unavailable."
+                )
             required_tool_names.add("convert_currency")
 
         for round_number in range(1, self.max_rounds + 1):
@@ -171,17 +191,33 @@ class UnderwritingAgent:
                         }
                     else:
                         executed_tool_calls += 1
-                        result = self.registry.execute(
-                            call.name,
-                            call.arguments,
-                        )
 
-                        # Record only successfully executed tool results.
-                        if result.get("ok") is True:
-                            executed_tool_results[call.id] = {
-                                "tool_name": call.name,
-                                "data": result["data"],
+                        if (
+                            call.name in self.registry.names
+                            and call.name not in pending_tool_names
+                        ):
+                            result = {
+                                "ok": False,
+                                "error": {
+                                    "code": "TOOL_NOT_PENDING",
+                                    "message": (
+                                        "This tool is not available at the current "
+                                        "underwriting stage."
+                                    ),
+                                },
                             }
+                        else:
+                            result = self.registry.execute(
+                                call.name,
+                                call.arguments,
+                            )
+
+                            # Record only successfully executed tool results.
+                            if result.get("ok") is True:
+                                executed_tool_results[call.id] = {
+                                    "tool_name": call.name,
+                                    "data": result["data"],
+                                }
 
                     messages.append(
                         {
@@ -196,7 +232,11 @@ class UnderwritingAgent:
                     )
 
                 continue
-
+            if pending_tool_names:
+                raise UnderwritingAgentError(
+                    "The model returned a final analysis before completing "
+                    "all required tools: " + ", ".join(sorted(pending_tool_names))
+                )
             if not isinstance(response.content, str) or not response.content.strip():
                 raise UnderwritingAgentError(
                     "The model returned neither tool calls nor a final analysis."
