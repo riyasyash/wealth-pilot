@@ -18,9 +18,7 @@ class FinancialInput(BaseModel):
 class CalculateDSCRInput(FinancialInput):
     """Inputs required to calculate DSCR under the configured assessment rate."""
 
-    ebitda_inr: Decimal = Field(
-        description="Annual EBITDA in INR. May be negative."
-    )
+    ebitda_inr: Decimal = Field(description="Annual EBITDA in INR. May be negative.")
     existing_annual_debt_service_inr: Decimal = Field(
         ge=0,
         description="Existing annual principal and interest repayments in INR.",
@@ -97,9 +95,7 @@ class LoanInterestResult(BaseModel):
     monthly_emi_inr: Decimal
     total_repayment_inr: Decimal
     total_interest_inr: Decimal
-    repayment_method: Literal["monthly_reducing_balance"] = (
-        "monthly_reducing_balance"
-    )
+    repayment_method: Literal["monthly_reducing_balance"] = "monthly_reducing_balance"
     currency: Literal["INR"] = "INR"
 
 
