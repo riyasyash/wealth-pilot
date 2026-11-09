@@ -1,0 +1,375 @@
+from decimal import Decimal, ROUND_HALF_UP, localcontext
+
+from app.domain.external_data_models import CreditBureauReport
+from app.domain.policy_models import (
+    PolicyBundle,
+    RuleEvaluation,
+    UnderwritingRuleResult,
+)
+from app.domain.underwriting_models import UnderwritingRequest
+
+CENT = Decimal("0.01")
+RATIO_PRECISION = Decimal("0.0001")
+ONE_HUNDRED = Decimal("100")
+TWELVE = Decimal("12")
+ZERO = Decimal("0")
+ONE = Decimal("1")
+
+
+def _money(value: Decimal) -> Decimal:
+    return value.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def _ratio(value: Decimal) -> Decimal:
+    return value.quantize(RATIO_PRECISION, rounding=ROUND_HALF_UP)
+
+
+def _calculate_monthly_emi(
+    principal: Decimal,
+    annual_rate_pct: Decimal,
+    tenor_months: int,
+) -> Decimal:
+    """Calculate a monthly reducing-balance EMI using Decimal arithmetic."""
+    with localcontext() as context:
+        context.prec = 28
+
+        if annual_rate_pct == ZERO:
+            return _money(principal / Decimal(tenor_months))
+
+        monthly_rate = annual_rate_pct / ONE_HUNDRED / TWELVE
+        growth_factor = (ONE + monthly_rate) ** tenor_months
+
+        emi = principal * monthly_rate * growth_factor / (growth_factor - ONE)
+        return _money(emi)
+
+
+def _check(
+    *,
+    rule_id: str,
+    status: str,
+    observed: str | None,
+    threshold: str | None,
+    source: str,
+    explanation: str,
+) -> RuleEvaluation:
+    return RuleEvaluation(
+        rule_id=rule_id,
+        status=status,
+        observed_value=observed,
+        threshold=threshold,
+        source=source,
+        explanation=explanation,
+    )
+
+
+def evaluate_underwriting_rules(
+    request: UnderwritingRequest,
+    policies: PolicyBundle,
+    bureau_report: CreditBureauReport | None = None,
+) -> UnderwritingRuleResult:
+    """
+    Evaluate deterministic underwriting policy checks.
+
+    This function does not make a loan approval or rejection decision.
+    Missing evidence is represented as not_assessable.
+    """
+    limits = policies.limits
+    sector_policy = policies.sectors.get(request.sector)
+
+    if sector_policy is None:
+        raise ValueError(f"No sector policy configured for {request.sector.value}.")
+
+    checks: list[RuleEvaluation] = []
+
+    # 1. DSCR: apply the stricter of the global and sector floors.
+    required_dscr = max(limits.min_dscr, sector_policy.dscr_floor)
+    monthly_emi = _calculate_monthly_emi(
+        principal=request.requested_amount_inr,
+        annual_rate_pct=limits.assessment_rate_pct,
+        tenor_months=request.requested_tenor_months,
+    )
+    proposed_annual_debt_service = _money(monthly_emi * TWELVE)
+    total_annual_debt_service = (
+        request.existing_annual_debt_service_inr + proposed_annual_debt_service
+    )
+
+    if total_annual_debt_service <= ZERO:
+        checks.append(
+            _check(
+                rule_id="MIN_DSCR",
+                status="not_assessable",
+                observed=None,
+                threshold=str(required_dscr),
+                source="policy_limits.csv, sector_policies.csv",
+                explanation=(
+                    "Total annual debt service is not positive; "
+                    "DSCR cannot be calculated."
+                ),
+            )
+        )
+    else:
+        dscr = _ratio(request.ebitda_inr / total_annual_debt_service)
+        checks.append(
+            _check(
+                rule_id="MIN_DSCR",
+                status="pass" if dscr >= required_dscr else "fail",
+                observed=str(dscr),
+                threshold=str(required_dscr),
+                source="policy_limits.csv, sector_policies.csv",
+                explanation=(
+                    f"DSCR is {dscr}; the required floor for "
+                    f"{request.sector.value} is {required_dscr}."
+                ),
+            )
+        )
+
+    # 2. Operating history.
+    checks.append(
+        _check(
+            rule_id="MIN_OPERATING_HISTORY",
+            status=(
+                "pass"
+                if request.months_operating >= limits.min_months_operating
+                else "fail"
+            ),
+            observed=str(request.months_operating),
+            threshold=str(limits.min_months_operating),
+            source="underwriting_request, policy_limits.csv",
+            explanation=(
+                f"Operating history is {request.months_operating} months; "
+                f"the minimum is {limits.min_months_operating} months."
+            ),
+        )
+    )
+
+    # 3. Leverage: existing debt plus proposed principal, divided by EBITDA.
+    if request.ebitda_inr <= ZERO:
+        checks.append(
+            _check(
+                rule_id="MAX_LEVERAGE",
+                status="not_assessable",
+                observed=str(request.ebitda_inr),
+                threshold=str(limits.max_leverage),
+                source="underwriting_request, policy_limits.csv",
+                explanation=("Leverage cannot be calculated with non-positive EBITDA."),
+            )
+        )
+    else:
+        leverage = _ratio(
+            (request.existing_debt_inr + request.requested_amount_inr)
+            / request.ebitda_inr
+        )
+        checks.append(
+            _check(
+                rule_id="MAX_LEVERAGE",
+                status=("pass" if leverage <= limits.max_leverage else "fail"),
+                observed=str(leverage),
+                threshold=str(limits.max_leverage),
+                source="underwriting_request, policy_limits.csv",
+                explanation=(
+                    f"Post-loan leverage is {leverage}x EBITDA; "
+                    f"the maximum is {limits.max_leverage}x."
+                ),
+            )
+        )
+
+    # 4. Current ratio.
+    if request.current_liabilities_inr == ZERO:
+        checks.append(
+            _check(
+                rule_id="MIN_CURRENT_RATIO",
+                status="not_assessable",
+                observed="current liabilities are zero",
+                threshold=str(limits.min_current_ratio),
+                source="underwriting_request, policy_limits.csv",
+                explanation=(
+                    "Current ratio is undefined because current "
+                    "liabilities are zero."
+                ),
+            )
+        )
+    else:
+        current_ratio = _ratio(
+            request.current_assets_inr / request.current_liabilities_inr
+        )
+        checks.append(
+            _check(
+                rule_id="MIN_CURRENT_RATIO",
+                status=(
+                    "pass" if current_ratio >= limits.min_current_ratio else "fail"
+                ),
+                observed=str(current_ratio),
+                threshold=str(limits.min_current_ratio),
+                source="underwriting_request, policy_limits.csv",
+                explanation=(
+                    f"Current ratio is {current_ratio}; "
+                    f"the minimum is {limits.min_current_ratio}."
+                ),
+            )
+        )
+
+    # 5. Sector exposure.
+    sector_at_cap = (
+        sector_policy.at_sector_cap
+        or sector_policy.current_exposure_pct >= sector_policy.max_exposure_pct
+    )
+    checks.append(
+        _check(
+            rule_id="SECTOR_CAP",
+            status="fail" if sector_at_cap else "pass",
+            observed=(f"{sector_policy.current_exposure_pct}%"),
+            threshold=f"{sector_policy.max_exposure_pct}%",
+            source="sector_policies.csv",
+            explanation=(
+                f"{request.sector.value} exposure is "
+                f"{sector_policy.current_exposure_pct}% against a "
+                f"{sector_policy.max_exposure_pct}% cap."
+            ),
+        )
+    )
+
+    # 6. Sector tenor.
+    checks.append(
+        _check(
+            rule_id="MAX_SECTOR_TENOR",
+            status=(
+                "pass"
+                if request.requested_tenor_months <= sector_policy.max_tenor_months
+                else "fail"
+            ),
+            observed=str(request.requested_tenor_months),
+            threshold=str(sector_policy.max_tenor_months),
+            source="sector_policies.csv",
+            explanation=(
+                f"Requested tenor is {request.requested_tenor_months} "
+                f"months; the {request.sector.value} sector maximum is "
+                f"{sector_policy.max_tenor_months} months."
+            ),
+        )
+    )
+
+    # 7–9. Bureau-dependent checks.
+    if bureau_report is None:
+        for rule_id, threshold, explanation in [
+            (
+                "MIN_BUREAU_SCORE",
+                str(limits.min_bureau_score),
+                "No bureau report was supplied; bureau score cannot be assessed.",
+            ),
+            (
+                "THIN_FILE",
+                f"{limits.min_months_operating} months and at least 1 active trade line",
+                "No bureau report was supplied; active trade lines cannot be assessed.",
+            ),
+            (
+                "PAST_DELINQUENCY",
+                f"90-day DPD or write-off >= INR {limits.write_off_limit_inr}",
+                "No bureau report was supplied; past delinquency cannot be assessed.",
+            ),
+        ]:
+            checks.append(
+                _check(
+                    rule_id=rule_id,
+                    status="not_assessable",
+                    observed=None,
+                    threshold=threshold,
+                    source="bureau_reports.csv",
+                    explanation=explanation,
+                )
+            )
+    else:
+        if bureau_report.applicant_id != request.applicant_id:
+            raise ValueError(
+                "Bureau report applicant_id does not match underwriting request."
+            )
+
+        checks.append(
+            _check(
+                rule_id="MIN_BUREAU_SCORE",
+                status=(
+                    "pass"
+                    if bureau_report.bureau_score >= limits.min_bureau_score
+                    else "fail"
+                ),
+                observed=str(bureau_report.bureau_score),
+                threshold=str(limits.min_bureau_score),
+                source="bureau_reports.csv",
+                explanation=(
+                    f"Bureau score is {bureau_report.bureau_score}; "
+                    f"the minimum is {limits.min_bureau_score}."
+                ),
+            )
+        )
+
+        thin_file = (
+            request.months_operating < limits.min_months_operating
+            or bureau_report.active_trade_lines == 0
+        )
+        checks.append(
+            _check(
+                rule_id="THIN_FILE",
+                status="fail" if thin_file else "pass",
+                observed=(
+                    f"months_operating={request.months_operating}, "
+                    f"active_trade_lines={bureau_report.active_trade_lines}"
+                ),
+                threshold=(
+                    f"months_operating >= {limits.min_months_operating}; "
+                    "active_trade_lines >= 1"
+                ),
+                source="underwriting_request, bureau_reports.csv",
+                explanation=(
+                    "Thin-file condition is present: operating history "
+                    "is below the minimum or no active trade line exists."
+                    if thin_file
+                    else "Operating history and active trade-line requirements are met."
+                ),
+            )
+        )
+
+        past_delinquency = (
+            bureau_report.dpd_90_ever
+            or bureau_report.written_off_amount_inr >= limits.write_off_limit_inr
+        )
+        checks.append(
+            _check(
+                rule_id="PAST_DELINQUENCY",
+                status="fail" if past_delinquency else "pass",
+                observed=(
+                    f"dpd_90_ever={bureau_report.dpd_90_ever}, "
+                    f"written_off_amount_inr="
+                    f"{bureau_report.written_off_amount_inr}"
+                ),
+                threshold=(
+                    f"dpd_90_ever=False and write-off < "
+                    f"{limits.write_off_limit_inr}"
+                ),
+                source="bureau_reports.csv, policy_limits.csv",
+                explanation=(
+                    "A 90-day delinquency or a write-off at or above "
+                    "the configured threshold is present."
+                    if past_delinquency
+                    else "No 90-day delinquency or threshold-level write-off was reported."
+                ),
+            )
+        )
+
+    # 10. Revenue mismatch cannot be inferred from the current mock statements.
+    checks.append(
+        _check(
+            rule_id="REVENUE_VERIFICATION",
+            status="not_assessable",
+            observed=None,
+            threshold="verified revenue required",
+            source="reason_codes.csv, bank_statements.csv",
+            explanation=(
+                "The available bank statement inflows are not correlated "
+                "with declared revenue and cannot be used as verified revenue."
+            ),
+        )
+    )
+
+    return UnderwritingRuleResult(
+        applicant_id=request.applicant_id,
+        checks=checks,
+    )
