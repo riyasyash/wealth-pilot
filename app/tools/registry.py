@@ -37,12 +37,18 @@ class ToolRegistry:
                 ToolDefinition(
                     name="calculate_dscr",
                     description=(
-                        "Calculate DSCR using EBITDA, existing annual debt service, proposed "
-                        "loan amount and tenor. Uses the configured assessment interest rate. "
-                        "Returns a JSON object containing ebitda_inr, existing_annual_debt_service_inr, "
-                        "proposed_loan_amount_inr, tenor_months, assessment_rate_pct, "
-                        "monthly_emi_inr, proposed_annual_debt_service_inr, "
-                        "total_annual_debt_service_inr, dscr and currency."
+                        "Calculate the debt-service coverage ratio (DSCR) using EBITDA, "
+                        "existing annual debt service, proposed loan amount and tenor. "
+                        "Uses the configured assessment interest rate. "
+                        "Use when: assessing repayment capacity and all four financial inputs "
+                        "are available. "
+                        "Do not use when: any required financial input is missing; do not "
+                        "estimate or invent missing inputs. "
+                        "Returns: JSON object containing ebitda_inr, "
+                        "existing_annual_debt_service_inr, proposed_loan_amount_inr, "
+                        "tenor_months, assessment_rate_pct, monthly_emi_inr, "
+                        "proposed_annual_debt_service_inr, total_annual_debt_service_inr, "
+                        "dscr and currency."
                     ),
                     input_model=CalculateDSCRInput,
                     handler=financial.calculate_dscr,
@@ -50,8 +56,14 @@ class ToolRegistry:
                 ToolDefinition(
                     name="calculate_loan_interest",
                     description=(
-                        "Calculate EMI, total repayment and interest for a monthly "
-                        "reducing-balance loan. Returns a JSON object containing principal_inr, "
+                        "Calculate EMI, total repayment and total interest for a monthly "
+                        "reducing-balance loan. "
+                        "Use when: the principal, annual interest rate and repayment tenor "
+                        "are available; normally use the assessment_rate_pct returned by "
+                        "calculate_dscr for this underwriting assessment. "
+                        "Do not use when: any required input is unavailable; do not treat "
+                        "this as a flat-rate interest calculation. "
+                        "Returns: JSON object containing principal_inr, "
                         "annual_interest_rate_pct, tenor_months, monthly_emi_inr, "
                         "total_repayment_inr, total_interest_inr, repayment_method and currency."
                     ),
@@ -62,9 +74,13 @@ class ToolRegistry:
                     name="convert_currency",
                     description=(
                         "Convert a monetary amount using configured INR reference rates. "
-                        "These are not live market rates. Returns a JSON object containing "
-                        "original_amount, converted_amount, from_currency, to_currency, "
-                        "rate and rate_as_of."
+                        "These are reference rates, not live market rates. "
+                        "Use when: a supplied monetary amount must be converted between "
+                        "INR, USD, EUR, GBP, AED or SGD. "
+                        "Do not use when: the currency is unsupported or a live market quote "
+                        "is required. Do not infer the amount to convert. "
+                        "Returns: JSON object containing original_amount, converted_amount, "
+                        "from_currency, to_currency, rate and rate_as_of."
                     ),
                     input_model=ConvertCurrencyInput,
                     handler=financial.convert_currency,
@@ -72,10 +88,15 @@ class ToolRegistry:
                 ToolDefinition(
                     name="get_credit_bureau_report",
                     description=(
-                        "Retrieve raw credit-bureau attributes for an applicant. This tool "
-                        "does not make a risk decision. Returns a JSON object containing "
-                        "applicant_id, bureau_score, enquiries_last_6m, active_trade_lines, "
-                        "dpd_30_last_12m, dpd_90_ever, written_off_amount_inr and report_pulled_on."
+                        "Retrieve raw credit-bureau attributes for a specific applicant. "
+                        "This tool does not make a risk decision. "
+                        "Use when: a valid applicant_id is available and bureau evidence "
+                        "is required for underwriting. "
+                        "Do not use when: the applicant identifier is unavailable; do not "
+                        "infer bureau attributes when a report is missing. "
+                        "Returns: JSON object containing applicant_id, bureau_score, "
+                        "enquiries_last_6m, active_trade_lines, dpd_30_last_12m, "
+                        "dpd_90_ever, written_off_amount_inr and report_pulled_on."
                     ),
                     input_model=CreditBureauLookupInput,
                     handler=external_data.get_credit_bureau_report,
@@ -83,9 +104,14 @@ class ToolRegistry:
                 ToolDefinition(
                     name="get_bank_statement_analysis",
                     description=(
-                        "Retrieve bank statement rows and explicit coverage information for "
-                        "an applicant and month range. Inflows are not verified revenue. "
-                        "Returns a JSON object containing applicant_id, start_month, end_month, "
+                        "Retrieve bank statement rows and actual coverage information for "
+                        "an applicant and an inclusive month range. "
+                        "Use when: a valid applicant_id and explicit start_month/end_month "
+                        "are available and bank evidence is required. "
+                        "Do not use when: the applicant or requested period is unknown. "
+                        "Never treat inflows as verified revenue or silently sum duplicate "
+                        "statement rows. "
+                        "Returns: JSON object containing applicant_id, start_month, end_month, "
                         "requested_month_count, available_month_count, statement_count, "
                         "coverage_pct, coverage_status, available_months, missing_months, "
                         "duplicate_months, records and data_quality_notes."

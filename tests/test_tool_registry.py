@@ -5,7 +5,6 @@ from app.domain.financial_models import DSCRResult
 from app.tools import external_data, financial
 from app.tools.registry import ToolRegistry
 
-
 EXPECTED_TOOLS = {
     "calculate_dscr",
     "calculate_loan_interest",
@@ -174,3 +173,16 @@ def test_registry_hides_unexpected_exception_details(monkeypatch):
     assert result["ok"] is False
     assert result["error"]["code"] == "TOOL_EXECUTION_FAILED"
     assert "secret" not in result["error"]["message"]
+
+
+def test_registry_tool_descriptions_include_usage_and_return_contract():
+    registry = ToolRegistry()
+
+    schemas = registry.get_tool_schemas()
+
+    for schema in schemas:
+        description = schema["function"]["description"]
+
+        assert "Use when:" in description
+        assert "Do not use when:" in description
+        assert "Returns:" in description

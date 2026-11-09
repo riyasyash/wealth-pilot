@@ -9,7 +9,7 @@ load_dotenv()
 class LLMConfig:
     model: str
     temperature: float = 0.0
-    max_tokens: int = 2048
+    max_tokens: int | None = None
     timeout: int = 60
     api_key: str | None = field(default=None, repr=False)
     api_base: str | None = None
@@ -25,9 +25,13 @@ class LLMConfig:
         return cls(
             model=model,
             temperature=float(os.getenv("LLM_TEMPERATURE", "0")),
-            max_tokens=int(os.getenv("LLM_MAX_TOKENS", "2048")),
+            max_tokens=(
+                int(os.environ["LLM_MAX_TOKENS"])
+                if os.getenv("LLM_MAX_TOKENS")
+                else None
+            ),
             timeout=int(os.getenv("LLM_TIMEOUT", "60")),
             api_key=os.getenv("LLM_API_KEY"),
             api_base=os.getenv("LLM_API_BASE"),
-            llm_mode=os.getenv("LLM_MODE", "direct"), 
+            llm_mode=os.getenv("LLM_MODE", "direct"),
         )

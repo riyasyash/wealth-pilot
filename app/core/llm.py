@@ -230,9 +230,10 @@ class LLMClient:
         kwargs = {
             "model": model,
             "messages": messages,
-            "max_tokens": self.config.max_tokens,
             "timeout": self.config.timeout,
         }
+        if self.config.max_tokens is not None:
+            kwargs["max_tokens"] = self.config.max_tokens
         if self.config.llm_mode == "gateway" or not self.config.model.startswith(
             "gemini/"
         ):
@@ -256,7 +257,7 @@ class LLMClient:
             logger.info(
                 "LLM request diagnostics: model=%s messages=%d "
                 "prompt_chars=%d tools=%d tool_names=%s "
-                "max_tokens=%d",
+                "max_tokens=%s",
                 model,
                 len(messages),
                 sum(len(str(message.get("content") or "")) for message in messages),
@@ -294,6 +295,14 @@ class LLMClient:
 
             usage = getattr(response, "usage", None)
             choice = response.choices[0]
+            finish_reason = _read_field(choice, "finish_reason")
+
+            if finish_reason == "length":
+                raise LLMClientError(
+                    f"LLM output token limit reached: model={self.config.model}, "
+                    f"max_tokens={self.config.max_tokens}",
+                    model=self.config.model,
+                )
             hidden_params = getattr(response, "_hidden_params", None)
 
             cost_usd = (

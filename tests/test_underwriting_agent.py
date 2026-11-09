@@ -6,15 +6,15 @@ import pytest
 from app.agents.underwriting import (
     UnderwritingAgent,
     UnderwritingAgentError,
+    _merge_limitations
 )
 from app.core.llm import LLMResult, LLMToolCall
 from app.domain.models import Sector
-from app.domain.underwriting_models import UnderwritingRequest
+from app.domain.underwriting_models import RiskAnalysis, UnderwritingRequest
 from app.tools import financial
 from datetime import date
 from app.domain.external_data_models import CreditBureauReport
 from app.tools.external_data import ExternalDataToolError
-
 
 def valid_request():
     return UnderwritingRequest(
@@ -963,3 +963,56 @@ def test_agent_does_not_accept_low_risk_with_partial_bank_coverage(monkeypatch):
     assert result.evidence_sufficiency.coverage_pct == Decimal("5.56")
     assert result.risk_level == "unable_to_assess"
     assert "low-risk classification cannot be supported" in result.summary
+
+def test_merge_limitations_deduplicates_case_and_punctuation():
+    result = _merge_limitations(
+        model_limitations=[
+            "Mock bank inflows are not correlated with declared revenue.",
+            "Declared EBITDA has not been independently verified.",
+        ],
+        application_limitations=[
+            "Mock bank inflows are not correlated with declared revenue",
+        ],
+    )
+
+    assert len(result) == 2
+    assert result[0] == (
+        "Mock bank inflows are not correlated with declared revenue"
+    )
+
+
+def test_merge_limitations_preserves_distinct_findings():
+    result = _merge_limitations(
+        model_limitations=[
+            "Declared EBITDA has not been independently verified.",
+        ],
+        application_limitations=[
+            "Bank statement coverage is incomplete.",
+            "Duplicate statement months are present.",
+        ],
+    )
+
+    assert len(result) == 3
+
+def test_underwriting_prompt_prohibits_unsupported_fx_conclusions():
+    from app.prompts.underwriting import SYSTEM_PROMPT
+
+    assert "collectability" in SYSTEM_PROMPT
+    assert "hedging status" in SYSTEM_PROMPT
+    assert "foreign-exchange exposure" in SYSTEM_PROMPT
+
+def test_risk_analysis_does_not_impose_an_arbitrary_evidence_limit():
+    analysis = json.loads(VALID_ANALYSIS)
+    analysis["evidence"] = [
+        {
+            "tool_name": "get_credit_bureau_report",
+            "tool_call_id": f"call_{index}",
+            "source": "bureau_score",
+            "finding": "Bureau score available.",
+        }
+        for index in range(15)
+    ]
+
+    result = RiskAnalysis.model_validate(analysis)
+
+    assert len(result.evidence) == 15

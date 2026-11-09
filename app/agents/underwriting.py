@@ -304,8 +304,9 @@ class UnderwritingAgent:
             ]
             result_payload["evidence_sufficiency"] = evidence_sufficiency.model_dump()
 
-            result_payload["limitations"] = list(
-                dict.fromkeys(analysis.limitations + evidence_sufficiency.limitations)
+            result_payload["limitations"] = _merge_limitations(
+                analysis.limitations,
+                evidence_sufficiency.limitations,
             )
 
             return RiskAnalysis.model_validate(result_payload)
@@ -632,3 +633,27 @@ def _risk_analysis_response_format() -> dict:
             "schema": schema,
         },
     }
+
+
+def _normalize_limitation(value: str) -> str:
+    """Normalize limitation text for case- and whitespace-insensitive deduplication."""
+    return " ".join(value.casefold().split()).rstrip(".; ")
+
+
+def _merge_limitations(
+    model_limitations: list[str],
+    application_limitations: list[str],
+) -> list[str]:
+    """Merge limitations without duplicating application-generated findings."""
+    merged = []
+    seen = set()
+
+    # Application-generated limitations take precedence.
+    for limitation in application_limitations + model_limitations:
+        normalized = _normalize_limitation(limitation)
+
+        if normalized and normalized not in seen:
+            seen.add(normalized)
+            merged.append(limitation)
+
+    return merged  # This return is essential.

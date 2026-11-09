@@ -42,7 +42,6 @@ def test_config_uses_defaults(monkeypatch):
     config = LLMConfig.from_env()
 
     assert config.temperature == 0
-    assert config.max_tokens == 2048
     assert config.timeout == 60
     assert config.api_key is None
     assert config.api_base is None
