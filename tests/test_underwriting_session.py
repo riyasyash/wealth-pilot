@@ -15,10 +15,25 @@ class FakeRequest:
 
 class FakeAnalysis:
     def __init__(self, summary: str):
+        self.risk_level = "medium"
         self.summary = summary
+        self.key_risks = ["Existing debt obligations"]
+        self.mitigants = ["Stable operating history"]
+        self.missing_information = ["Updated bank statement"]
+
+    def model_dump(self, mode="python"):
+        return {
+            "risk_level": self.risk_level,
+            "summary": self.summary,
+            "key_risks": self.key_risks,
+            "mitigants": self.mitigants,
+            "missing_information": self.missing_information,
+        }
 
     def model_dump_json(self):
-        return f'{{"summary": "{self.summary}"}}'
+        import json
+
+        return json.dumps(self.model_dump(), ensure_ascii=False)
 
 
 class RecordingAgent:
@@ -176,4 +191,73 @@ def test_session_keeps_owner_and_thread_context_isolated(tmp_path):
     )
 
     assert agent.calls[1]["history"] == []
-    assert agent.calls[2]["history"] == []
+    thread_history = agent.calls[2]["history"]
+
+    assert all("EPISODIC MEMORY" in message["content"] for message in thread_history)
+
+
+def test_session_recalls_episodic_memory_in_new_session_after_restart(
+    tmp_path,
+):
+    database = tmp_path / "memory.sqlite3"
+
+    first_agent = RecordingAgent()
+    first_service = UnderwritingSessionService(
+        first_agent,
+        make_store(database),
+    )
+
+    first_service.analyze(
+        FakeRequest("applicant-1"),
+        owner_id="owner-1",
+        thread_id="session-1",
+    )
+
+    # Recreate both stores to simulate a process restart.
+    second_agent = RecordingAgent()
+    second_service = UnderwritingSessionService(
+        second_agent,
+        make_store(database),
+    )
+
+    second_service.analyze(
+        FakeRequest("applicant-1"),
+        owner_id="owner-1",
+        thread_id="session-2",
+    )
+
+    history = second_agent.calls[0]["history"]
+
+    episodic_messages = [
+        message for message in history if "EPISODIC MEMORY" in message["content"]
+    ]
+
+    assert len(episodic_messages) == 1
+    assert "Analysis for applicant-1" in episodic_messages[0]["content"]
+    assert "Existing debt obligations" in episodic_messages[0]["content"]
+
+
+def test_session_does_not_retrieve_its_own_episodic_events(tmp_path):
+    agent = RecordingAgent()
+    service = UnderwritingSessionService(
+        agent,
+        make_store(tmp_path / "memory.sqlite3"),
+    )
+
+    service.analyze(
+        FakeRequest("applicant-1"),
+        owner_id="owner-1",
+        thread_id="session-1",
+    )
+
+    service.analyze(
+        FakeRequest("applicant-1"),
+        owner_id="owner-1",
+        thread_id="session-1",
+    )
+
+    second_history = agent.calls[1]["history"]
+
+    assert all(
+        "EPISODIC MEMORY" not in message["content"] for message in second_history
+    )

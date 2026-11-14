@@ -116,8 +116,8 @@ class WorkingMemoryStore:
         ):
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} must be a non-empty string")
-            if entity_id.strip() == LEGACY_ENTITY_ID:
-                raise ValueError("entity_id is reserved for legacy records")
+        if entity_id.strip() == LEGACY_ENTITY_ID:
+            raise ValueError("entity_id is reserved for legacy records")
 
     def append_message(
         self,
