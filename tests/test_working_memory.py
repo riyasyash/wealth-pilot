@@ -1,10 +1,16 @@
+import sqlite3
 
 import pytest
 
 from app.services.working_memory import (
+    LEGACY_ENTITY_ID,
     WorkingMemoryConfig,
     WorkingMemoryStore,
 )
+
+OWNER = "owner-1"
+ENTITY = "applicant-1"
+THREAD = "thread-1"
 
 
 @pytest.fixture
@@ -18,60 +24,73 @@ def store(tmp_path):
     )
 
 
+def append(store, content, role="user", **scope):
+    return store.append_message(
+        owner_id=scope.get("owner_id", OWNER),
+        entity_id=scope.get("entity_id", ENTITY),
+        thread_id=scope.get("thread_id", THREAD),
+        role=role,
+        content=content,
+    )
+
+
+def context(store, **scope):
+    return store.get_context(
+        owner_id=scope.get("owner_id", OWNER),
+        entity_id=scope.get("entity_id", ENTITY),
+        thread_id=scope.get("thread_id", THREAD),
+    )
+
+
 def test_persists_messages_after_store_recreation(tmp_path):
     database = tmp_path / "memory.sqlite3"
 
-    first_store = WorkingMemoryStore(
-        WorkingMemoryConfig(database_path=database)
-    )
-    first_store.append_message(
-        "owner-1", "thread-1", "user", "Assess this application."
-    )
-    first_store.append_message(
-        "owner-1", "thread-1", "assistant", "I will assess the evidence."
-    )
+    first_store = WorkingMemoryStore(WorkingMemoryConfig(database_path=database))
+    append(first_store, "Assess this application.")
+    append(first_store, "I will assess the evidence.", role="assistant")
 
-    # Simulate a new process creating a new store instance.
-    restarted_store = WorkingMemoryStore(
-        WorkingMemoryConfig(database_path=database)
-    )
+    restarted_store = WorkingMemoryStore(WorkingMemoryConfig(database_path=database))
 
-    context = restarted_store.get_context("owner-1", "thread-1")
+    messages = context(restarted_store)
 
-    assert [message.role for message in context] == [
-        "user",
-        "assistant",
-    ]
-    assert context[0].content == "Assess this application."
+    assert [message.role for message in messages] == ["user", "assistant"]
+    assert messages[0].content == "Assess this application."
 
 
 def test_isolates_threads(store):
-    store.append_message("owner-1", "thread-1", "user", "Thread one")
-    store.append_message("owner-1", "thread-2", "user", "Thread two")
+    append(store, "Thread one")
+    append(store, "Thread two", thread_id="thread-2")
 
-    context = store.get_context("owner-1", "thread-1")
+    messages = context(store)
 
-    assert len(context) == 1
-    assert context[0].content == "Thread one"
+    assert [message.content for message in messages] == ["Thread one"]
 
 
 def test_isolates_owners(store):
-    store.append_message("owner-1", "thread-1", "user", "Private context")
-    store.append_message("owner-2", "thread-1", "user", "Other context")
+    append(store, "Private context")
+    append(store, "Other context", owner_id="owner-2")
 
-    context = store.get_context("owner-1", "thread-1")
+    messages = context(store)
 
-    assert len(context) == 1
-    assert context[0].content == "Private context"
+    assert [message.content for message in messages] == ["Private context"]
+
+
+def test_isolates_applicants(store):
+    append(store, "Applicant one context")
+    append(store, "Applicant two context", entity_id="applicant-2")
+
+    messages = context(store)
+
+    assert [message.content for message in messages] == ["Applicant one context"]
 
 
 def test_returns_messages_in_chronological_order(store):
     for content in ("first", "second", "third"):
-        store.append_message("owner-1", "thread-1", "user", content)
+        append(store, content)
 
-    context = store.get_context("owner-1", "thread-1")
+    messages = context(store)
 
-    assert [message.content for message in context] == [
+    assert [message.content for message in messages] == [
         "first",
         "second",
         "third",
@@ -88,14 +107,11 @@ def test_enforces_max_message_window(tmp_path):
     )
 
     for content in ("first", "second", "third"):
-        store.append_message("owner-1", "thread-1", "user", content)
+        append(store, content)
 
-    context = store.get_context("owner-1", "thread-1")
+    messages = context(store)
 
-    assert [message.content for message in context] == [
-        "second",
-        "third",
-    ]
+    assert [message.content for message in messages] == ["second", "third"]
 
 
 def test_token_budget_discards_oldest_messages(tmp_path):
@@ -107,13 +123,13 @@ def test_token_budget_discards_oldest_messages(tmp_path):
         )
     )
 
-    store.append_message("owner-1", "thread-1", "user", "A" * 80)
-    store.append_message("owner-1", "thread-1", "assistant", "B" * 80)
+    append(store, "A" * 80)
+    append(store, "B" * 80, role="assistant")
 
-    context = store.get_context("owner-1", "thread-1")
+    messages = context(store)
 
-    assert len(context) == 1
-    assert context[0].content == "B" * 80
+    assert len(messages) == 1
+    assert messages[0].content == "B" * 80
 
 
 def test_rejects_message_larger_than_budget(tmp_path):
@@ -125,56 +141,38 @@ def test_rejects_message_larger_than_budget(tmp_path):
     )
 
     with pytest.raises(ValueError, match="exceeds"):
-        store.append_message(
-            "owner-1",
-            "thread-1",
-            "user",
-            "A" * 100,
-        )
+        append(store, "A" * 100)
 
 
 @pytest.mark.parametrize(
-    ("owner_id", "thread_id"),
+    ("owner_id", "entity_id", "thread_id"),
     [
-        ("", "thread-1"),
-        ("owner-1", ""),
-        (" ", "thread-1"),
-        ("owner-1", " "),
+        ("", ENTITY, THREAD),
+        (OWNER, "", THREAD),
+        (OWNER, ENTITY, ""),
+        (" ", ENTITY, THREAD),
+        (OWNER, " ", THREAD),
+        (OWNER, ENTITY, " "),
     ],
 )
-def test_rejects_empty_scope(store, owner_id, thread_id):
+def test_rejects_empty_scope(store, owner_id, entity_id, thread_id):
     with pytest.raises(ValueError):
-        store.get_context(owner_id, thread_id)
+        store.get_context(owner_id, entity_id, thread_id)
 
 
 def test_rejects_unsupported_role(store):
     with pytest.raises(ValueError, match="role"):
-        store.append_message(
-            "owner-1",
-            "thread-1",
-            "system",
-            "Do not store system prompts.",
-        )
+        append(store, "Invalid role", role="system")
 
 
 def test_rejects_empty_content(store):
     with pytest.raises(ValueError, match="content"):
-        store.append_message(
-            "owner-1",
-            "thread-1",
-            "user",
-            "   ",
-        )
+        append(store, "   ")
 
 
 @pytest.mark.parametrize(
     ("max_messages", "max_tokens"),
-    [
-        (0, 100),
-        (10, 0),
-        (-1, 100),
-        (10, -1),
-    ],
+    [(0, 100), (10, 0), (-1, 100), (10, -1)],
 )
 def test_rejects_invalid_budgets(tmp_path, max_messages, max_tokens):
     with pytest.raises(ValueError):
@@ -183,3 +181,48 @@ def test_rejects_invalid_budgets(tmp_path, max_messages, max_tokens):
             max_messages=max_messages,
             max_tokens=max_tokens,
         )
+
+
+def test_migrates_legacy_database_without_exposing_unscoped_history(tmp_path):
+    database = tmp_path / "legacy.sqlite3"
+
+    connection = sqlite3.connect(database)
+    connection.execute("""
+        CREATE TABLE working_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            owner_id TEXT NOT NULL,
+            thread_id TEXT NOT NULL,
+            role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+            content TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            estimated_tokens INTEGER NOT NULL CHECK (estimated_tokens > 0)
+        )
+        """)
+    connection.execute(
+        """
+        INSERT INTO working_messages (
+            owner_id, thread_id, role, content, created_at, estimated_tokens
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            OWNER,
+            THREAD,
+            "user",
+            "Legacy applicant context",
+            "2026-11-01T00:00:00+00:00",
+            10,
+        ),
+    )
+    connection.commit()
+    connection.close()
+
+    migrated_store = WorkingMemoryStore(WorkingMemoryConfig(database_path=database))
+
+    assert context(migrated_store) == []
+
+    # The legacy record remains present, but is explicitly unscoped.
+    with sqlite3.connect(database) as connection:
+        row = connection.execute("SELECT entity_id FROM working_messages").fetchone()
+
+    assert row[0] == LEGACY_ENTITY_ID

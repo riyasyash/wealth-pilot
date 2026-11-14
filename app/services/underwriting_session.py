@@ -11,7 +11,7 @@ from app.services.working_memory import WorkingMemoryStore
 
 
 class UnderwritingSessionService:
-    """Run underwriting analysis with persistent, thread-scoped history."""
+    """Run underwriting analysis with owner/applicant/thread-scoped history."""
 
     def __init__(
         self,
@@ -28,10 +28,11 @@ class UnderwritingSessionService:
         owner_id: str,
         thread_id: str,
     ) -> RiskAnalysis:
-        """Load prior context, analyse the request, and persist the outcome."""
+        entity_id = request.applicant_id
 
         previous_messages = self.memory.get_context(
             owner_id=owner_id,
+            entity_id=entity_id,
             thread_id=thread_id,
         )
 
@@ -51,6 +52,7 @@ class UnderwritingSessionService:
 
         self.memory.append_message(
             owner_id=owner_id,
+            entity_id=entity_id,
             thread_id=thread_id,
             role="user",
             content=user_content,
@@ -63,6 +65,7 @@ class UnderwritingSessionService:
 
         self.memory.append_message(
             owner_id=owner_id,
+            entity_id=entity_id,
             thread_id=thread_id,
             role="assistant",
             content=result.model_dump_json(),

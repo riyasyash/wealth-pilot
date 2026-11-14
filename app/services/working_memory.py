@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import sqlite3
@@ -9,15 +8,13 @@ from math import ceil
 from pathlib import Path
 from typing import Generator, Literal
 
-
 MessageRole = Literal["user", "assistant"]
+LEGACY_ENTITY_ID = "__legacy_unscoped__"
 
 
 @dataclass
 class WorkingMemoryConfig:
-    database_path: Path = Path(
-        "data/wealthpilot/runtime/memory.sqlite3"
-    )
+    database_path: Path = Path("data/wealthpilot/runtime/memory.sqlite3")
     max_messages: int = 20
     max_tokens: int = 4000
 
@@ -41,22 +38,16 @@ class WorkingMessage:
 
 
 class WorkingMemoryStore:
-    """Persistent, budget-aware conversation history per owner and thread."""
+    """Persistent conversation history scoped by owner, entity and thread."""
 
     def __init__(self, config: WorkingMemoryConfig | None = None):
         self.config = config or WorkingMemoryConfig()
-        self.config.database_path.parent.mkdir(
-            parents=True,
-            exist_ok=True,
-        )
+        self.config.database_path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
     @contextmanager
     def _connection(self) -> Generator[sqlite3.Connection, None, None]:
-        connection = sqlite3.connect(
-            self.config.database_path,
-            timeout=10,
-        )
+        connection = sqlite3.connect(self.config.database_path, timeout=10)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA busy_timeout = 10000")
 
@@ -71,11 +62,11 @@ class WorkingMemoryStore:
 
     def _initialize(self) -> None:
         with self._connection() as connection:
-            connection.execute(
-                """
+            connection.execute("""
                 CREATE TABLE IF NOT EXISTS working_messages (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     owner_id TEXT NOT NULL,
+                    entity_id TEXT NOT NULL,
                     thread_id TEXT NOT NULL,
                     role TEXT NOT NULL
                         CHECK (role IN ('user', 'assistant')),
@@ -84,40 +75,59 @@ class WorkingMemoryStore:
                     estimated_tokens INTEGER NOT NULL
                         CHECK (estimated_tokens > 0)
                 )
-                """
-            )
+                """)
 
-            connection.execute(
-                """
-                CREATE INDEX IF NOT EXISTS
-                    idx_working_messages_scope
-                ON working_messages(owner_id, thread_id, id)
-                """
-            )
+            columns = {
+                row["name"]
+                for row in connection.execute(
+                    "PRAGMA table_info(working_messages)"
+                ).fetchall()
+            }
+
+            # Existing databases used owner_id + thread_id only.
+            # Do not guess the applicant for those historical records.
+            if "entity_id" not in columns:
+                connection.execute("""
+                    ALTER TABLE working_messages
+                    ADD COLUMN entity_id TEXT NOT NULL
+                    DEFAULT '__legacy_unscoped__'
+                    """)
+
+            connection.execute("""
+                CREATE INDEX IF NOT EXISTS idx_working_messages_scope_v2
+                ON working_messages(owner_id, entity_id, thread_id, id)
+                """)
 
     @staticmethod
     def estimate_tokens(content: str) -> int:
-        """Conservative, deterministic estimate; not a model tokenizer."""
+        """Deterministic estimate, not a model-specific tokenizer."""
         return ceil(len(content) / 4) + 4
 
     @staticmethod
-    def _validate_scope(owner_id: str, thread_id: str) -> None:
-        if not isinstance(owner_id, str) or not owner_id.strip():
-            raise ValueError("owner_id must be a non-empty string")
-
-        if not isinstance(thread_id, str) or not thread_id.strip():
-            raise ValueError("thread_id must be a non-empty string")
+    def _validate_scope(
+        owner_id: str,
+        entity_id: str,
+        thread_id: str,
+    ) -> None:
+        for name, value in (
+            ("owner_id", owner_id),
+            ("entity_id", entity_id),
+            ("thread_id", thread_id),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string")
 
     def append_message(
         self,
         owner_id: str,
+        entity_id: str,
         thread_id: str,
         role: MessageRole,
         content: str,
     ) -> WorkingMessage:
-        """Persist one user or assistant message."""
+        """Persist a message within an owner/entity/thread scope."""
 
-        self._validate_scope(owner_id, thread_id)
+        self._validate_scope(owner_id, entity_id, thread_id)
 
         if role not in ("user", "assistant"):
             raise ValueError("role must be 'user' or 'assistant'")
@@ -126,6 +136,7 @@ class WorkingMemoryStore:
             raise ValueError("content must be a non-empty string")
 
         owner_id = owner_id.strip()
+        entity_id = entity_id.strip()
         thread_id = thread_id.strip()
         estimated_tokens = self.estimate_tokens(content)
 
@@ -141,16 +152,18 @@ class WorkingMemoryStore:
                 """
                 INSERT INTO working_messages (
                     owner_id,
+                    entity_id,
                     thread_id,
                     role,
                     content,
                     created_at,
                     estimated_tokens
                 )
-                VALUES (?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     owner_id,
+                    entity_id,
                     thread_id,
                     role,
                     content,
@@ -158,7 +171,6 @@ class WorkingMemoryStore:
                     estimated_tokens,
                 ),
             )
-
             message_id = cursor.lastrowid
 
         return WorkingMessage(
@@ -172,32 +184,25 @@ class WorkingMemoryStore:
     def get_context(
         self,
         owner_id: str,
+        entity_id: str,
         thread_id: str,
     ) -> list[WorkingMessage]:
-        """
-        Return the newest contiguous message window within both budgets.
+        """Return the newest contiguous message window within both budgets."""
 
-        Older messages remain persisted; only the returned context is trimmed.
-        """
-
-        self._validate_scope(owner_id, thread_id)
+        self._validate_scope(owner_id, entity_id, thread_id)
 
         with self._connection() as connection:
             rows = connection.execute(
                 """
-                SELECT
-                    id,
-                    role,
-                    content,
-                    created_at,
-                    estimated_tokens
+                SELECT id, role, content, created_at, estimated_tokens
                 FROM working_messages
-                WHERE owner_id = ? AND thread_id = ?
+                WHERE owner_id = ? AND entity_id = ? AND thread_id = ?
                 ORDER BY id DESC
                 LIMIT ?
                 """,
                 (
                     owner_id.strip(),
+                    entity_id.strip(),
                     thread_id.strip(),
                     self.config.max_messages,
                 ),
@@ -210,8 +215,6 @@ class WorkingMemoryStore:
             message_tokens = row["estimated_tokens"]
 
             if tokens_used + message_tokens > self.config.max_tokens:
-                # Preserve a contiguous recent window. Do not skip
-                # an older oversized message to include earlier messages.
                 break
 
             selected.append(
@@ -225,6 +228,5 @@ class WorkingMemoryStore:
             )
             tokens_used += message_tokens
 
-        # The query is newest-first; LLM context must be chronological.
         selected.reverse()
         return selected

@@ -26,10 +26,12 @@ class RecordingAgent:
         self.calls = []
 
     def analyze(self, request, *, conversation_history=None):
-        self.calls.append({
-            "request": request,
-            "history": list(conversation_history or []),
-        })
+        self.calls.append(
+            {
+                "request": request,
+                "history": list(conversation_history or []),
+            }
+        )
         return FakeAnalysis(f"Analysis for {request.applicant_id}")
 
 
@@ -60,7 +62,6 @@ def test_session_reuses_history_after_store_recreation(tmp_path):
 
     assert first_agent.calls[0]["history"] == []
 
-    # Simulate a process restart: construct a new store and service.
     second_agent = RecordingAgent()
     second_service = UnderwritingSessionService(
         second_agent,
@@ -83,6 +84,51 @@ def test_session_reuses_history_after_store_recreation(tmp_path):
     assert "Analysis for applicant-1" in history[1]["content"]
 
 
+def test_session_isolates_applicants_in_same_thread(tmp_path):
+    agent = RecordingAgent()
+    service = UnderwritingSessionService(
+        agent,
+        make_store(tmp_path / "memory.sqlite3"),
+    )
+
+    service.analyze(
+        FakeRequest("applicant-1"),
+        owner_id="owner-1",
+        thread_id="shared-thread",
+    )
+
+    service.analyze(
+        FakeRequest("applicant-2"),
+        owner_id="owner-1",
+        thread_id="shared-thread",
+    )
+
+    assert agent.calls[0]["history"] == []
+    assert agent.calls[1]["history"] == []
+
+
+def test_same_applicant_retains_history_in_same_thread(tmp_path):
+    agent = RecordingAgent()
+    service = UnderwritingSessionService(
+        agent,
+        make_store(tmp_path / "memory.sqlite3"),
+    )
+
+    for _ in range(2):
+        service.analyze(
+            FakeRequest("applicant-1"),
+            owner_id="owner-1",
+            thread_id="thread-1",
+        )
+
+    history = agent.calls[1]["history"]
+
+    assert [message["role"] for message in history] == [
+        "user",
+        "assistant",
+    ]
+
+
 def test_session_does_not_duplicate_current_request_in_history(tmp_path):
     agent = RecordingAgent()
     service = UnderwritingSessionService(
@@ -95,20 +141,15 @@ def test_session_does_not_duplicate_current_request_in_history(tmp_path):
         owner_id="owner-1",
         thread_id="thread-1",
     )
-
     service.analyze(
-        FakeRequest("applicant-2"),
+        FakeRequest("applicant-1"),
         owner_id="owner-1",
         thread_id="thread-1",
     )
 
-    second_turn_history = agent.calls[1]["history"]
+    history = agent.calls[1]["history"]
 
-    assert len(second_turn_history) == 2
-    assert all(
-        "applicant-2" not in message["content"]
-        for message in second_turn_history
-    )
+    assert len(history) == 2
 
 
 def test_session_keeps_owner_and_thread_context_isolated(tmp_path):
@@ -123,15 +164,13 @@ def test_session_keeps_owner_and_thread_context_isolated(tmp_path):
         owner_id="owner-1",
         thread_id="thread-1",
     )
-
     service.analyze(
-        FakeRequest("applicant-2"),
+        FakeRequest("applicant-1"),
         owner_id="owner-2",
         thread_id="thread-1",
     )
-
     service.analyze(
-        FakeRequest("applicant-3"),
+        FakeRequest("applicant-1"),
         owner_id="owner-1",
         thread_id="thread-2",
     )
