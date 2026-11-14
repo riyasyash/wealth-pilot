@@ -1,7 +1,7 @@
 import json
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 
 from app.core.llm import LLMClient, LLMClientError
 from app.domain.external_data_models import (
@@ -80,14 +80,21 @@ class UnderwritingAgent:
         self.max_rounds = max_rounds
         self.max_tool_calls = max_tool_calls
 
-    def analyze(self, request: UnderwritingRequest) -> RiskAnalysis:
+    def analyze(
+        self,
+        request: UnderwritingRequest,
+        *,
+        conversation_history: Sequence[Mapping[str, str]] | None = None,
+    ) -> RiskAnalysis:
         """Run LLM-assisted analysis and attach authoritative policy findings."""
 
         # Deterministic evaluation happens independently of LLM tool selection.
+        history_messages = self._validate_conversation_history(conversation_history)
         policy_result = self._evaluate_policies(request)
 
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
+            *history_messages,
             {
                 "role": "user",
                 "content": self._build_request_prompt(request, policy_result),
@@ -581,6 +588,49 @@ class UnderwritingAgent:
             raise UnderwritingAgentError(
                 "Evidence sufficiency could not be evaluated safely."
             ) from exc
+
+    @staticmethod
+    def _validate_conversation_history(
+        history: Sequence[Mapping[str, str]] | None,
+    ) -> list[dict[str, str]]:
+        """Accept only plain user/assistant messages from persisted history."""
+
+        if history is None:
+            return []
+
+        if isinstance(history, (str, bytes)):
+            raise ValueError("Conversation history must be a sequence of messages")
+
+        validated: list[dict[str, str]] = []
+
+        for index, message in enumerate(history):
+            if not isinstance(message, Mapping):
+                raise ValueError(
+                    f"Conversation history message {index} must be a mapping"
+                )
+
+            role = message.get("role")
+            content = message.get("content")
+
+            if role not in ("user", "assistant"):
+                raise ValueError(
+                    f"Conversation history message {index} has an unsupported role"
+                )
+
+            if not isinstance(content, str) or not content.strip():
+                raise ValueError(
+                    f"Conversation history message {index} has empty content"
+                )
+
+            # Copy only the two permitted fields. Never replay tool metadata.
+            validated.append(
+                {
+                    "role": role,
+                    "content": content,
+                }
+            )
+
+        return validated
 
 
 def extract_json_object(content: str) -> str:

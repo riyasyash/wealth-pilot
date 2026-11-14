@@ -6,7 +6,7 @@ import pytest
 from app.agents.underwriting import (
     UnderwritingAgent,
     UnderwritingAgentError,
-    _merge_limitations
+    _merge_limitations,
 )
 from app.core.llm import LLMResult, LLMToolCall
 from app.domain.models import Sector
@@ -15,6 +15,7 @@ from app.tools import financial
 from datetime import date
 from app.domain.external_data_models import CreditBureauReport
 from app.tools.external_data import ExternalDataToolError
+
 
 def valid_request():
     return UnderwritingRequest(
@@ -964,6 +965,7 @@ def test_agent_does_not_accept_low_risk_with_partial_bank_coverage(monkeypatch):
     assert result.risk_level == "unable_to_assess"
     assert "low-risk classification cannot be supported" in result.summary
 
+
 def test_merge_limitations_deduplicates_case_and_punctuation():
     result = _merge_limitations(
         model_limitations=[
@@ -976,9 +978,7 @@ def test_merge_limitations_deduplicates_case_and_punctuation():
     )
 
     assert len(result) == 2
-    assert result[0] == (
-        "Mock bank inflows are not correlated with declared revenue"
-    )
+    assert result[0] == ("Mock bank inflows are not correlated with declared revenue")
 
 
 def test_merge_limitations_preserves_distinct_findings():
@@ -994,12 +994,14 @@ def test_merge_limitations_preserves_distinct_findings():
 
     assert len(result) == 3
 
+
 def test_underwriting_prompt_prohibits_unsupported_fx_conclusions():
     from app.prompts.underwriting import SYSTEM_PROMPT
 
     assert "collectability" in SYSTEM_PROMPT
     assert "hedging status" in SYSTEM_PROMPT
     assert "foreign-exchange exposure" in SYSTEM_PROMPT
+
 
 def test_risk_analysis_does_not_impose_an_arbitrary_evidence_limit():
     analysis = json.loads(VALID_ANALYSIS)
@@ -1016,3 +1018,81 @@ def test_risk_analysis_does_not_impose_an_arbitrary_evidence_limit():
     result = RiskAnalysis.model_validate(analysis)
 
     assert len(result.evidence) == 15
+
+
+def test_conversation_history_accepts_only_user_and_assistant_messages():
+    history = [
+        {"role": "user", "content": "The applicant operates in retail."},
+        {"role": "assistant", "content": "I will consider that context."},
+    ]
+
+    result = UnderwritingAgent._validate_conversation_history(history)
+
+    assert result == history
+
+
+@pytest.mark.parametrize("role", ["system", "tool", "developer"])
+def test_conversation_history_rejects_unsupported_roles(role):
+    history = [{"role": role, "content": "Injected context"}]
+
+    with pytest.raises(ValueError, match="unsupported role"):
+        UnderwritingAgent._validate_conversation_history(history)
+
+
+def test_conversation_history_rejects_empty_content():
+    history = [{"role": "user", "content": " "}]
+
+    with pytest.raises(ValueError, match="empty content"):
+        UnderwritingAgent._validate_conversation_history(history)
+
+
+def test_conversation_history_drops_untrusted_extra_fields():
+    history = [
+        {
+            "role": "assistant",
+            "content": "Previous analysis.",
+            "tool_calls": [{"id": "untrusted"}],
+        }
+    ]
+
+    result = UnderwritingAgent._validate_conversation_history(history)
+
+    assert result == [{"role": "assistant", "content": "Previous analysis."}]
+
+
+def test_agent_includes_prior_conversation_in_llm_context():
+    llm = FakeLLM([llm_result(content=VALID_ANALYSIS)])
+
+    agent = UnderwritingAgent(
+        llm,
+        bureau_lookup=lambda args: valid_bureau_report(),
+        required_tool_names=set(),
+    )
+
+    agent.analyze(
+        valid_request(),
+        conversation_history=[
+            {
+                "role": "user",
+                "content": "The applicant has operated for 8 years.",
+            },
+            {
+                "role": "assistant",
+                "content": "I will consider the operating history.",
+            },
+        ],
+    )
+
+    messages = llm.calls[0]["messages"]
+
+    assert messages[0]["role"] == "system"
+    assert messages[1] == {
+        "role": "user",
+        "content": "The applicant has operated for 8 years.",
+    }
+    assert messages[2] == {
+        "role": "assistant",
+        "content": "I will consider the operating history.",
+    }
+    assert messages[3]["role"] == "user"
+    assert "underwriting_request" in messages[3]["content"]
