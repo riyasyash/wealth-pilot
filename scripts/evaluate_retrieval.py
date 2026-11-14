@@ -28,6 +28,7 @@ class RetrievalCase:
     query: str
     relevant_document_ids: frozenset[str]
     retrieval_queries: tuple[str, ...] = ()
+    expected_evidence: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,9 @@ class CaseResult:
     relevant_document_ids: frozenset[str]
     reciprocal_rank: float
     recall_at_k: float
+    evidence_recall: float | None
+    matched_evidence: tuple[str, ...]
+    missing_evidence: tuple[str, ...]
 
 
 def load_benchmark(path: Path) -> list[RetrievalCase]:
@@ -77,6 +81,14 @@ def load_benchmark(path: Path) -> list[RetrievalCase]:
             raise ValueError(
                 f"Benchmark case {case_id!r} has invalid retrieval_queries"
             )
+        expected_evidence = entry.get("expected_evidence", [])
+
+        if not isinstance(expected_evidence, list) or not all(
+            isinstance(item, str) and item.strip() for item in expected_evidence
+        ):
+            raise ValueError(
+                f"Benchmark case {case_id!r} has invalid expected_evidence"
+            )
 
         seen_ids.add(case_id)
 
@@ -86,6 +98,7 @@ def load_benchmark(path: Path) -> list[RetrievalCase]:
                 query=query,
                 relevant_document_ids=frozenset(relevant_ids),
                 retrieval_queries=tuple(retrieval_queries),
+                expected_evidence=tuple(item.strip() for item in expected_evidence),
             )
         )
 
@@ -102,42 +115,29 @@ def load_benchmark(path: Path) -> list[RetrievalCase]:
     return cases
 
 
-def retrieve_unique_documents(
+def retrieve_candidate_results(
     store: SemanticIndexStore,
     query: str,
     *,
     limit: int,
     retrieval_queries: tuple[str, ...] = (),
-) -> list[str]:
-    # Multiple chunks can belong to the same document. Fetch a wider
-    # chunk candidate set, then rank unique documents by their best chunk.
+):
     if retrieval_queries:
-        results = store.search_multi(
+        return store.search_multi(
             list(retrieval_queries),
             limit=limit,
             candidate_limit=max(limit * 10, 30),
         )
 
-        document_ids = []
-        seen = set()
+    # A wider candidate set is used for document-level ranking.
+    return store.search(query, limit=max(limit * 10, 30))
 
-        for result in results:
-            document_id = result.payload.get("document_id")
 
-            if not document_id or document_id in seen:
-                continue
-
-            seen.add(document_id)
-            document_ids.append(document_id)
-
-        return document_ids
-
-    chunk_results = store.search(query, limit=max(limit * 10, 30))
-
+def unique_document_ids(results, *, limit: int) -> list[str]:
     document_ids = []
     seen = set()
 
-    for result in chunk_results:
+    for result in results:
         document_id = result.payload.get("document_id")
 
         if not document_id or document_id in seen:
@@ -152,28 +152,84 @@ def retrieve_unique_documents(
     return document_ids
 
 
+def retrieve_unique_documents(
+    store: SemanticIndexStore,
+    query: str,
+    *,
+    limit: int,
+    retrieval_queries: tuple[str, ...] = (),
+) -> list[str]:
+    results = retrieve_candidate_results(
+        store,
+        query,
+        limit=limit,
+        retrieval_queries=retrieval_queries,
+    )
+
+    return unique_document_ids(results, limit=limit)
+
+
+def normalize_evidence_text(value: str) -> str:
+    return " ".join(value.casefold().split())
+
+
 def evaluate_case(
     store: SemanticIndexStore,
     case: RetrievalCase,
     *,
     k: int,
 ) -> CaseResult:
-    retrieved = retrieve_unique_documents(
+    candidate_results = retrieve_candidate_results(
         store,
         case.query,
         limit=k,
         retrieval_queries=case.retrieval_queries,
     )
 
+    retrieved = unique_document_ids(candidate_results, limit=k)
+
     reciprocal_rank = 0.0
+
     for rank, document_id in enumerate(retrieved, start=1):
         if document_id in case.relevant_document_ids:
             reciprocal_rank = 1.0 / rank
             break
 
     relevant_retrieved = set(retrieved) & case.relevant_document_ids
-
     recall_at_k = len(relevant_retrieved) / len(case.relevant_document_ids)
+
+    # For multi-facet retrieval, search_multi returns the best evidence
+    # chunk for each facet across the selected documents.
+    #
+    # For a single query, only the top K chunks count as returned
+    # evidence. The wider candidate set is used only for document ranking.
+    if case.retrieval_queries:
+        evidence_results = candidate_results
+    else:
+        evidence_results = candidate_results[:k]
+
+    retrieved_content = [
+        normalize_evidence_text(str(result.payload.get("content", "")))
+        for result in evidence_results
+        if result.payload.get("document_id") in case.relevant_document_ids
+    ]
+
+    matched_evidence = []
+    missing_evidence = []
+
+    for expected in case.expected_evidence:
+        normalized_expected = normalize_evidence_text(expected)
+
+        if any(normalized_expected in content for content in retrieved_content):
+            matched_evidence.append(expected)
+        else:
+            missing_evidence.append(expected)
+
+    evidence_recall = (
+        len(matched_evidence) / len(case.expected_evidence)
+        if case.expected_evidence
+        else None
+    )
 
     return CaseResult(
         case_id=case.case_id,
@@ -181,6 +237,9 @@ def evaluate_case(
         relevant_document_ids=case.relevant_document_ids,
         reciprocal_rank=reciprocal_rank,
         recall_at_k=recall_at_k,
+        evidence_recall=evidence_recall,
+        matched_evidence=tuple(matched_evidence),
+        missing_evidence=tuple(missing_evidence),
     )
 
 
@@ -227,13 +286,18 @@ def main() -> int:
             results.append(result)
 
             hit = result.reciprocal_rank > 0
-
             print(f"{result.case_id}: {'HIT' if hit else 'MISS'}")
             print(f"  Query     : {case.query}")
             print(f"  Expected  : {sorted(result.relevant_document_ids)}")
             print(f"  Retrieved : {result.retrieved_document_ids}")
             print(f"  Recall@{args.k}: {result.recall_at_k:.3f}")
             print(f"  RR        : {result.reciprocal_rank:.3f}")
+            if result.evidence_recall is not None:
+                print(f"  Evidence Recall: " f"{result.evidence_recall:.3f}")
+                print(f"  Evidence found : {list(result.matched_evidence)}")
+
+                if result.missing_evidence:
+                    print(f"  Evidence missed: " f"{list(result.missing_evidence)}")
             print()
 
     total = len(results)
@@ -248,6 +312,22 @@ def main() -> int:
     print(f"Hit@{args.k} : {hit_at_k:.3f}")
     print(f"Recall@{args.k}: {recall_at_k:.3f}")
     print(f"MRR@{args.k}  : {mean_reciprocal_rank:.3f}")
+    evidence_results = [
+        result.evidence_recall
+        for result in results
+        if result.evidence_recall is not None
+    ]
+
+    print()
+
+    if evidence_results:
+        mean_evidence_recall = sum(evidence_results) / len(evidence_results)
+
+        print("=== EVIDENCE METRICS ===")
+        print(f"Evidence cases : {len(evidence_results)}")
+        print(f"Evidence Recall: {mean_evidence_recall:.3f}")
+    else:
+        print("Evidence Recall: N/A (no evidence annotations)")
 
     return 0
 

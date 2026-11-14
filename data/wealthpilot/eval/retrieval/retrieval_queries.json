@@ -4,6 +4,10 @@
         "query": "Which protected attributes and proxy variables are prohibited in automated SME credit scoring?",
         "relevant_document_ids": [
             "fair-lending"
+        ],
+        "expected_evidence": [
+            "Religion or religious denomination",
+            "Postal code or PIN code alone"
         ]
     },
     {
@@ -11,6 +15,10 @@
         "query": "What disparate impact threshold applies to credit models, and what happens when a model fails the test?",
         "relevant_document_ids": [
             "fair-lending"
+        ],
+        "expected_evidence": [
+            "less than 80% of the selection rate",
+            "quarantined within 48 hours"
         ]
     },
     {
@@ -22,6 +30,10 @@
         ],
         "relevant_document_ids": [
             "sector-textiles"
+        ],
+        "expected_evidence": [
+            "1.30x",
+            "90 days"
         ]
     },
     {
@@ -29,6 +41,10 @@
         "query": "What conditions govern seasonal peak working capital expansion for textile businesses, including repayment deadline?",
         "relevant_document_ids": [
             "sector-textiles"
+        ],
+        "expected_evidence": [
+            "August to October",
+            "30 November"
         ]
     },
     {
@@ -36,6 +52,10 @@
         "query": "What are the mandatory bank statement requirements and how should continuity gaps be handled?",
         "relevant_document_ids": [
             "doc-verification"
+        ],
+        "expected_evidence": [
+            "preceding twelve (12) consecutive months",
+            "three (3) business days"
         ]
     },
     {
@@ -43,6 +63,10 @@
         "query": "What revenue discrepancy percentages trigger manual review and a fraud hold?",
         "relevant_document_ids": [
             "doc-verification"
+        ],
+        "expected_evidence": [
+            "exceeds ten percent (10%)",
+            "exceeds twenty-five percent (25%)"
         ]
     },
     {
@@ -50,6 +74,10 @@
         "query": "Which DSCR and bureau score thresholds determine the internal risk grade?",
         "relevant_document_ids": [
             "risk-grading"
+        ],
+        "expected_evidence": [
+            "2.00",
+            "750"
         ]
     },
     {
@@ -57,6 +85,10 @@
         "query": "What minimum operating history and DSCR floor are required for an SME term loan?",
         "relevant_document_ids": [
             "credit-policy-core"
+        ],
+        "expected_evidence": [
+            "Minimum Operating History: 24 months",
+            "minimum required DSCR is 1.25x"
         ]
     },
     {
@@ -64,6 +96,10 @@
         "query": "Which loan applications require mandatory human sign-off based on loan amount and approval authority?",
         "relevant_document_ids": [
             "credit-policy-core"
+        ],
+        "expected_evidence": [
+            "no loan above 5,000,000 rupees",
+            "joint sign-off of the Chief Credit Officer"
         ]
     },
     {
@@ -71,6 +107,10 @@
         "query": "What information must be included in a formal decline notice, and what is the appeal submission deadline?",
         "relevant_document_ids": [
             "adverse-action"
+        ],
+        "expected_evidence": [
+            "exactly one (1) primary reason code",
+            "fourteen (14) calendar days"
         ]
     }
 ]
