@@ -48,6 +48,7 @@ class LoanApplication(BaseModel):
 
     channel: IntakeChannel
     received_at: datetime
+    business_seasonality: str | None = None
 
     @field_validator("application_id", "applicant_id")
     @classmethod
@@ -93,6 +94,11 @@ class ExtractedLoanApplication(BaseModel):
 
     purpose: str | None = None
     location: str | None = None
+    business_seasonality: str | None = Field(
+        default=None,
+        min_length=3,
+        max_length=300,
+    )
 
 
 class ExtractedFinancialSnapshot(BaseModel):

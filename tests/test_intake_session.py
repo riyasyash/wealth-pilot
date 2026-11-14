@@ -22,6 +22,9 @@ VALID_EXTRACTION = {
         "requested_tenor_months": 36,
         "purpose": "Working capital for raw material purchases",
         "location": "Tiruppur",
+        "business_seasonality": (
+            "The business receives most of its orders between October and January"
+        ),
     },
     "financial_snapshot": {
         "annual_revenue_inr": "12000000",
@@ -98,6 +101,7 @@ def test_intake_extracts_acknowledges_and_persists_business_facts(tmp_path):
         owner_id="owner-1",
         application_text=(
             "Kumar Textiles is a textile SME operating in Tiruppur. "
+            "The business receives most of its orders between October and January. "
             "We request INR 50 lakh for working capital over 36 months."
         ),
         application_id="ASH-APP-001",
@@ -107,12 +111,7 @@ def test_intake_extracts_acknowledges_and_persists_business_facts(tmp_path):
 
     assert result.intake_result.loan_application.sector.value == "Textiles"
 
-    assert {(fact.fact_key, fact.fact_value) for fact in result.remembered_facts} == {
-        ("business_sector", "Textiles"),
-        ("business_operating_location", "Tiruppur"),
-    }
-
-    assert len(result.acknowledgements) == 2
+    assert len(result.acknowledgements) == 3
 
     # Verify durable storage independently of the original store instance.
     restarted_memory = make_memory(database)
@@ -121,9 +120,13 @@ def test_intake_extracts_acknowledges_and_persists_business_facts(tmp_path):
         entity_id="ASH-CUST-001",
     )
 
-    assert {(fact.fact_key, fact.fact_value) for fact in facts} == {
+    assert {(fact.fact_key, fact.fact_value) for fact in result.remembered_facts} == {
         ("business_sector", "Textiles"),
         ("business_operating_location", "Tiruppur"),
+        (
+            "business_seasonality",
+            "The business receives most of its orders between October and January",
+        ),
     }
 
 
@@ -169,6 +172,7 @@ def test_underwriting_receives_intake_facts_after_process_restart(tmp_path):
         owner_id="owner-1",
         application_text=(
             "Kumar Textiles is a textile SME operating in Tiruppur. "
+            "The business receives most of its orders between October and January. "
             "We request INR 50 lakh for working capital over 36 months."
         ),
         application_id="ASH-APP-001",
@@ -206,3 +210,38 @@ def test_underwriting_receives_intake_facts_after_process_restart(tmp_path):
 
     # Explicit fairness constraint must accompany recalled location.
     assert "location must not be used as a proxy" in context
+    assert "The business receives most of its orders between October and January" in context
+    assert "applicant-reported context" in context
+    assert "not independently verified" in context
+
+
+def test_intake_does_not_remember_unstated_seasonality(tmp_path):
+    database = tmp_path / "memory.sqlite3"
+
+    extraction = {
+        **VALID_EXTRACTION,
+        "loan_application": {
+            **VALID_EXTRACTION["loan_application"],
+            "business_seasonality": "Peak orders occur between October and January",
+        },
+    }
+
+    service = IntakeSessionService(
+        make_intake_agent(extraction),
+        make_memory(database),
+    )
+
+    result = service.process(
+        owner_id="owner-1",
+        application_text=(
+            "Kumar Textiles is a textile SME operating in Tiruppur. "
+            "We request INR 50 lakh for working capital over 36 months."
+        ),
+        application_id="ASH-APP-001",
+        applicant_id="ASH-CUST-001",
+        channel=IntakeChannel.WEB_FORM,
+    )
+
+    assert all(
+        fact.fact_key != "business_seasonality" for fact in result.remembered_facts
+    )

@@ -102,6 +102,24 @@ class IntakeSessionService:
                     source="user_statement",
                 )
             )
+        # Store applicant-reported seasonality only when the extracted
+        # description is directly supported by the original narrative.
+        seasonality = application.business_seasonality
+        if (
+            isinstance(seasonality, str)
+            and seasonality.strip()
+            and self._contains_phrase(narrative, seasonality)
+        ):
+            remembered.append(
+                self.semantic_memory.upsert_fact(
+                    owner_id=owner_id,
+                    entity_id=application.applicant_id,
+                    fact_key="business_seasonality",
+                    fact_value=seasonality.strip(),
+                    fact_type="business_profile",
+                    source="user_statement",
+                )
+            )
 
         # Location is retained as contextual information only.
         # It is never a creditworthiness or risk feature.

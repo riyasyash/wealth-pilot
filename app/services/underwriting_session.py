@@ -103,15 +103,18 @@ class UnderwritingSessionService:
                     "role": "user",
                     "content": (
                         "SEMANTIC MEMORY — STABLE APPLICANT FACTS\n"
-                        "The following facts were explicitly stated or verified "
+                        "The following facts were extracted from explicit applicant statements "
                         "and persisted separately from conversation history.\n"
-                        "They are contextual information, not financial evidence "
-                        "or authoritative policy findings.\n"
-                        "Do not infer creditworthiness from protected attributes "
-                        "or demographic proxies. In particular, location must "
-                        "not be used as a proxy for applicant identity or risk. "
-                        "Use business-sector facts only where relevant to "
-                        "explicit underwriting policy.\n\n"
+                        "They are applicant-reported context and are not independently verified. "
+                        "They are not financial evidence or authoritative policy findings.\n"
+                        "Business seasonality is applicant-reported context. When relevant, "
+                        "compare it with actual bank-statement coverage and cash-flow observations. "
+                        "Do not assume the reported seasonality is independently verified or use "
+                        "it to invent revenue, cash flow, or repayment capacity.\n"
+                        "Do not infer creditworthiness from protected attributes or demographic "
+                        "proxies. In particular, location must not be used as a proxy for "
+                        "applicant identity or risk. Use business-sector facts only where "
+                        "relevant to explicit underwriting policy.\n\n"
                         + json.dumps(semantic_context, ensure_ascii=False, indent=2)
                     ),
                 }

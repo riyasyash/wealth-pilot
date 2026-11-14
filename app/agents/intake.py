@@ -135,14 +135,11 @@ class IntakeAgent:
                     applicant_id=applicant_id,
                     business_name=extracted.loan_application.business_name,
                     sector=extracted.loan_application.sector,
-                    requested_amount_inr=(
-                        extracted.loan_application.requested_amount_inr
-                    ),
-                    requested_tenor_months=(
-                        extracted.loan_application.requested_tenor_months
-                    ),
+                    requested_amount_inr=extracted.loan_application.requested_amount_inr,
+                    requested_tenor_months=extracted.loan_application.requested_tenor_months,
                     purpose=extracted.loan_application.purpose,
                     location=extracted.loan_application.location,
+                    business_seasonality=extracted.loan_application.business_seasonality,
                     channel=channel,
                     received_at=datetime.now(timezone.utc),
                 )

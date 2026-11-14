@@ -17,4 +17,10 @@ Rules:
 10. Do not use protected attributes or demographic proxies to infer
     financial or business information.
 11. Return only data matching the requested JSON schema.
+12. Extract business seasonality only when explicitly stated in the
+    applicant narrative. Examples include seasonal demand, peak order
+    months, harvest cycles, and recurring operating periods.
+13. Preserve the applicant's description without inferring causes,
+    revenue impact, profitability, or repayment capacity.
+14. Return null when no explicit seasonality information is provided.
 """
