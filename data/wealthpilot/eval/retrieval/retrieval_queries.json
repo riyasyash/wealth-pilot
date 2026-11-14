@@ -1,0 +1,72 @@
+[
+    {
+        "id": "FL-001",
+        "query": "Which protected attributes and proxy variables are prohibited in automated SME credit scoring?",
+        "relevant_document_ids": [
+            "fair-lending"
+        ]
+    },
+    {
+        "id": "FL-002",
+        "query": "What disparate impact threshold applies to credit models, and what happens when a model fails the test?",
+        "relevant_document_ids": [
+            "fair-lending"
+        ]
+    },
+    {
+        "id": "TX-001",
+        "query": "What is the minimum DSCR and typical working capital cycle for textile sector borrowers?",
+        "relevant_document_ids": [
+            "sector-textiles"
+        ]
+    },
+    {
+        "id": "TX-002",
+        "query": "What conditions govern seasonal peak working capital expansion for textile businesses, including repayment deadline?",
+        "relevant_document_ids": [
+            "sector-textiles"
+        ]
+    },
+    {
+        "id": "DOC-001",
+        "query": "What are the mandatory bank statement requirements and how should continuity gaps be handled?",
+        "relevant_document_ids": [
+            "doc-verification"
+        ]
+    },
+    {
+        "id": "DOC-002",
+        "query": "What revenue discrepancy percentages trigger manual review and a fraud hold?",
+        "relevant_document_ids": [
+            "doc-verification"
+        ]
+    },
+    {
+        "id": "RISK-001",
+        "query": "Which DSCR and bureau score thresholds determine the internal risk grade?",
+        "relevant_document_ids": [
+            "risk-grading"
+        ]
+    },
+    {
+        "id": "CORE-001",
+        "query": "What minimum operating history and DSCR floor are required for an SME term loan?",
+        "relevant_document_ids": [
+            "credit-policy-core"
+        ]
+    },
+    {
+        "id": "CORE-002",
+        "query": "Which loan applications require mandatory human sign-off based on loan amount and approval authority?",
+        "relevant_document_ids": [
+            "credit-policy-core"
+        ]
+    },
+    {
+        "id": "AA-001",
+        "query": "What information must be included in a formal decline notice, and what is the appeal submission deadline?",
+        "relevant_document_ids": [
+            "adverse-action"
+        ]
+    }
+]

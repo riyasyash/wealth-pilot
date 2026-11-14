@@ -1,4 +1,5 @@
 from __future__ import annotations
+from qdrant_client import QdrantClient, models
 
 import re
 
@@ -299,3 +300,41 @@ def test_search_rejects_invalid_limit(tmp_path):
     with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
         with pytest.raises(ValueError, match="limit"):
             store.search("credit policy", limit=0)
+
+
+def create_collection_with_schema(config, *, dimension, distance):
+    client = QdrantClient(path=str(config.storage_path))
+    client.create_collection(
+        collection_name=config.collection_name,
+        vectors_config=models.VectorParams(
+            size=dimension,
+            distance=distance,
+        ),
+    )
+    client.close()
+
+
+def test_existing_collection_rejects_embedding_dimension_mismatch(tmp_path):
+    config = make_config(tmp_path)
+
+    create_collection_with_schema(
+        config,
+        dimension=FakeEmbedder.DIMENSION + 1,
+        distance=models.Distance.COSINE,
+    )
+
+    with pytest.raises(ValueError, match="embedding dimension"):
+        SemanticIndexStore(config, embedder=FakeEmbedder())
+
+
+def test_existing_collection_rejects_distance_metric_mismatch(tmp_path):
+    config = make_config(tmp_path)
+
+    create_collection_with_schema(
+        config,
+        dimension=FakeEmbedder.DIMENSION,
+        distance=models.Distance.DOT,
+    )
+
+    with pytest.raises(ValueError, match="distance"):
+        SemanticIndexStore(config, embedder=FakeEmbedder())

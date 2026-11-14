@@ -79,19 +79,46 @@ class SemanticIndexStore:
 
         self.client = QdrantClient(path=str(self.config.storage_path))
 
-        self._ensure_collection()
+        try:
+            self._ensure_collection()
+        except Exception:
+            self.client.close()
+            raise
 
     def _ensure_collection(self) -> None:
-        if self.client.collection_exists(self.config.collection_name):
+        collection_name = self.config.collection_name
+        if not self.client.collection_exists(collection_name):
+            self.client.create_collection(
+                collection_name=collection_name,
+                vectors_config=models.VectorParams(
+                    size=self.config.embedding_dimension,
+                    distance=models.Distance.COSINE,
+                ),
+            )
             return
 
-        self.client.create_collection(
-            collection_name=self.config.collection_name,
-            vectors_config=models.VectorParams(
-                size=self.config.embedding_dimension,
-                distance=models.Distance.COSINE,
-            ),
-        )
+        collection = self.client.get_collection(collection_name)
+        vectors = collection.config.params.vectors
+        if not isinstance(vectors, models.VectorParams):
+            raise ValueError(
+                f"Qdrant collection {collection_name!r} uses an unsupported "
+                "named-vector configuration"
+            )
+
+        if vectors.size != self.config.embedding_dimension:
+            raise ValueError(
+                f"Qdrant collection {collection_name!r} has embedding dimension "
+                f"{vectors.size}; configured model expects "
+                f"{self.config.embedding_dimension}. Rebuild the collection "
+                "or configure the matching embedding model."
+            )
+
+        if vectors.distance != models.Distance.COSINE:
+            raise ValueError(
+                f"Qdrant collection {collection_name!r} uses distance "
+                f"{vectors.distance}; this index requires "
+                f"{models.Distance.COSINE}."
+            )
 
     def close(self) -> None:
         self.client.close()
