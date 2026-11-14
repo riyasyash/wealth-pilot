@@ -120,7 +120,7 @@ def test_intake_extracts_acknowledges_and_persists_business_facts(tmp_path):
         entity_id="ASH-CUST-001",
     )
 
-    assert {(fact.fact_key, fact.fact_value) for fact in result.remembered_facts} == {
+    expected_facts = {
         ("business_sector", "Textiles"),
         ("business_operating_location", "Tiruppur"),
         (
@@ -128,6 +128,12 @@ def test_intake_extracts_acknowledges_and_persists_business_facts(tmp_path):
             "The business receives most of its orders between October and January",
         ),
     }
+
+    assert {
+        (fact.fact_key, fact.fact_value) for fact in result.remembered_facts
+    } == expected_facts
+
+    assert {(fact.fact_key, fact.fact_value) for fact in facts} == expected_facts
 
 
 def test_intake_does_not_persist_values_not_supported_by_narrative(tmp_path):
@@ -210,9 +216,15 @@ def test_underwriting_receives_intake_facts_after_process_restart(tmp_path):
 
     # Explicit fairness constraint must accompany recalled location.
     assert "location must not be used as a proxy" in context
-    assert "The business receives most of its orders between October and January" in context
+    assert (
+        "The business receives most of its orders between October and January"
+        in context
+    )
     assert "applicant-reported context" in context
     assert "not independently verified" in context
+    assert "compare it with actual bank-statement coverage" in context
+    assert "not financial evidence" in context
+    assert "repayment capacity" in context
 
 
 def test_intake_does_not_remember_unstated_seasonality(tmp_path):

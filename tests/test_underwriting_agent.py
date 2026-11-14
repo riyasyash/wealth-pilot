@@ -1096,3 +1096,63 @@ def test_agent_includes_prior_conversation_in_llm_context():
     }
     assert messages[3]["role"] == "user"
     assert "underwriting_request" in messages[3]["content"]
+
+
+def test_semantic_memory_does_not_change_deterministic_policy_checks():
+    llm = FakeLLM(
+        [
+            llm_result(content=VALID_ANALYSIS),
+            llm_result(content=VALID_ANALYSIS),
+        ]
+    )
+
+    agent = UnderwritingAgent(
+        llm,
+        bureau_lookup=lambda args: valid_bureau_report(),
+        required_tool_names=set(),
+    )
+
+    request = valid_request()
+
+    # Same financial request, different applicant-reported seasonality.
+    first = agent.analyze(
+        request,
+        conversation_history=[
+            {
+                "role": "user",
+                "content": (
+                    "SEMANTIC MEMORY\n"
+                    "business_seasonality: Peak orders occur between "
+                    "October and January"
+                ),
+            }
+        ],
+    )
+
+    second = agent.analyze(
+        request,
+        conversation_history=[
+            {
+                "role": "user",
+                "content": (
+                    "SEMANTIC MEMORY\n"
+                    "business_seasonality: Demand is consistent throughout "
+                    "the year"
+                ),
+            }
+        ],
+    )
+
+    # The LLM receives different contextual facts.
+    first_history = llm.calls[0]["messages"]
+    second_history = llm.calls[1]["messages"]
+
+    assert "October and January" in first_history[1]["content"]
+    assert "consistent throughout" in second_history[1]["content"]
+
+    # Application-generated policy results remain identical because
+    # they are evaluated from the same validated financial request
+    # and the same bureau evidence.
+    assert [check.model_dump() for check in first.policy_checks] == [
+        check.model_dump() for check in second.policy_checks
+    ]
