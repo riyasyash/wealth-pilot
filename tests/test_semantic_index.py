@@ -11,6 +11,7 @@ from app.services.semantic_index import (
     CorpusDocument,
     SemanticIndexConfig,
     SemanticIndexStore,
+    SearchResult,
 )
 
 
@@ -338,3 +339,60 @@ def test_existing_collection_rejects_distance_metric_mismatch(tmp_path):
 
     with pytest.raises(ValueError, match="distance"):
         SemanticIndexStore(config, embedder=FakeEmbedder())
+
+
+def test_search_multi_fuses_documents_across_query_facets(tmp_path, monkeypatch):
+    config = make_config(tmp_path)
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        facet_results = {
+            "minimum DSCR": [
+                SearchResult("a1", 0.90, {"document_id": "sector-auto"}),
+                SearchResult("a2", 0.89, {"document_id": "sector-auto"}),
+                SearchResult("t1", 0.85, {"document_id": "sector-textiles"}),
+            ],
+            "working capital cycle": [
+                SearchResult("t2", 0.91, {"document_id": "sector-textiles"}),
+                SearchResult("l1", 0.87, {"document_id": "sector-logistics"}),
+                SearchResult("t3", 0.86, {"document_id": "sector-textiles"}),
+            ],
+        }
+
+        def fake_search(query, *, limit=5, section=None):
+            return facet_results[query][:limit]
+
+        monkeypatch.setattr(store, "search", fake_search)
+
+        results = store.search_multi(
+            ["minimum DSCR", "working capital cycle"],
+            limit=3,
+            candidate_limit=10,
+        )
+
+    document_ids = [result.payload["document_id"] for result in results]
+
+    assert document_ids[0] == "sector-textiles"
+    assert len(document_ids) == len(set(document_ids))
+
+
+def test_search_multi_rejects_invalid_queries_and_limits(tmp_path):
+    config = make_config(tmp_path)
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        with pytest.raises(ValueError, match="queries"):
+            store.search_multi([" ", ""])
+
+        with pytest.raises(ValueError, match="limit"):
+            store.search_multi(["credit policy"], limit=0)
+
+        with pytest.raises(ValueError, match="candidate_limit"):
+            store.search_multi(
+                ["credit policy"],
+                candidate_limit=0,
+            )
+
+        with pytest.raises(ValueError, match="rrf_k"):
+            store.search_multi(
+                ["credit policy"],
+                rrf_k=0,
+            )

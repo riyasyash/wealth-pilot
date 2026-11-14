@@ -16,6 +16,10 @@
     {
         "id": "TX-001",
         "query": "What is the minimum DSCR and typical working capital cycle for textile sector borrowers?",
+        "retrieval_queries": [
+            "What is the minimum DSCR for textile sector borrowers?",
+            "What is the typical working capital cycle for textile sector borrowers?"
+        ],
         "relevant_document_ids": [
             "sector-textiles"
         ]

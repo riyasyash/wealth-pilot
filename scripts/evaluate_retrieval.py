@@ -13,7 +13,12 @@ from app.services.semantic_index import (
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATASET = (
-    PROJECT_ROOT / "data" / "wealthpilot" / "eval" / "retrieval" / "retrieval_queries.json"
+    PROJECT_ROOT
+    / "data"
+    / "wealthpilot"
+    / "eval"
+    / "retrieval"
+    / "retrieval_queries.json"
 )
 
 
@@ -22,6 +27,7 @@ class RetrievalCase:
     case_id: str
     query: str
     relevant_document_ids: frozenset[str]
+    retrieval_queries: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -63,6 +69,15 @@ def load_benchmark(path: Path) -> list[RetrievalCase]:
         ):
             raise ValueError(f"Benchmark case {case_id!r} needs relevant_document_ids")
 
+        retrieval_queries = entry.get("retrieval_queries", [])
+
+        if not isinstance(retrieval_queries, list) or not all(
+            isinstance(item, str) and item.strip() for item in retrieval_queries
+        ):
+            raise ValueError(
+                f"Benchmark case {case_id!r} has invalid retrieval_queries"
+            )
+
         seen_ids.add(case_id)
 
         cases.append(
@@ -70,6 +85,7 @@ def load_benchmark(path: Path) -> list[RetrievalCase]:
                 case_id=case_id,
                 query=query,
                 relevant_document_ids=frozenset(relevant_ids),
+                retrieval_queries=tuple(retrieval_queries),
             )
         )
 
@@ -91,9 +107,22 @@ def retrieve_unique_documents(
     query: str,
     *,
     limit: int,
+    retrieval_queries: tuple[str, ...] = (),
 ) -> list[str]:
     # Multiple chunks can belong to the same document. Fetch a wider
     # chunk candidate set, then rank unique documents by their best chunk.
+    if retrieval_queries:
+        results = store.search_multi(
+            list(retrieval_queries),
+            limit=limit,
+            candidate_limit=max(limit * 10, 30),
+        )
+
+        return [
+            result.payload["document_id"]
+            for result in results
+            if result.payload.get("document_id")
+        ]
     chunk_results = store.search(query, limit=max(limit * 10, 30))
 
     document_ids = []
@@ -124,6 +153,7 @@ def evaluate_case(
         store,
         case.query,
         limit=k,
+        retrieval_queries=case.retrieval_queries,
     )
 
     reciprocal_rank = 0.0

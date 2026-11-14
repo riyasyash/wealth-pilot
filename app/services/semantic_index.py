@@ -310,6 +310,89 @@ class SemanticIndexStore:
             for point in response.points
         ]
 
+    def search_multi(
+        self,
+        queries: list[str],
+        *,
+        limit: int = 5,
+        candidate_limit: int = 30,
+        section: str | None = None,
+        rrf_k: int = 60,
+    ) -> list[SearchResult]:
+        """
+        Retrieve across multiple query facets and fuse document rankings.
+
+        Each facet is searched independently. Chunks are deduplicated
+        at the document level before Reciprocal Rank Fusion is applied.
+
+        The returned result contains the best-scoring chunk for each
+        document, with score replaced by its fused RRF score.
+        """
+        normalized_queries = list(
+            dict.fromkeys(query.strip() for query in queries if query.strip())
+        )
+
+        if not normalized_queries:
+            raise ValueError("queries cannot be empty")
+
+        if limit < 1:
+            raise ValueError("limit must be positive")
+
+        if candidate_limit < 1:
+            raise ValueError("candidate_limit must be positive")
+
+        if rrf_k < 1:
+            raise ValueError("rrf_k must be positive")
+
+        fused_scores: dict[str, float] = {}
+        best_chunks: dict[str, SearchResult] = {}
+
+        for query in normalized_queries:
+            chunk_results = self.search(
+                query,
+                limit=candidate_limit,
+                section=section,
+            )
+
+            seen_documents: set[str] = set()
+            document_rank = 0
+
+            for result in chunk_results:
+                document_id = result.payload.get("document_id")
+
+                if not document_id or document_id in seen_documents:
+                    continue
+
+                seen_documents.add(document_id)
+                document_rank += 1
+
+                fused_scores[document_id] = fused_scores.get(document_id, 0.0) + 1.0 / (
+                    rrf_k + document_rank
+                )
+
+                current_best = best_chunks.get(document_id)
+
+                if current_best is None or result.score > current_best.score:
+                    best_chunks[document_id] = result
+
+        ranked_documents = sorted(
+            fused_scores,
+            key=lambda document_id: (
+                -fused_scores[document_id],
+                -best_chunks[document_id].score,
+                document_id,
+            ),
+        )
+
+        return [
+            SearchResult(
+                point_id=best_chunks[document_id].point_id,
+                score=fused_scores[document_id],
+                payload=best_chunks[document_id].payload,
+            )
+            for document_id in ranked_documents[:limit]
+        ]
+
     def count(self) -> int:
         return self.client.count(
             collection_name=self.config.collection_name,
