@@ -12,6 +12,12 @@ from app.services.episodic_memory import (
     EpisodicMemoryStore,
 )
 from app.services.working_memory import WorkingMemoryStore
+from app.services.semantic_memory import (
+    SemanticFact,
+    SemanticFactSource,
+    SemanticFactType,
+    SemanticMemoryStore,
+)
 
 
 class UnderwritingSessionService:
@@ -22,10 +28,14 @@ class UnderwritingSessionService:
         agent: UnderwritingAgent,
         memory: WorkingMemoryStore,
         episodic_memory: EpisodicMemoryStore | None = None,
+        semantic_memory: SemanticMemoryStore | None = None,
     ):
         self.agent = agent
         self.memory = memory
         self.episodic_memory = episodic_memory or EpisodicMemoryStore(
+            memory.config.database_path
+        )
+        self.semantic_memory = semantic_memory or SemanticMemoryStore(
             memory.config.database_path
         )
 
@@ -72,6 +82,40 @@ class UnderwritingSessionService:
             }
             for message in previous_messages
         ]
+        semantic_facts = self.semantic_memory.get_facts(
+            owner_id=owner_id,
+            entity_id=entity_id,
+        )
+        if semantic_facts:
+            semantic_context = [
+                {
+                    "fact_key": fact.fact_key,
+                    "fact_value": fact.fact_value,
+                    "fact_type": fact.fact_type,
+                    "source": fact.source,
+                    "updated_at": fact.updated_at,
+                }
+                for fact in semantic_facts
+            ]
+
+            conversation_history.append(
+                {
+                    "role": "user",
+                    "content": (
+                        "SEMANTIC MEMORY — STABLE APPLICANT FACTS\n"
+                        "The following facts were explicitly stated or verified "
+                        "and persisted separately from conversation history.\n"
+                        "They are contextual information, not financial evidence "
+                        "or authoritative policy findings.\n"
+                        "Do not infer creditworthiness from protected attributes "
+                        "or demographic proxies. In particular, location must "
+                        "not be used as a proxy for applicant identity or risk. "
+                        "Use business-sector facts only where relevant to "
+                        "explicit underwriting policy.\n\n"
+                        + json.dumps(semantic_context, ensure_ascii=False, indent=2)
+                    ),
+                }
+            )
 
         # Episodic retrieval is applicant-scoped, but not thread-scoped.
         # This allows a new session to recall earlier underwriting events.
@@ -134,3 +178,24 @@ class UnderwritingSessionService:
         )
 
         return result
+
+    def remember_fact(
+        self,
+        *,
+        owner_id: str,
+        entity_id: str,
+        fact_key: str,
+        fact_value: str,
+        fact_type: SemanticFactType,
+        source: SemanticFactSource = "user_statement",
+    ) -> SemanticFact:
+        """Persist an explicitly stated or verified applicant fact."""
+
+        return self.semantic_memory.upsert_fact(
+            owner_id=owner_id,
+            entity_id=entity_id,
+            fact_key=fact_key,
+            fact_value=fact_value,
+            fact_type=fact_type,
+            source=source,
+        )

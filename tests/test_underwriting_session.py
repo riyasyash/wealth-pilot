@@ -261,3 +261,72 @@ def test_session_does_not_retrieve_its_own_episodic_events(tmp_path):
     assert all(
         "EPISODIC MEMORY" not in message["content"] for message in second_history
     )
+
+
+def test_session_recalls_semantic_facts_in_new_thread_after_restart(tmp_path):
+    database = tmp_path / "memory.sqlite3"
+
+    first_agent = RecordingAgent()
+    first_service = UnderwritingSessionService(
+        first_agent,
+        make_store(database),
+    )
+
+    first_service.remember_fact(
+        owner_id="owner-1",
+        entity_id="applicant-1",
+        fact_key="business_sector",
+        fact_value="textile",
+        fact_type="business_profile",
+    )
+
+    # Simulate process restart by recreating the service and stores.
+    second_agent = RecordingAgent()
+    second_service = UnderwritingSessionService(
+        second_agent,
+        make_store(database),
+    )
+
+    second_service.analyze(
+        FakeRequest("applicant-1"),
+        owner_id="owner-1",
+        thread_id="new-session",
+    )
+
+    history = second_agent.calls[0]["history"]
+
+    semantic_messages = [
+        message for message in history if "SEMANTIC MEMORY" in message["content"]
+    ]
+
+    assert len(semantic_messages) == 1
+    assert "business_sector" in semantic_messages[0]["content"]
+    assert "textile" in semantic_messages[0]["content"]
+
+
+def test_session_does_not_recall_another_owners_semantic_facts(tmp_path):
+    database = tmp_path / "memory.sqlite3"
+
+    agent = RecordingAgent()
+    service = UnderwritingSessionService(
+        agent,
+        make_store(database),
+    )
+
+    service.remember_fact(
+        owner_id="owner-1",
+        entity_id="applicant-1",
+        fact_key="business_sector",
+        fact_value="textile",
+        fact_type="business_profile",
+    )
+
+    service.analyze(
+        FakeRequest("applicant-1"),
+        owner_id="owner-2",
+        thread_id="new-session",
+    )
+
+    history = agent.calls[0]["history"]
+
+    assert all("SEMANTIC MEMORY" not in message["content"] for message in history)
