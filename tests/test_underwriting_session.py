@@ -330,3 +330,145 @@ def test_session_does_not_recall_another_owners_semantic_facts(tmp_path):
     history = agent.calls[0]["history"]
 
     assert all("SEMANTIC MEMORY" not in message["content"] for message in history)
+
+
+def test_session_recalls_procedure_after_process_restart(tmp_path):
+    database = tmp_path / "memory.sqlite3"
+
+    first_service = UnderwritingSessionService(
+        RecordingAgent(),
+        make_store(database),
+    )
+
+    first_service.remember_procedure(
+        owner_id="owner-1",
+        entity_id="applicant-1",
+        procedure_key="seasonality_validation",
+        instruction=(
+            "Compare reported seasonal periods against bank-statement "
+            "coverage and document uncovered months."
+        ),
+        source="human_confirmation",
+    )
+
+    # Simulate a process restart.
+    second_agent = RecordingAgent()
+    second_service = UnderwritingSessionService(
+        second_agent,
+        make_store(database),
+    )
+
+    second_service.analyze(
+        FakeRequest("applicant-1"),
+        owner_id="owner-1",
+        thread_id="session-after-restart",
+    )
+
+    history = second_agent.calls[0]["history"]
+
+    procedural_messages = [
+        message for message in history if "PROCEDURAL MEMORY" in message["content"]
+    ]
+
+    assert len(procedural_messages) == 1
+
+    context = procedural_messages[0]["content"]
+
+    assert "seasonality_validation" in context
+    assert "document uncovered months" in context
+    assert "human_confirmation" in context
+    assert "do not override" in context
+    assert "creditworthiness" in context
+
+
+def test_session_applies_updated_procedure(tmp_path):
+    database = tmp_path / "memory.sqlite3"
+
+    service = UnderwritingSessionService(
+        RecordingAgent(),
+        make_store(database),
+    )
+
+    service.remember_procedure(
+        owner_id="owner-1",
+        entity_id="applicant-1",
+        procedure_key="seasonality_validation",
+        instruction="Compare seasonality with statement coverage.",
+        source="human_confirmation",
+    )
+
+    service.remember_procedure(
+        owner_id="owner-1",
+        entity_id="applicant-1",
+        procedure_key="seasonality_validation",
+        instruction=(
+            "Compare seasonality with statement coverage and "
+            "document uncovered months."
+        ),
+        source="human_confirmation",
+    )
+
+    second_agent = RecordingAgent()
+    second_service = UnderwritingSessionService(
+        second_agent,
+        make_store(database),
+    )
+
+    second_service.analyze(
+        FakeRequest("applicant-1"),
+        owner_id="owner-1",
+        thread_id="session-2",
+    )
+
+    context = next(
+        message["content"]
+        for message in second_agent.calls[0]["history"]
+        if "PROCEDURAL MEMORY" in message["content"]
+    )
+
+    assert "document uncovered months" in context
+    assert "Compare seasonality with statement coverage." not in context
+
+
+def test_session_does_not_recall_another_owners_procedures(tmp_path):
+    agent = RecordingAgent()
+    service = UnderwritingSessionService(
+        agent,
+        make_store(tmp_path / "memory.sqlite3"),
+    )
+
+    service.remember_procedure(
+        owner_id="owner-1",
+        entity_id="applicant-1",
+        procedure_key="seasonality_validation",
+        instruction="Owner one procedure.",
+        source="human_confirmation",
+    )
+
+    service.analyze(
+        FakeRequest("applicant-1"),
+        owner_id="owner-2",
+        thread_id="session-2",
+    )
+
+    history = agent.calls[0]["history"]
+
+    assert all("PROCEDURAL MEMORY" not in message["content"] for message in history)
+
+
+def test_session_does_not_inject_procedural_context_when_none_exists(tmp_path):
+    agent = RecordingAgent()
+    service = UnderwritingSessionService(
+        agent,
+        make_store(tmp_path / "memory.sqlite3"),
+    )
+
+    service.analyze(
+        FakeRequest("applicant-1"),
+        owner_id="owner-1",
+        thread_id="session-1",
+    )
+
+    history = agent.calls[0]["history"]
+
+    assert all("PROCEDURAL MEMORY" not in message["content"] for message in history)

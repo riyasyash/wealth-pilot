@@ -18,6 +18,12 @@ from app.services.semantic_memory import (
     SemanticFactType,
     SemanticMemoryStore,
 )
+from app.services.procedural_memory import (
+    ProceduralMemory,
+    ProcedureSource,
+    ProcedureTaskType,
+    ProceduralMemoryStore,
+)
 
 
 class UnderwritingSessionService:
@@ -29,6 +35,7 @@ class UnderwritingSessionService:
         memory: WorkingMemoryStore,
         episodic_memory: EpisodicMemoryStore | None = None,
         semantic_memory: SemanticMemoryStore | None = None,
+        procedural_memory: ProceduralMemoryStore | None = None,
     ):
         self.agent = agent
         self.memory = memory
@@ -36,6 +43,9 @@ class UnderwritingSessionService:
             memory.config.database_path
         )
         self.semantic_memory = semantic_memory or SemanticMemoryStore(
+            memory.config.database_path
+        )
+        self.procedural_memory = procedural_memory or ProceduralMemoryStore(
             memory.config.database_path
         )
 
@@ -58,6 +68,34 @@ class UnderwritingSessionService:
             "Use current records and deterministic policy findings as "
             "authoritative for the present assessment.\n\n"
             + json.dumps(historical_events, ensure_ascii=False, indent=2)
+        )
+
+    @staticmethod
+    def _format_procedural_context(
+        procedures: list[ProceduralMemory],
+    ) -> str:
+        procedure_records = [
+            {
+                "procedure_key": procedure.procedure_key,
+                "instruction": procedure.instruction,
+                "source": procedure.source,
+                "version": procedure.version,
+                "updated_at": procedure.updated_at,
+            }
+            for procedure in procedures
+        ]
+
+        return (
+            "PROCEDURAL MEMORY — RETRIEVED UNDERWRITING WORKFLOW GUIDANCE\n"
+            "The following procedures were explicitly confirmed by a human "
+            "or obtained from a verified document.\n"
+            "Apply relevant procedures as workflow guidance for this task.\n"
+            "These procedures do not override applicable law, current "
+            "underwriting policy, deterministic policy findings, or verified "
+            "financial evidence.\n"
+            "Do not treat procedural instructions as evidence about the "
+            "applicant's creditworthiness.\n\n"
+            + json.dumps(procedure_records, ensure_ascii=False, indent=2)
         )
 
     def analyze(
@@ -135,7 +173,19 @@ class UnderwritingSessionService:
                     "content": self._format_episodic_context(previous_events),
                 }
             )
-
+        procedures = self.procedural_memory.get_procedures(
+            owner_id=owner_id,
+            entity_id=entity_id,
+            task_type="underwriting",
+            limit=5,
+        )
+        if procedures:
+            conversation_history.append(
+                {
+                    "role": "user",
+                    "content": self._format_procedural_context(procedures),
+                }
+            )
         user_content = json.dumps(
             request.model_dump(mode="json"),
             ensure_ascii=False,
@@ -200,5 +250,26 @@ class UnderwritingSessionService:
             fact_key=fact_key,
             fact_value=fact_value,
             fact_type=fact_type,
+            source=source,
+        )
+
+    def remember_procedure(
+        self,
+        *,
+        owner_id: str,
+        entity_id: str,
+        procedure_key: str,
+        instruction: str,
+        source: ProcedureSource,
+        task_type: ProcedureTaskType = "underwriting",
+    ) -> ProceduralMemory:
+        """Persist a human-confirmed or verified underwriting procedure."""
+
+        return self.procedural_memory.upsert_procedure(
+            owner_id=owner_id,
+            entity_id=entity_id,
+            procedure_key=procedure_key,
+            task_type=task_type,
+            instruction=instruction,
             source=source,
         )
