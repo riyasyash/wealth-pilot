@@ -226,3 +226,21 @@ def test_migrates_legacy_database_without_exposing_unscoped_history(tmp_path):
         row = connection.execute("SELECT entity_id FROM working_messages").fetchone()
 
     assert row[0] == LEGACY_ENTITY_ID
+
+
+def test_rejects_reserved_legacy_entity_id(store):
+    with pytest.raises(ValueError, match="reserved"):
+        store.get_context(
+            OWNER,
+            LEGACY_ENTITY_ID,
+            THREAD,
+        )
+
+    with pytest.raises(ValueError, match="reserved"):
+        store.append_message(
+            OWNER,
+            LEGACY_ENTITY_ID,
+            THREAD,
+            "user",
+            "Attempt to access legacy records",
+        )
