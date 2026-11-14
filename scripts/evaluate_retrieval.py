@@ -243,6 +243,53 @@ def evaluate_case(
     )
 
 
+def print_chunk_diagnostics(
+    store: SemanticIndexStore,
+    case: RetrievalCase,
+    *,
+    k: int,
+) -> None:
+    """Print the retrieved chunks behind a benchmark case."""
+    candidate_results = retrieve_candidate_results(
+        store,
+        case.query,
+        limit=k,
+        retrieval_queries=case.retrieval_queries,
+    )
+
+    print(f"--- CHUNK DIAGNOSTICS: {case.case_id} ---")
+    print(
+        f"Retrieval mode: {'multi-facet' if case.retrieval_queries else 'single-query'}"
+    )
+
+    if case.retrieval_queries:
+        for index, query in enumerate(case.retrieval_queries, start=1):
+            print(f"  Facet {index}: {query}")
+
+    if not candidate_results:
+        print("  No chunks retrieved.")
+        return
+
+    for rank, result in enumerate(candidate_results, start=1):
+        payload = result.payload
+        document_id = payload.get("document_id", "unknown")
+        chunk_index = payload.get("chunk_index", "unknown")
+        content = str(payload.get("content", "")).strip()
+
+        # Single-query evidence recall counts only the top K chunks.
+        # Multi-facet retrieval preserves the best chunk per document/facet.
+        evidence_eligible = case.retrieval_queries or rank <= k
+
+        print(
+            f"\n  Rank {rank} | document={document_id} "
+            f"| chunk={chunk_index} | score={result.score:.5f} "
+            f"| evidence_eligible={bool(evidence_eligible)}"
+        )
+        print(f"  {content}")
+
+    print()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Evaluate Wealth Pilot semantic retrieval quality."
@@ -262,14 +309,31 @@ def main() -> int:
         type=int,
         default=3,
     )
-
+    parser.add_argument(
+        "--show-chunks",
+        action="store_true",
+        help="Print retrieved chunk content for selected benchmark cases.",
+    )
+    parser.add_argument(
+        "--case-ids",
+        nargs="+",
+        default=[],
+        help="Benchmark case IDs to diagnose, e.g. CORE-001 TX-001.",
+    )
     args = parser.parse_args()
 
     if args.k < 1:
         parser.error("--k must be positive")
 
     cases = load_benchmark(args.dataset)
+    if args.case_ids and not args.show_chunks:
+        parser.error("--case-ids requires --show-chunks")
 
+    known_case_ids = {case.case_id for case in cases}
+    unknown_case_ids = set(args.case_ids) - known_case_ids
+
+    if unknown_case_ids:
+        parser.error(f"Unknown case IDs: {sorted(unknown_case_ids)}")
     config = SemanticIndexConfig(storage_path=args.qdrant_path)
 
     results = []
@@ -299,6 +363,10 @@ def main() -> int:
                 if result.missing_evidence:
                     print(f"  Evidence missed: " f"{list(result.missing_evidence)}")
             print()
+            if args.show_chunks and (
+                not args.case_ids or case.case_id in args.case_ids
+            ):
+                print_chunk_diagnostics(store, case, k=args.k)
 
     total = len(results)
 

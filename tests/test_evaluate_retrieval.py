@@ -1,4 +1,8 @@
-from scripts.evaluate_retrieval import RetrievalCase, evaluate_case
+from scripts.evaluate_retrieval import (
+    RetrievalCase,
+    evaluate_case,
+    print_chunk_diagnostics,
+)
 from app.services.semantic_index import SearchResult
 
 
@@ -182,3 +186,58 @@ def test_unannotated_case_has_no_evidence_score():
     assert result.evidence_recall is None
     assert result.matched_evidence == ()
     assert result.missing_evidence == ()
+
+
+def test_chunk_diagnostics_print_single_query_candidates(capsys):
+    store = FakeRetrievalStore(
+        single_results=[
+            make_result("chunk-1", "credit-policy-core", "DSCR floor is 1.25x."),
+            make_result(
+                "chunk-2", "credit-policy-core", "Operating history is 24 months."
+            ),
+            make_result("chunk-3", "other-policy", "Unrelated policy."),
+        ]
+    )
+    case = RetrievalCase(
+        case_id="CORE-001",
+        query="minimum operating history and DSCR",
+        relevant_document_ids=frozenset({"credit-policy-core"}),
+    )
+
+    print_chunk_diagnostics(store, case, k=1)
+    output = capsys.readouterr().out
+
+    assert "CHUNK DIAGNOSTICS: CORE-001" in output
+    assert "chunk=unknown" in output
+    assert "DSCR floor is 1.25x." in output
+    assert "evidence_eligible=True" in output
+    assert "Operating history is 24 months." in output
+    assert "evidence_eligible=False" in output
+
+
+def test_chunk_diagnostics_prints_all_multi_facet_chunks(capsys):
+    store = FakeRetrievalStore(
+        multi_results=[
+            make_result("chunk-1", "credit-policy-core", "DSCR floor is 1.25x."),
+            make_result(
+                "chunk-2", "credit-policy-core", "Operating history is 24 months."
+            ),
+        ]
+    )
+    case = RetrievalCase(
+        case_id="CORE-001",
+        query="minimum operating history and DSCR",
+        relevant_document_ids=frozenset({"credit-policy-core"}),
+        retrieval_queries=(
+            "minimum operating history",
+            "minimum DSCR",
+        ),
+    )
+
+    print_chunk_diagnostics(store, case, k=1)
+    output = capsys.readouterr().out
+
+    assert "Facet 1: minimum operating history" in output
+    assert "Facet 2: minimum DSCR" in output
+    assert "Operating history is 24 months." in output
+    assert "evidence_eligible=True" in output
