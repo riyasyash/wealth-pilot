@@ -341,20 +341,47 @@ def test_existing_collection_rejects_distance_metric_mismatch(tmp_path):
         SemanticIndexStore(config, embedder=FakeEmbedder())
 
 
-def test_search_multi_fuses_documents_across_query_facets(tmp_path, monkeypatch):
+def test_search_multi_fuses_documents_and_preserves_facet_chunks(
+    tmp_path,
+    monkeypatch,
+):
     config = make_config(tmp_path)
 
     with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
         facet_results = {
             "minimum DSCR": [
-                SearchResult("a1", 0.90, {"document_id": "sector-auto"}),
-                SearchResult("a2", 0.89, {"document_id": "sector-auto"}),
-                SearchResult("t1", 0.85, {"document_id": "sector-textiles"}),
+                SearchResult(
+                    "auto-1",
+                    0.90,
+                    {"document_id": "sector-auto"},
+                ),
+                SearchResult(
+                    "auto-2",
+                    0.89,
+                    {"document_id": "sector-auto"},
+                ),
+                SearchResult(
+                    "textile-dscr",
+                    0.85,
+                    {"document_id": "sector-textiles"},
+                ),
             ],
             "working capital cycle": [
-                SearchResult("t2", 0.91, {"document_id": "sector-textiles"}),
-                SearchResult("l1", 0.87, {"document_id": "sector-logistics"}),
-                SearchResult("t3", 0.86, {"document_id": "sector-textiles"}),
+                SearchResult(
+                    "textile-wc",
+                    0.91,
+                    {"document_id": "sector-textiles"},
+                ),
+                SearchResult(
+                    "logistics-1",
+                    0.87,
+                    {"document_id": "sector-logistics"},
+                ),
+                SearchResult(
+                    "textile-wc-duplicate",
+                    0.86,
+                    {"document_id": "sector-textiles"},
+                ),
             ],
         }
 
@@ -369,10 +396,27 @@ def test_search_multi_fuses_documents_across_query_facets(tmp_path, monkeypatch)
             candidate_limit=10,
         )
 
-    document_ids = [result.payload["document_id"] for result in results]
+    # Both facet chunks should be retained for the top-ranked document.
+    textile_results = [
+        result
+        for result in results
+        if result.payload["document_id"] == "sector-textiles"
+    ]
 
-    assert document_ids[0] == "sector-textiles"
-    assert len(document_ids) == len(set(document_ids))
+    assert [result.point_id for result in textile_results] == [
+        "textile-dscr",
+        "textile-wc",
+    ]
+
+    # The same document must not be counted multiple times per facet.
+    assert "textile-wc-duplicate" not in {result.point_id for result in results}
+
+    # Document ranking is based on RRF, not raw chunk similarity.
+    document_order = list(
+        dict.fromkeys(result.payload["document_id"] for result in results)
+    )
+
+    assert document_order[0] == "sector-textiles"
 
 
 def test_search_multi_rejects_invalid_queries_and_limits(tmp_path):

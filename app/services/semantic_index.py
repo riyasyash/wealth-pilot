@@ -319,17 +319,12 @@ class SemanticIndexStore:
         section: str | None = None,
         rrf_k: int = 60,
     ) -> list[SearchResult]:
-        """
-        Retrieve across multiple query facets and fuse document rankings.
-
-        Each facet is searched independently. Chunks are deduplicated
-        at the document level before Reciprocal Rank Fusion is applied.
-
-        The returned result contains the best-scoring chunk for each
-        document, with score replaced by its fused RRF score.
-        """
         normalized_queries = list(
-            dict.fromkeys(query.strip() for query in queries if query.strip())
+            dict.fromkeys(
+                query.strip()
+                for query in queries
+                if isinstance(query, str) and query.strip()
+            )
         )
 
         if not normalized_queries:
@@ -345,9 +340,11 @@ class SemanticIndexStore:
             raise ValueError("rrf_k must be positive")
 
         fused_scores: dict[str, float] = {}
-        best_chunks: dict[str, SearchResult] = {}
 
-        for query in normalized_queries:
+        # document_id -> facet index -> best chunk for that facet
+        facet_chunks: dict[str, dict[int, SearchResult]] = {}
+
+        for facet_index, query in enumerate(normalized_queries):
             chunk_results = self.search(
                 query,
                 limit=candidate_limit,
@@ -370,28 +367,44 @@ class SemanticIndexStore:
                     rrf_k + document_rank
                 )
 
-                current_best = best_chunks.get(document_id)
-
-                if current_best is None or result.score > current_best.score:
-                    best_chunks[document_id] = result
+                # The first chunk encountered is the best-ranked chunk
+                # for this document and facet.
+                facet_chunks.setdefault(document_id, {})[facet_index] = result
 
         ranked_documents = sorted(
             fused_scores,
             key=lambda document_id: (
                 -fused_scores[document_id],
-                -best_chunks[document_id].score,
                 document_id,
             ),
         )
 
-        return [
-            SearchResult(
-                point_id=best_chunks[document_id].point_id,
-                score=fused_scores[document_id],
-                payload=best_chunks[document_id].payload,
-            )
-            for document_id in ranked_documents[:limit]
-        ]
+        selected_documents = ranked_documents[:limit]
+
+        results: list[SearchResult] = []
+
+        for document_id in selected_documents:
+            seen_point_ids: set[str] = set()
+
+            # Preserve facet order so callers can inspect which evidence
+            # chunks were retrieved for each query.
+            for facet_index in range(len(normalized_queries)):
+                result = facet_chunks[document_id].get(facet_index)
+
+                if result is None or result.point_id in seen_point_ids:
+                    continue
+
+                seen_point_ids.add(result.point_id)
+
+                results.append(
+                    SearchResult(
+                        point_id=result.point_id,
+                        score=fused_scores[document_id],
+                        payload=result.payload,
+                    )
+                )
+
+        return results
 
     def count(self) -> int:
         return self.client.count(

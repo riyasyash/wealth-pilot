@@ -118,11 +118,20 @@ def retrieve_unique_documents(
             candidate_limit=max(limit * 10, 30),
         )
 
-        return [
-            result.payload["document_id"]
-            for result in results
-            if result.payload.get("document_id")
-        ]
+        document_ids = []
+        seen = set()
+
+        for result in results:
+            document_id = result.payload.get("document_id")
+
+            if not document_id or document_id in seen:
+                continue
+
+            seen.add(document_id)
+            document_ids.append(document_id)
+
+        return document_ids
+
     chunk_results = store.search(query, limit=max(limit * 10, 30))
 
     document_ids = []
