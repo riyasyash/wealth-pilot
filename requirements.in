@@ -2,3 +2,4 @@ litellm[proxy]
 pydantic
 python-dotenv
 tenacity
+qdrant-client[fastembed]

@@ -1,0 +1,301 @@
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from app.services.corpus_loader import load_corpus_documents
+from app.services.document_chunker import chunk_markdown
+from app.services.semantic_index import (
+    CorpusDocument,
+    SemanticIndexConfig,
+    SemanticIndexStore,
+)
+
+
+class FakeEmbedder:
+    """
+    Deterministic test embedder.
+
+    This verifies Qdrant persistence, filtering and retrieval mechanics
+    without downloading or calling a real embedding model.
+    """
+
+    DIMENSION = 6
+
+    KEYWORDS = {
+        "textile": 0,
+        "textiles": 0,
+        "fabric": 0,
+        "garment": 0,
+        "seasonal": 1,
+        "seasonality": 1,
+        "demand": 1,
+        "cash": 2,
+        "cashflow": 2,
+        "liquidity": 2,
+        "credit": 3,
+        "policy": 3,
+        "underwriting": 3,
+        "fair": 4,
+        "lending": 4,
+        "discrimination": 4,
+        "document": 5,
+        "verification": 5,
+    }
+
+    def _embed(self, text: str) -> list[float]:
+        vector = [0.0] * self.DIMENSION
+
+        for token in re.findall(r"[a-z]+", text.lower()):
+            index = self.KEYWORDS.get(token)
+            if index is not None:
+                vector[index] += 1.0
+
+        magnitude = sum(value * value for value in vector) ** 0.5
+
+        if magnitude:
+            vector = [value / magnitude for value in vector]
+
+        return vector
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [self._embed(text) for text in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        return self._embed(text)
+
+
+def make_document(
+    document_id: str,
+    content: str,
+    *,
+    section: str = "policy",
+) -> CorpusDocument:
+    return CorpusDocument(
+        document_id=document_id,
+        title=f"Document {document_id}",
+        section=section,
+        source_path=f"corpus/{document_id}.md",
+        content=content,
+    )
+
+
+def make_config(tmp_path, **overrides) -> SemanticIndexConfig:
+    values = {
+        "storage_path": tmp_path / "qdrant",
+        "embedding_dimension": FakeEmbedder.DIMENSION,
+        "chunk_size_chars": 100,
+        "overlap_chars": 15,
+    }
+    values.update(overrides)
+    return SemanticIndexConfig(**values)
+
+
+def test_chunk_markdown_preserves_source_content():
+    content = (
+        "# Credit policy\n\n"
+        "Textiles have seasonal demand and working capital requirements.\n\n"
+        "Cash flow and liquidity must be assessed using verified records.\n\n"
+        "Credit policy requirements apply to every underwriting assessment."
+    )
+
+    chunks = chunk_markdown(
+        content,
+        chunk_size_chars=100,
+        overlap_chars=15,
+    )
+
+    assert len(chunks) > 1
+    assert [chunk.chunk_index for chunk in chunks] == list(range(len(chunks)))
+
+    for chunk in chunks:
+        assert chunk.content.strip()
+        assert len(chunk.content) <= 100
+
+    # Every source paragraph must remain represented in the chunks.
+    combined = "\n".join(chunk.content for chunk in chunks)
+
+    assert "# Credit policy" in combined
+    assert "Textiles have seasonal demand" in combined
+    assert "Cash flow and liquidity" in combined
+    assert "Credit policy requirements" in combined
+
+
+def test_chunk_markdown_handles_empty_content():
+    assert chunk_markdown(" \n\n ") == []
+
+
+def test_chunk_markdown_rejects_invalid_overlap():
+    with pytest.raises(ValueError, match="overlap_chars"):
+        chunk_markdown(
+            "Some content",
+            chunk_size_chars=100,
+            overlap_chars=100,
+        )
+
+
+def test_repository_corpus_manifest_loads_all_documents():
+    documents = load_corpus_documents()
+
+    assert len(documents) == 13
+    assert len({document.document_id for document in documents}) == 13
+
+    assert any(
+        document.document_id == "fair-lending" and document.section == "compliance"
+        for document in documents
+    )
+
+    assert any(
+        document.document_id == "sector-textiles"
+        and document.section == "sector_policy"
+        for document in documents
+    )
+
+
+def test_index_and_retrieve_relevant_document(tmp_path):
+    config = make_config(tmp_path)
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        store.index_document(
+            make_document(
+                "sector-textiles",
+                (
+                    "Textiles fabric and garment businesses experience "
+                    "seasonal demand. Assess cash flow and liquidity."
+                ),
+                section="sector_policy",
+            )
+        )
+
+        results = store.search("fabric seasonal demand", limit=3)
+
+    assert results
+    assert results[0].payload["document_id"] == "sector-textiles"
+    assert results[0].payload["section"] == "sector_policy"
+    assert results[0].payload["content"]
+    assert results[0].score > 0
+
+
+def test_search_supports_section_filter(tmp_path):
+    config = make_config(tmp_path)
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        store.index_document(
+            make_document(
+                "textile-policy",
+                "Textiles fabric seasonal demand and cash flow.",
+                section="sector_policy",
+            )
+        )
+        store.index_document(
+            make_document(
+                "fair-lending",
+                "Fair lending and discrimination requirements.",
+                section="compliance",
+            )
+        )
+
+        results = store.search(
+            "fair lending",
+            section="sector_policy",
+        )
+
+    assert all(result.payload["section"] == "sector_policy" for result in results)
+
+
+def test_index_survives_store_recreation(tmp_path):
+    config = make_config(tmp_path)
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        store.index_document(
+            make_document(
+                "credit-policy",
+                "Credit policy and underwriting requirements.",
+            )
+        )
+        assert store.count() == 1
+
+    # A new client instance opens the same persistent Qdrant directory.
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        results = store.search("credit policy")
+
+        assert store.count() == 1
+        assert results[0].payload["document_id"] == "credit-policy"
+
+
+def test_reindexing_is_idempotent(tmp_path):
+    config = make_config(tmp_path)
+    document = make_document(
+        "credit-policy",
+        "Credit policy and underwriting requirements.",
+    )
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        first_count = store.index_document(document)
+        second_count = store.index_document(document)
+
+        assert first_count == second_count
+        assert store.count() == first_count
+
+
+def test_reindexing_removes_obsolete_chunks(tmp_path):
+    config = make_config(
+        tmp_path,
+        chunk_size_chars=60,
+        overlap_chars=5,
+    )
+
+    long_document = make_document(
+        "credit-policy",
+        (
+            "Credit policy requires verified evidence and underwriting review.\n\n"
+            "Textiles have seasonal demand and cash flow requirements.\n\n"
+            "Liquidity and repayment capacity must be assessed."
+        ),
+    )
+
+    short_document = make_document(
+        "credit-policy",
+        "Credit policy requires verified evidence.",
+    )
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        original_count = store.index_document(long_document)
+        replacement_count = store.index_document(short_document)
+
+        assert original_count > replacement_count
+        assert store.count() == replacement_count
+
+
+def test_delete_document_removes_its_chunks(tmp_path):
+    config = make_config(tmp_path)
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        store.index_document(
+            make_document(
+                "credit-policy",
+                "Credit policy and underwriting requirements.",
+            )
+        )
+
+        store.delete_document("credit-policy")
+
+        assert store.count() == 0
+        assert store.search("credit policy") == []
+
+
+def test_search_rejects_empty_query(tmp_path):
+    config = make_config(tmp_path)
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        with pytest.raises(ValueError, match="query"):
+            store.search("  ")
+
+
+def test_search_rejects_invalid_limit(tmp_path):
+    config = make_config(tmp_path)
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        with pytest.raises(ValueError, match="limit"):
+            store.search("credit policy", limit=0)

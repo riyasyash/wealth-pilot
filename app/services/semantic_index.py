@@ -1,0 +1,290 @@
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+from uuid import NAMESPACE_URL, uuid5
+
+from qdrant_client import QdrantClient, models
+
+from app.services.document_chunker import chunk_markdown
+
+
+@dataclass(frozen=True)
+class SemanticIndexConfig:
+    storage_path: Path = Path("data/wealthpilot/runtime/qdrant")
+    collection_name: str = "wealthpilot_documents"
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_dimension: int = 384
+    chunk_size_chars: int = 1600
+    overlap_chars: int = 200
+
+
+@dataclass(frozen=True)
+class CorpusDocument:
+    document_id: str
+    title: str
+    section: str
+    source_path: str
+    content: str
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    point_id: str
+    score: float
+    payload: dict
+
+
+class EmbeddingProvider(Protocol):
+    def embed_documents(self, texts: list[str]) -> list[list[float]]: ...
+
+    def embed_query(self, text: str) -> list[float]: ...
+
+
+class FastEmbedProvider:
+    """Local embedding provider backed by FastEmbed."""
+
+    def __init__(self, model_name: str):
+        from fastembed import TextEmbedding
+
+        self.model = TextEmbedding(model_name=model_name)
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [vector.tolist() for vector in self.model.embed(texts)]
+
+    def embed_query(self, text: str) -> list[float]:
+        return next(self.model.query_embed(text)).tolist()
+
+
+class SemanticIndexStore:
+    """
+    Persistent vector index for Wealth Pilot's domain corpus.
+
+    This store indexes domain documents, not applicant memories.
+    Applicant semantic memory remains in SQLite.
+    """
+
+    def __init__(
+        self,
+        config: SemanticIndexConfig | None = None,
+        *,
+        embedder: EmbeddingProvider | None = None,
+    ):
+        self.config = config or SemanticIndexConfig()
+        self.config.storage_path.mkdir(parents=True, exist_ok=True)
+
+        self.embedder = embedder or FastEmbedProvider(self.config.embedding_model)
+
+        self.client = QdrantClient(path=str(self.config.storage_path))
+
+        self._ensure_collection()
+
+    def _ensure_collection(self) -> None:
+        if self.client.collection_exists(self.config.collection_name):
+            return
+
+        self.client.create_collection(
+            collection_name=self.config.collection_name,
+            vectors_config=models.VectorParams(
+                size=self.config.embedding_dimension,
+                distance=models.Distance.COSINE,
+            ),
+        )
+
+    def close(self) -> None:
+        self.client.close()
+
+    def __enter__(self) -> "SemanticIndexStore":
+        return self
+
+    def __exit__(self, exc_type, exc, traceback) -> None:
+        self.close()
+
+    def _document_filter(self, document_id: str) -> models.Filter:
+        return models.Filter(
+            must=[
+                models.FieldCondition(
+                    key="document_id",
+                    match=models.MatchValue(value=document_id),
+                )
+            ]
+        )
+
+    def _existing_document_points(self, document_id: str) -> list:
+        points = []
+        offset = None
+
+        while True:
+            records, offset = self.client.scroll(
+                collection_name=self.config.collection_name,
+                scroll_filter=self._document_filter(document_id),
+                limit=256,
+                offset=offset,
+                with_payload=False,
+                with_vectors=False,
+            )
+            points.extend(records)
+
+            if offset is None:
+                break
+
+        return points
+
+    def index_document(self, document: CorpusDocument) -> int:
+        """Upsert one document and remove obsolete chunks."""
+
+        if not document.document_id.strip():
+            raise ValueError("document_id cannot be empty")
+
+        if not document.title.strip():
+            raise ValueError("document title cannot be empty")
+
+        if not document.section.strip():
+            raise ValueError("document section cannot be empty")
+
+        chunks = chunk_markdown(
+            document.content,
+            chunk_size_chars=self.config.chunk_size_chars,
+            overlap_chars=self.config.overlap_chars,
+        )
+
+        if not chunks:
+            raise ValueError(
+                f"Document {document.document_id!r} has no indexable content"
+            )
+
+        vectors = self.embedder.embed_documents([chunk.content for chunk in chunks])
+
+        if len(vectors) != len(chunks):
+            raise ValueError("Embedding count does not match chunk count")
+
+        points = []
+
+        for chunk, vector in zip(chunks, vectors):
+            if len(vector) != self.config.embedding_dimension:
+                raise ValueError(
+                    "Embedding dimension mismatch: "
+                    f"expected {self.config.embedding_dimension}, "
+                    f"received {len(vector)}"
+                )
+
+            point_id = str(
+                uuid5(
+                    NAMESPACE_URL,
+                    f"wealthpilot:{document.document_id}:{chunk.chunk_index}",
+                )
+            )
+
+            content_hash = hashlib.sha256(chunk.content.encode("utf-8")).hexdigest()
+
+            points.append(
+                models.PointStruct(
+                    id=point_id,
+                    vector=vector,
+                    payload={
+                        "document_id": document.document_id,
+                        "document_title": document.title,
+                        "section": document.section,
+                        "source_path": document.source_path,
+                        "chunk_index": chunk.chunk_index,
+                        "content_hash": content_hash,
+                        "content": chunk.content,
+                    },
+                )
+            )
+
+        # Upsert first. If the document became shorter, remove old
+        # chunk IDs only after the replacement chunks are stored.
+        self.client.upsert(
+            collection_name=self.config.collection_name,
+            points=points,
+            wait=True,
+        )
+
+        current_ids = {str(point.id) for point in points}
+        existing = self._existing_document_points(document.document_id)
+        stale_ids = [point.id for point in existing if str(point.id) not in current_ids]
+
+        if stale_ids:
+            self.client.delete(
+                collection_name=self.config.collection_name,
+                points_selector=models.PointIdsList(points=stale_ids),
+                wait=True,
+            )
+
+        return len(points)
+
+    def index_documents(
+        self,
+        documents: list[CorpusDocument],
+    ) -> int:
+        total_chunks = 0
+
+        for document in documents:
+            total_chunks += self.index_document(document)
+
+        return total_chunks
+
+    def delete_document(self, document_id: str) -> None:
+        self.client.delete(
+            collection_name=self.config.collection_name,
+            points_selector=models.FilterSelector(
+                filter=self._document_filter(document_id)
+            ),
+            wait=True,
+        )
+
+    def search(
+        self,
+        query: str,
+        *,
+        limit: int = 5,
+        section: str | None = None,
+    ) -> list[SearchResult]:
+        if not query.strip():
+            raise ValueError("query cannot be empty")
+
+        if limit < 1:
+            raise ValueError("limit must be positive")
+
+        query_vector = self.embedder.embed_query(query)
+
+        if len(query_vector) != self.config.embedding_dimension:
+            raise ValueError("Query embedding dimension mismatch")
+
+        query_filter = None
+        if section is not None:
+            query_filter = models.Filter(
+                must=[
+                    models.FieldCondition(
+                        key="section",
+                        match=models.MatchValue(value=section),
+                    )
+                ]
+            )
+
+        response = self.client.query_points(
+            collection_name=self.config.collection_name,
+            query=query_vector,
+            query_filter=query_filter,
+            limit=limit,
+            with_payload=True,
+            with_vectors=False,
+        )
+
+        return [
+            SearchResult(
+                point_id=str(point.id),
+                score=float(point.score),
+                payload=point.payload or {},
+            )
+            for point in response.points
+        ]
+
+    def count(self) -> int:
+        return self.client.count(
+            collection_name=self.config.collection_name,
+            exact=True,
+        ).count
