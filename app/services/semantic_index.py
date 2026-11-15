@@ -595,3 +595,107 @@ class SemanticIndexStore:
         ranked.sort(key=lambda result: (-result.score, result.point_id))
 
         return ranked[:limit]
+
+    @staticmethod
+    def _logical_chunk_key(result: SearchResult) -> tuple[str, str]:
+        """
+        Identify the same logical chunk across source representations.
+
+        Markdown and PDF representations can have different Qdrant point IDs.
+        Matching document_id + content_hash lets us merge identical content
+        without losing the original source metadata.
+        """
+        payload = result.payload
+        document_id = str(payload.get("document_id", ""))
+        content_hash = str(payload.get("content_hash", ""))
+
+        if not content_hash:
+            content = str(payload.get("content", ""))
+            content_hash = hashlib.sha256(
+                content.strip().casefold().encode("utf-8")
+            ).hexdigest()
+
+        # Fall back to point identity if the payload lacks a document ID.
+        if not document_id:
+            document_id = result.point_id
+
+        return document_id, content_hash
+
+    def search_hybrid(
+        self,
+        query: str,
+        *,
+        limit: int = 5,
+        candidate_limit: int = 30,
+        section: str | None = None,
+        rrf_k: int = 60,
+    ) -> list[SearchResult]:
+        """
+        Retrieve with dense and BM25 search, then fuse rankings using RRF.
+
+        Exact duplicate chunks across source formats are counted once per
+        ranking and represented by one result with its original metadata.
+        """
+        if not query.strip():
+            raise ValueError("query cannot be empty")
+
+        if limit < 1:
+            raise ValueError("limit must be positive")
+
+        if candidate_limit < 1:
+            raise ValueError("candidate_limit must be positive")
+
+        if rrf_k < 1:
+            raise ValueError("rrf_k must be positive")
+
+        dense_results = self.search(
+            query,
+            limit=candidate_limit,
+            section=section,
+        )
+        bm25_results = self.search_bm25(
+            query,
+            limit=candidate_limit,
+            section=section,
+        )
+
+        rankings = (dense_results, bm25_results)
+
+        fused_scores: dict[tuple[str, str], float] = {}
+        result_by_key: dict[tuple[str, str], SearchResult] = {}
+
+        for ranking in rankings:
+            seen_in_ranking: set[tuple[str, str]] = set()
+            logical_rank = 0
+
+            for result in ranking:
+                key = self._logical_chunk_key(result)
+
+                # A duplicate representation must not consume another rank.
+                if key in seen_in_ranking:
+                    continue
+
+                seen_in_ranking.add(key)
+                logical_rank += 1
+
+                fused_scores[key] = fused_scores.get(key, 0.0) + (
+                    1.0 / (rrf_k + logical_rank)
+                )
+
+                # Dense results are processed first. Retain their payload
+                # when the same logical chunk is also found by BM25.
+                result_by_key.setdefault(key, result)
+
+        ranked_keys = sorted(
+            fused_scores,
+            key=lambda key: (-fused_scores[key], key[0], key[1]),
+        )
+
+        return [
+            SearchResult(
+                point_id=result_by_key[key].point_id,
+                score=fused_scores[key],
+                payload=result_by_key[key].payload,
+            )
+            for key in ranked_keys[:limit]
+        ]

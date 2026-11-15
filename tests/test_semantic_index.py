@@ -641,3 +641,143 @@ def test_bm25_rejects_invalid_inputs(tmp_path):
 
         with pytest.raises(ValueError, match="limit"):
             store.search_bm25("credit policy", limit=0)
+
+
+def test_search_hybrid_fuses_dense_and_bm25_with_logical_deduplication(
+    tmp_path,
+    monkeypatch,
+):
+    config = make_config(tmp_path)
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        dense_results = [
+            SearchResult(
+                point_id="markdown-chunk-1",
+                score=0.95,
+                payload={
+                    "document_id": "credit-policy",
+                    "content_hash": "same-content",
+                    "content": "Mandatory human review above threshold.",
+                    "source_format": "markdown",
+                    "source_path": "credit-policy.md",
+                },
+            ),
+            SearchResult(
+                point_id="dense-chunk-2",
+                score=0.90,
+                payload={
+                    "document_id": "risk-grading",
+                    "content_hash": "risk-content",
+                    "content": "Risk grade thresholds.",
+                    "source_format": "markdown",
+                    "source_path": "risk-grading.md",
+                },
+            ),
+        ]
+
+        bm25_results = [
+            SearchResult(
+                point_id="pdf-chunk-1",
+                score=12.0,
+                payload={
+                    "document_id": "credit-policy",
+                    "content_hash": "same-content",
+                    "content": "Mandatory human review above threshold.",
+                    "source_format": "pdf",
+                    "source_path": "credit-policy.pdf",
+                    "page_number": 4,
+                },
+            ),
+            SearchResult(
+                point_id="bm25-chunk-3",
+                score=8.0,
+                payload={
+                    "document_id": "adverse-action",
+                    "content_hash": "adverse-content",
+                    "content": "Exactly one primary reason code.",
+                    "source_format": "pdf",
+                    "source_path": "adverse-action.pdf",
+                    "page_number": 2,
+                },
+            ),
+        ]
+
+        monkeypatch.setattr(
+            store,
+            "search",
+            lambda query, **kwargs: dense_results,
+        )
+        monkeypatch.setattr(
+            store,
+            "search_bm25",
+            lambda query, **kwargs: bm25_results,
+        )
+
+        results = store.search_hybrid(
+            "mandatory human review",
+            limit=5,
+            candidate_limit=10,
+            rrf_k=60,
+        )
+
+    # The duplicate Markdown/PDF chunk must appear only once.
+    logical_keys = [SemanticIndexStore._logical_chunk_key(result) for result in results]
+    assert len(logical_keys) == len(set(logical_keys))
+
+    # A chunk found by both retrievers receives both RRF contributions.
+    merged = next(
+        result for result in results if result.payload["document_id"] == "credit-policy"
+    )
+    assert merged.score == pytest.approx((1 / 61) + (1 / 61))
+
+    # The selected result retains its original source metadata.
+    assert merged.payload["source_format"] == "markdown"
+    assert merged.payload["source_path"] == "credit-policy.md"
+
+
+def test_search_hybrid_can_return_bm25_only_results(tmp_path, monkeypatch):
+    config = make_config(tmp_path)
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        bm25_result = SearchResult(
+            point_id="bm25-only",
+            score=5.0,
+            payload={
+                "document_id": "sector-textiles",
+                "content_hash": "textile-content",
+                "content": "DSCR is 1.30x.",
+            },
+        )
+
+        monkeypatch.setattr(
+            store,
+            "search",
+            lambda query, **kwargs: [],
+        )
+        monkeypatch.setattr(
+            store,
+            "search_bm25",
+            lambda query, **kwargs: [bm25_result],
+        )
+
+        results = store.search_hybrid("DSCR 1.30x")
+
+    assert len(results) == 1
+    assert results[0].point_id == "bm25-only"
+
+
+def test_search_hybrid_rejects_invalid_inputs(tmp_path):
+    config = make_config(tmp_path)
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        with pytest.raises(ValueError, match="query"):
+            store.search_hybrid(" ")
+
+        with pytest.raises(ValueError, match="limit"):
+            store.search_hybrid("credit policy", limit=0)
+
+        with pytest.raises(ValueError, match="candidate_limit"):
+            store.search_hybrid("credit policy", candidate_limit=0)
+
+        with pytest.raises(ValueError, match="rrf_k"):
+            store.search_hybrid("credit policy", rrf_k=0)

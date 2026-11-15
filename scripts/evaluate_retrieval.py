@@ -9,6 +9,7 @@ from app.services.corpus_loader import load_corpus_documents
 from app.services.semantic_index import (
     SemanticIndexConfig,
     SemanticIndexStore,
+    SearchResult,
 )
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -41,6 +42,48 @@ class CaseResult:
     evidence_recall: float | None
     matched_evidence: tuple[str, ...]
     missing_evidence: tuple[str, ...]
+
+
+def fuse_chunk_rankings(
+    rankings: list[list[SearchResult]],
+    *,
+    rrf_k: int = 60,
+) -> list[SearchResult]:
+    """Fuse ranked chunk lists, deduplicating logical chunks."""
+    fused_scores: dict[tuple[str, str], float] = {}
+    result_by_key: dict[tuple[str, str], SearchResult] = {}
+
+    for ranking in rankings:
+        seen_in_ranking = set()
+        logical_rank = 0
+
+        for result in ranking:
+            key = SemanticIndexStore._logical_chunk_key(result)
+
+            if key in seen_in_ranking:
+                continue
+
+            seen_in_ranking.add(key)
+            logical_rank += 1
+
+            fused_scores[key] = fused_scores.get(key, 0.0) + (
+                1.0 / (rrf_k + logical_rank)
+            )
+            result_by_key.setdefault(key, result)
+
+    ranked_keys = sorted(
+        fused_scores,
+        key=lambda key: (-fused_scores[key], key[0], key[1]),
+    )
+
+    return [
+        SearchResult(
+            point_id=result_by_key[key].point_id,
+            score=fused_scores[key],
+            payload=result_by_key[key].payload,
+        )
+        for key in ranked_keys
+    ]
 
 
 def load_benchmark(path: Path) -> list[RetrievalCase]:
@@ -138,47 +181,40 @@ def retrieve_candidate_results(
     if retriever == "bm25":
         queries = retrieval_queries or (query,)
 
-        # Single-query BM25 retrieval.
         if len(queries) == 1:
             return store.search_bm25(
                 queries[0],
                 limit=candidate_limit,
             )
 
-        # Multi-facet BM25 retrieval using chunk-level RRF.
-        fused_scores: dict[str, float] = {}
-        result_by_id = {}
-
-        for facet_query in queries:
-            results = store.search_bm25(
+        rankings = [
+            store.search_bm25(
                 facet_query,
                 limit=candidate_limit,
             )
-
-            for rank, result in enumerate(results, start=1):
-                point_id = result.point_id
-
-                fused_scores[point_id] = fused_scores.get(point_id, 0.0) + 1.0 / (
-                    60 + rank
-                )
-                result_by_id[point_id] = result
-
-        ranked_ids = sorted(
-            fused_scores,
-            key=lambda point_id: (
-                -fused_scores[point_id],
-                point_id,
-            ),
-        )
-
-        return [
-            type(result_by_id[point_id])(
-                point_id=point_id,
-                score=fused_scores[point_id],
-                payload=result_by_id[point_id].payload,
-            )
-            for point_id in ranked_ids
+            for facet_query in queries
         ]
+
+        return fuse_chunk_rankings(rankings)
+
+    if retriever == "hybrid":
+        queries = retrieval_queries or (query,)
+
+        # Each facet gets its own dense + BM25 fusion.
+        rankings = [
+            store.search_hybrid(
+                facet_query,
+                limit=candidate_limit,
+                candidate_limit=candidate_limit,
+            )
+            for facet_query in queries
+        ]
+
+        # For multi-facet cases, fuse the hybrid rankings across facets.
+        if len(rankings) == 1:
+            return rankings[0]
+
+        return fuse_chunk_rankings(rankings)
 
     raise ValueError(f"Unsupported retriever: {retriever}")
 
@@ -376,9 +412,9 @@ def main() -> int:
     )
     parser.add_argument(
         "--retriever",
-        choices=["dense", "bm25"],
+        choices=["dense", "bm25", "hybrid"],
         default="dense",
-        help="Retrieval strategy to evaluate.",
+        help="Retrieval strategy: dense, BM25, or dense+BM25 hybrid.",
     )
     args = parser.parse_args()
 
