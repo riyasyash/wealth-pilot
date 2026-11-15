@@ -121,16 +121,66 @@ def retrieve_candidate_results(
     *,
     limit: int,
     retrieval_queries: tuple[str, ...] = (),
+    retriever: str = "dense",
 ):
-    if retrieval_queries:
-        return store.search_multi(
-            list(retrieval_queries),
-            limit=limit,
-            candidate_limit=max(limit * 10, 30),
+    candidate_limit = max(limit * 10, 30)
+
+    if retriever == "dense":
+        if retrieval_queries:
+            return store.search_multi(
+                list(retrieval_queries),
+                limit=limit,
+                candidate_limit=candidate_limit,
+            )
+
+        return store.search(query, limit=candidate_limit)
+
+    if retriever == "bm25":
+        queries = retrieval_queries or (query,)
+
+        # Single-query BM25 retrieval.
+        if len(queries) == 1:
+            return store.search_bm25(
+                queries[0],
+                limit=candidate_limit,
+            )
+
+        # Multi-facet BM25 retrieval using chunk-level RRF.
+        fused_scores: dict[str, float] = {}
+        result_by_id = {}
+
+        for facet_query in queries:
+            results = store.search_bm25(
+                facet_query,
+                limit=candidate_limit,
+            )
+
+            for rank, result in enumerate(results, start=1):
+                point_id = result.point_id
+
+                fused_scores[point_id] = fused_scores.get(point_id, 0.0) + 1.0 / (
+                    60 + rank
+                )
+                result_by_id[point_id] = result
+
+        ranked_ids = sorted(
+            fused_scores,
+            key=lambda point_id: (
+                -fused_scores[point_id],
+                point_id,
+            ),
         )
 
-    # A wider candidate set is used for document-level ranking.
-    return store.search(query, limit=max(limit * 10, 30))
+        return [
+            type(result_by_id[point_id])(
+                point_id=point_id,
+                score=fused_scores[point_id],
+                payload=result_by_id[point_id].payload,
+            )
+            for point_id in ranked_ids
+        ]
+
+    raise ValueError(f"Unsupported retriever: {retriever}")
 
 
 def unique_document_ids(results, *, limit: int) -> list[str]:
@@ -178,12 +228,14 @@ def evaluate_case(
     case: RetrievalCase,
     *,
     k: int,
+    retriever: str = "dense",
 ) -> CaseResult:
     candidate_results = retrieve_candidate_results(
         store,
         case.query,
         limit=k,
         retrieval_queries=case.retrieval_queries,
+        retriever=retriever,
     )
 
     retrieved = unique_document_ids(candidate_results, limit=k)
@@ -248,6 +300,7 @@ def print_chunk_diagnostics(
     case: RetrievalCase,
     *,
     k: int,
+    retriever="dense",
 ) -> None:
     """Print the retrieved chunks behind a benchmark case."""
     candidate_results = retrieve_candidate_results(
@@ -255,6 +308,7 @@ def print_chunk_diagnostics(
         case.query,
         limit=k,
         retrieval_queries=case.retrieval_queries,
+        retriever=retriever,
     )
 
     print(f"--- CHUNK DIAGNOSTICS: {case.case_id} ---")
@@ -320,6 +374,12 @@ def main() -> int:
         default=[],
         help="Benchmark case IDs to diagnose, e.g. CORE-001 TX-001.",
     )
+    parser.add_argument(
+        "--retriever",
+        choices=["dense", "bm25"],
+        default="dense",
+        help="Retrieval strategy to evaluate.",
+    )
     args = parser.parse_args()
 
     if args.k < 1:
@@ -343,10 +403,16 @@ def main() -> int:
         print(f"Benchmark cases : {len(cases)}")
         print(f"Qdrant points   : {store.count()}")
         print(f"Evaluation K    : {args.k}")
+        print(f"Retriever       : {args.retriever}")
         print()
 
         for case in cases:
-            result = evaluate_case(store, case, k=args.k)
+            result = evaluate_case(
+                store,
+                case,
+                k=args.k,
+                retriever=args.retriever,
+            )
             results.append(result)
 
             hit = result.reciprocal_rank > 0
@@ -366,7 +432,12 @@ def main() -> int:
             if args.show_chunks and (
                 not args.case_ids or case.case_id in args.case_ids
             ):
-                print_chunk_diagnostics(store, case, k=args.k)
+                print_chunk_diagnostics(
+                    store,
+                    case,
+                    k=args.k,
+                    retriever=args.retriever,
+                )
 
     total = len(results)
 
