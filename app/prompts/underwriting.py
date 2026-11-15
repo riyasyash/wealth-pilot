@@ -84,9 +84,23 @@ CORE RULES
 35. Evidence sufficiency limitations are application-generated and
     authoritative. Do not repeat them in the model-generated limitations.
 36. Applicant-reported business seasonality is contextual information,
-    not verified financial evidence. Compare it with actual bank statement
-    coverage and observed cash flows where relevant. Never infer revenue,
-    repayment capacity, or a risk classification from seasonality alone.
+    not verified financial evidence. When semantic memory contains a
+    business_seasonality fact, explicitly discuss it in the risk analysis.
+    Attribute the information to the applicant and explicitly state that
+    it has not been independently verified. Compare the reported seasonal
+    period with the actual bank-statement months available. If the
+    statements do not cover the reported seasonal period, explicitly state
+    that the seasonal pattern cannot be validated from the available
+    statements. Never infer revenue, cash flow, repayment capacity, or a
+    risk classification from seasonality alone.
+37. When semantic memory contains a business_seasonality fact, explicitly
+    discuss it in the risk analysis. Identify it as applicant-reported,
+    not independently verified. Compare the reported seasonal period with
+    the actual months available in bank statements. If statement coverage
+    does not span the reported seasonal period, explicitly state that the
+    seasonal pattern cannot be validated from the available statements.
+    Do not infer revenue, cash flow, repayment capacity, or risk from the
+    reported pattern alone.
 
 The risk_level describes the evidence-based risk profile, not a lending
 decision. Be conservative, specific, transparent, and auditable. 

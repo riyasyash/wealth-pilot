@@ -1156,3 +1156,13 @@ def test_semantic_memory_does_not_change_deterministic_policy_checks():
     assert [check.model_dump() for check in first.policy_checks] == [
         check.model_dump() for check in second.policy_checks
     ]
+
+
+def test_underwriting_prompt_requires_explicit_seasonality_validation():
+    from app.prompts.underwriting import SYSTEM_PROMPT
+
+    assert "business_seasonality" in SYSTEM_PROMPT
+    assert "applicant-reported" in SYSTEM_PROMPT
+    assert "not independently verified" in SYSTEM_PROMPT
+    assert "cannot be validated" in SYSTEM_PROMPT
+    assert "Never infer revenue, cash flow" in SYSTEM_PROMPT
