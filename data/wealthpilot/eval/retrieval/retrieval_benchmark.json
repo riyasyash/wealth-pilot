@@ -1,0 +1,620 @@
+{
+  "metadata": {
+    "generated_at": "2026-11-15T10:41:36.157826+00:00",
+    "python_version": "3.12.16",
+    "platform": "macOS-26.7.1-arm64-arm-64bit",
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "embedding_dimension": 384,
+    "collection_name": "wealthpilot_documents",
+    "qdrant_points": 190,
+    "dataset_cases": 10,
+    "k": 3,
+    "measured_runs_per_case": 10,
+    "warmup_runs_per_case": 2,
+    "random_seed": 42,
+    "strategies": [
+      "dense",
+      "bm25",
+      "hybrid"
+    ],
+    "timing_boundary": "Includes query embedding, retrieval, and fusion. Excludes store/model startup, BM25 index construction, quality evaluation, and console/file output.",
+    "percentile_method": "nearest_rank",
+    "cost_note": "No monetary cost is estimated. The configured embedding provider is local FastEmbed; this benchmark reports latency, not CPU energy or infrastructure cost."
+  },
+  "results": {
+    "dense": {
+      "latency": {
+        "mean_ms": 3.9925412899999997,
+        "p50_ms": 3.690458,
+        "p95_ms": 6.1175,
+        "min_ms": 3.017042,
+        "max_ms": 6.599333
+      },
+      "quality": {
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr_at_k": 0.95,
+        "candidate_pool_evidence_recall": 0.95,
+        "selected_context_evidence_recall": 0.85
+      },
+      "cases": {
+        "FL-001": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 3.4545042,
+            "p50_ms": 3.363792,
+            "p95_ms": 3.844166,
+            "min_ms": 3.271791,
+            "max_ms": 3.844166
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "FL-002": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 4.1486541,
+            "p50_ms": 4.053458,
+            "p95_ms": 4.76425,
+            "min_ms": 3.995209,
+            "max_ms": 4.76425
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "TX-001": {
+          "retrieval_mode": "multi_facet",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 6.2023457,
+            "p50_ms": 6.1175,
+            "p95_ms": 6.599333,
+            "min_ms": 6.010625,
+            "max_ms": 6.599333
+          },
+          "candidate_chunks": 14,
+          "selected_context_chunks": 5,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 0.5,
+          "selected_context_evidence_recall": 0.5
+        },
+        "TX-002": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 3.8811999999999998,
+            "p50_ms": 3.640625,
+            "p95_ms": 4.6245,
+            "min_ms": 3.588708,
+            "max_ms": 4.6245
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "DOC-001": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 3.3839668000000005,
+            "p50_ms": 3.302833,
+            "p95_ms": 3.945458,
+            "min_ms": 3.221709,
+            "max_ms": 3.945458
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 0.5
+        },
+        "DOC-002": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 3.6181418,
+            "p50_ms": 3.438667,
+            "p95_ms": 4.212792,
+            "min_ms": 3.314708,
+            "max_ms": 4.212792
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "RISK-001": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 3.6413625000000005,
+            "p50_ms": 3.113625,
+            "p95_ms": 5.771917,
+            "min_ms": 3.017042,
+            "max_ms": 5.771917
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 0.5,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "CORE-001": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 3.7847458000000005,
+            "p50_ms": 3.630917,
+            "p95_ms": 4.406,
+            "min_ms": 3.547542,
+            "max_ms": 4.406
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "CORE-002": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 3.8612752,
+            "p50_ms": 3.661667,
+            "p95_ms": 5.653584,
+            "min_ms": 3.559709,
+            "max_ms": 5.653584
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "AA-001": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 3.9492168,
+            "p50_ms": 3.831542,
+            "p95_ms": 4.511042,
+            "min_ms": 3.690458,
+            "max_ms": 4.511042
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 0.5
+        }
+      }
+    },
+    "bm25": {
+      "latency": {
+        "mean_ms": 5.85983835,
+        "p50_ms": 5.381833,
+        "p95_ms": 10.374458,
+        "min_ms": 4.966667,
+        "max_ms": 10.922791
+      },
+      "quality": {
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr_at_k": 0.95,
+        "candidate_pool_evidence_recall": 1.0,
+        "selected_context_evidence_recall": 0.9
+      },
+      "cases": {
+        "FL-001": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 5.237216800000001,
+            "p50_ms": 5.172458,
+            "p95_ms": 5.468709,
+            "min_ms": 4.97475,
+            "max_ms": 5.468709
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "FL-002": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 5.3808457,
+            "p50_ms": 5.410083,
+            "p95_ms": 5.62,
+            "min_ms": 5.01125,
+            "max_ms": 5.62
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "TX-001": {
+          "retrieval_mode": "multi_facet",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 10.3708624,
+            "p50_ms": 10.374458,
+            "p95_ms": 10.922791,
+            "min_ms": 9.966625,
+            "max_ms": 10.922791
+          },
+          "candidate_chunks": 14,
+          "selected_context_chunks": 5,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "TX-002": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 5.3247124999999995,
+            "p50_ms": 5.381833,
+            "p95_ms": 5.484125,
+            "min_ms": 4.986334,
+            "max_ms": 5.484125
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "DOC-001": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 5.3227624,
+            "p50_ms": 5.38875,
+            "p95_ms": 5.741833,
+            "min_ms": 5.041083,
+            "max_ms": 5.741833
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 0.5
+        },
+        "DOC-002": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 5.2718334,
+            "p50_ms": 5.289416,
+            "p95_ms": 5.595334,
+            "min_ms": 5.06925,
+            "max_ms": 5.595334
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "RISK-001": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 5.3700209,
+            "p50_ms": 5.203709,
+            "p95_ms": 6.313416,
+            "min_ms": 5.047458,
+            "max_ms": 6.313416
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 0.5,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "CORE-001": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 5.2790834,
+            "p50_ms": 5.285792,
+            "p95_ms": 5.49775,
+            "min_ms": 5.014375,
+            "max_ms": 5.49775
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "CORE-002": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 5.3816251,
+            "p50_ms": 5.3835,
+            "p95_ms": 6.048833,
+            "min_ms": 4.966667,
+            "max_ms": 6.048833
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "AA-001": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 5.6594209,
+            "p50_ms": 5.302042,
+            "p95_ms": 8.890125,
+            "min_ms": 5.00525,
+            "max_ms": 8.890125
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 0.5
+        }
+      }
+    },
+    "hybrid": {
+      "latency": {
+        "mean_ms": 10.22046134,
+        "p50_ms": 9.160334,
+        "p95_ms": 17.045125,
+        "min_ms": 8.3,
+        "max_ms": 21.348209
+      },
+      "quality": {
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr_at_k": 0.95,
+        "candidate_pool_evidence_recall": 1.0,
+        "selected_context_evidence_recall": 1.0
+      },
+      "cases": {
+        "FL-001": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 8.9489754,
+            "p50_ms": 8.811209,
+            "p95_ms": 9.548167,
+            "min_ms": 8.641417,
+            "max_ms": 9.548167
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "FL-002": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 9.692946000000001,
+            "p50_ms": 9.59475,
+            "p95_ms": 10.354084,
+            "min_ms": 9.50675,
+            "max_ms": 10.354084
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "TX-001": {
+          "retrieval_mode": "multi_facet",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 18.109096,
+            "p50_ms": 17.045125,
+            "p95_ms": 21.348209,
+            "min_ms": 16.680125,
+            "max_ms": 21.348209
+          },
+          "candidate_chunks": 17,
+          "selected_context_chunks": 6,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "TX-002": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 9.5882876,
+            "p50_ms": 9.112875,
+            "p95_ms": 11.627167,
+            "min_ms": 8.963167,
+            "max_ms": 11.627167
+          },
+          "candidate_chunks": 28,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "DOC-001": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 9.656270899999999,
+            "p50_ms": 8.9345,
+            "p95_ms": 12.578958,
+            "min_ms": 8.617709,
+            "max_ms": 12.578958
+          },
+          "candidate_chunks": 29,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "DOC-002": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 9.3859459,
+            "p50_ms": 8.75725,
+            "p95_ms": 11.721708,
+            "min_ms": 8.651792,
+            "max_ms": 11.721708
+          },
+          "candidate_chunks": 29,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "RISK-001": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 8.5173833,
+            "p50_ms": 8.449,
+            "p95_ms": 8.989625,
+            "min_ms": 8.3,
+            "max_ms": 8.989625
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 0.5,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "CORE-001": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 9.3337708,
+            "p50_ms": 9.160041,
+            "p95_ms": 10.147792,
+            "min_ms": 9.015042,
+            "max_ms": 10.147792
+          },
+          "candidate_chunks": 25,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "CORE-002": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 9.196362500000001,
+            "p50_ms": 9.077125,
+            "p95_ms": 10.082292,
+            "min_ms": 8.959916,
+            "max_ms": 10.082292
+          },
+          "candidate_chunks": 30,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        },
+        "AA-001": {
+          "retrieval_mode": "single_query",
+          "measured_runs": 10,
+          "latency": {
+            "mean_ms": 9.775575,
+            "p50_ms": 9.304583,
+            "p95_ms": 12.172208,
+            "min_ms": 9.118,
+            "max_ms": 12.172208
+          },
+          "candidate_chunks": 24,
+          "selected_context_chunks": 3,
+          "hit": true,
+          "recall_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "candidate_pool_evidence_recall": 1.0,
+          "selected_context_evidence_recall": 1.0
+        }
+      }
+    }
+  }
+}
