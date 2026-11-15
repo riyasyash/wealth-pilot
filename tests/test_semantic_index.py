@@ -440,3 +440,115 @@ def test_search_multi_rejects_invalid_queries_and_limits(tmp_path):
                 ["credit policy"],
                 rrf_k=0,
             )
+
+
+def test_markdown_and_pdf_sources_coexist(tmp_path):
+    from app.services.document_loaders.base import DocumentPage
+
+    config = make_config(tmp_path)
+
+    markdown = CorpusDocument(
+        document_id="credit-policy",
+        title="Credit Policy",
+        section="policy",
+        source_path="corpus/credit-policy.md",
+        content="# Eligibility\n\nCredit policy requirements.",
+        source_format="markdown",
+    )
+
+    pdf = CorpusDocument(
+        document_id="credit-policy",
+        title="Credit Policy",
+        section="policy",
+        source_path="corpus/credit-policy.pdf",
+        content="Credit policy requirements from PDF.",
+        source_format="pdf",
+        pages=(
+            DocumentPage(
+                page_number=3,
+                content="Credit policy requirements from PDF.",
+            ),
+        ),
+    )
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        store.index_document(markdown)
+        store.index_document(pdf)
+
+        assert store.count() == 2
+
+        results = store.search("credit policy", limit=10)
+        formats = {result.payload["source_format"] for result in results}
+
+        assert formats == {"markdown", "pdf"}
+
+
+def test_reindexing_one_format_preserves_other_format(tmp_path):
+    from app.services.document_loaders.base import DocumentPage
+
+    config = make_config(tmp_path)
+
+    markdown = make_document(
+        "credit-policy",
+        "Credit policy and underwriting requirements.",
+    )
+
+    pdf = CorpusDocument(
+        document_id="credit-policy",
+        title="Document credit-policy",
+        section="policy",
+        source_path="corpus/credit-policy.pdf",
+        content="Credit policy requirements from PDF.",
+        source_format="pdf",
+        pages=(
+            DocumentPage(
+                page_number=2,
+                content="Credit policy requirements from PDF.",
+            ),
+        ),
+    )
+
+    updated_markdown = make_document(
+        "credit-policy",
+        "Credit policy requirements updated.",
+    )
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        store.index_document(markdown)
+        store.index_document(pdf)
+        store.index_document(updated_markdown)
+
+        assert store.count() == 2
+
+        results = store.search("credit policy", limit=10)
+        formats = {result.payload["source_format"] for result in results}
+
+        assert formats == {"markdown", "pdf"}
+
+
+def test_pdf_chunks_preserve_page_numbers(tmp_path):
+    from app.services.document_loaders.base import DocumentPage
+
+    config = make_config(tmp_path)
+
+    document = CorpusDocument(
+        document_id="credit-policy",
+        title="Credit Policy",
+        section="policy",
+        source_path="corpus/credit-policy.pdf",
+        content="",
+        source_format="pdf",
+        pages=(
+            DocumentPage(1, "Credit policy requirements."),
+            DocumentPage(4, "Underwriting and liquidity requirements."),
+        ),
+    )
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        store.index_document(document)
+
+        results = store.search("credit policy", limit=10)
+
+        page_numbers = {result.payload["page_number"] for result in results}
+
+        assert page_numbers == {1, 4}

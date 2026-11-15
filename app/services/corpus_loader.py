@@ -64,7 +64,7 @@ def load_corpus_documents(
 
         seen_ids.add(document_id)
 
-        markdown_path = self_resolve_path(
+        markdown_path = resolve_source_path(
             corpus_root,
             entry["markdown"],
         )
@@ -99,7 +99,7 @@ def load_corpus_documents(
                 continue
             raise CorpusLoadError(f"PDF path missing for document: {document_id}")
 
-        pdf_path = self_resolve_path(corpus_root, pdf_relative_path)
+        pdf_path = resolve_source_path(corpus_root, pdf_relative_path)
 
         try:
             pdf_content = pdf_loader.load(pdf_path)
@@ -109,17 +109,18 @@ def load_corpus_documents(
                     f"PDF ingestion failed for {document_id}: {exc}"
                 ) from exc
 
-            # Use the Markdown source as the fallback representation.
-            documents.append(
-                CorpusDocument(
-                    document_id=document_id,
-                    title=title,
-                    section=section,
-                    source_path=str(markdown_path.relative_to(corpus_root)),
-                    content=markdown_content.content,
-                    source_format="markdown",
+            if "markdown" not in formats:
+                documents.append(
+                    CorpusDocument(
+                        document_id=document_id,
+                        title=title,
+                        section=section,
+                        source_path=str(markdown_path.relative_to(corpus_root)),
+                        content=markdown_content.content,
+                        source_format="markdown",
+                    )
                 )
-            )
+
             continue
 
         documents.append(
@@ -140,7 +141,7 @@ def load_corpus_documents(
     return documents
 
 
-def self_resolve_path(corpus_root: Path, relative_path: str) -> Path:
+def resolve_source_path(corpus_root: Path, relative_path: str) -> Path:
     relative_path = str(relative_path).strip()
 
     if not relative_path:

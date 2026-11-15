@@ -8,6 +8,8 @@ from dataclasses import dataclass
 class DocumentChunk:
     chunk_index: int
     content: str
+    page_number: int | None = None
+    heading_path: tuple[str, ...] = ()
 
 
 def _split_oversized_paragraph(
@@ -127,3 +129,33 @@ def chunk_markdown(
         DocumentChunk(chunk_index=index, content=chunk)
         for index, chunk in enumerate(chunks)
     ]
+
+
+def chunk_document_pages(
+    pages,
+    *,
+    chunk_size_chars: int = 1600,
+    overlap_chars: int = 200,
+) -> list[DocumentChunk]:
+    """Chunk PDF pages independently while preserving page provenance."""
+    chunks = []
+    chunk_index = 0
+
+    for page in pages:
+        page_chunks = chunk_markdown(
+            page.content,
+            chunk_size_chars=chunk_size_chars,
+            overlap_chars=overlap_chars,
+        )
+
+        for chunk in page_chunks:
+            chunks.append(
+                DocumentChunk(
+                    chunk_index=chunk_index,
+                    content=chunk.content,
+                    page_number=page.page_number,
+                )
+            )
+            chunk_index += 1
+
+    return chunks

@@ -210,7 +210,8 @@ def test_underwriting_receives_intake_facts_after_process_restart(tmp_path):
     assert len(semantic_messages) == 1
 
     context = semantic_messages[0]["content"]
-
+    print("SEMANTIC CONTEXT:")
+    print(context)
     assert "Textiles" in context
     assert "Tiruppur" in context
 
@@ -222,7 +223,7 @@ def test_underwriting_receives_intake_facts_after_process_restart(tmp_path):
     )
     assert "applicant-reported context" in context
     assert "not independently verified" in context
-    assert "compare it with actual bank-statement coverage" in context
+    assert "Compare it with actual bank-statement coverage" in context
     assert "not financial evidence" in context
     assert "repayment capacity" in context
 

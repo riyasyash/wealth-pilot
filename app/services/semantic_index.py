@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -8,7 +9,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from qdrant_client import QdrantClient, models
 
-from app.services.document_chunker import chunk_markdown
+from app.services.document_chunker import chunk_markdown, chunk_document_pages
 from app.services.document_loaders.base import DocumentPage
 
 
@@ -142,14 +143,14 @@ class SemanticIndexStore:
             ]
         )
 
-    def _existing_document_points(self, document_id: str) -> list:
+    def _existing_source_points(self, source_id: str) -> list:
         points = []
         offset = None
 
         while True:
             records, offset = self.client.scroll(
                 collection_name=self.config.collection_name,
-                scroll_filter=self._document_filter(document_id),
+                scroll_filter=self._source_filter(source_id),
                 limit=256,
                 offset=offset,
                 with_payload=False,
@@ -173,12 +174,30 @@ class SemanticIndexStore:
 
         if not document.section.strip():
             raise ValueError("document section cannot be empty")
-
-        chunks = chunk_markdown(
-            document.content,
-            chunk_size_chars=self.config.chunk_size_chars,
-            overlap_chars=self.config.overlap_chars,
-        )
+        source_id = self._source_id(document)
+        if document.pages:
+            chunks = chunk_document_pages(
+                document.pages,
+                chunk_size_chars=self.config.chunk_size_chars,
+                overlap_chars=self.config.overlap_chars,
+            )
+        else:
+            raw_chunks = chunk_markdown(
+                document.content,
+                chunk_size_chars=self.config.chunk_size_chars,
+                overlap_chars=self.config.overlap_chars,
+            )
+            chunks = [
+                type(chunk)(
+                    chunk_index=chunk.chunk_index,
+                    content=chunk.content,
+                    heading_path=self._heading_path(
+                        document.content,
+                        chunk.content,
+                    ),
+                )
+                for chunk in raw_chunks
+            ]
 
         if not chunks:
             raise ValueError(
@@ -203,7 +222,7 @@ class SemanticIndexStore:
             point_id = str(
                 uuid5(
                     NAMESPACE_URL,
-                    f"wealthpilot:{document.document_id}:{chunk.chunk_index}",
+                    f"wealthpilot:{source_id}:{chunk.chunk_index}",
                 )
             )
 
@@ -215,10 +234,14 @@ class SemanticIndexStore:
                     vector=vector,
                     payload={
                         "document_id": document.document_id,
+                        "source_id": source_id,
                         "document_title": document.title,
                         "section": document.section,
                         "source_path": document.source_path,
+                        "source_format": document.source_format,
                         "chunk_index": chunk.chunk_index,
+                        "page_number": chunk.page_number,
+                        "heading_path": list(chunk.heading_path),
                         "content_hash": content_hash,
                         "content": chunk.content,
                     },
@@ -227,6 +250,7 @@ class SemanticIndexStore:
 
         # Upsert first. If the document became shorter, remove old
         # chunk IDs only after the replacement chunks are stored.
+        # Only remove obsolete chunks belonging to this representation.
         self.client.upsert(
             collection_name=self.config.collection_name,
             points=points,
@@ -234,7 +258,8 @@ class SemanticIndexStore:
         )
 
         current_ids = {str(point.id) for point in points}
-        existing = self._existing_document_points(document.document_id)
+        existing = self._existing_source_points(source_id)
+
         stale_ids = [point.id for point in existing if str(point.id) not in current_ids]
 
         if stale_ids:
@@ -414,3 +439,45 @@ class SemanticIndexStore:
             collection_name=self.config.collection_name,
             exact=True,
         ).count
+
+    def _source_id(self, document: CorpusDocument) -> str:
+        identity = (
+            f"{document.document_id}:"
+            f"{document.source_format}:"
+            f"{document.source_path}"
+        )
+        return hashlib.sha256(identity.encode("utf-8")).hexdigest()
+
+    def _source_filter(self, source_id: str) -> models.Filter:
+        return models.Filter(
+            must=[
+                models.FieldCondition(
+                    key="source_id",
+                    match=models.MatchValue(value=source_id),
+                )
+            ]
+        )
+
+    def _heading_path(self, content: str, chunk_content: str) -> tuple[str, ...]:
+        """Find the Markdown heading hierarchy active at this chunk."""
+        normalized = content.replace("\r\n", "\n").replace("\r", "\n")
+        position = normalized.find(chunk_content)
+
+        if position < 0:
+            return ()
+
+        active_headings = []
+
+        for line in normalized[:position].splitlines():
+            match = re.match(r"^(#{1,6})\s+(.+?)\s*#*\s*$", line)
+
+            if not match:
+                continue
+
+            level = len(match.group(1))
+            heading = match.group(2).strip()
+
+            active_headings = [item for item in active_headings if item[0] < level]
+            active_headings.append((level, heading))
+
+        return tuple(heading for _, heading in active_headings)

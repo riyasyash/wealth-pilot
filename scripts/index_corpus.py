@@ -29,10 +29,26 @@ def main() -> int:
         type=Path,
         default=Path("data/wealthpilot/runtime/qdrant"),
     )
+    parser.add_argument(
+        "--formats",
+        nargs="+",
+        choices=["markdown", "pdf"],
+        default=["markdown"],
+        help="Document formats to index.",
+    )
 
+    parser.add_argument(
+        "--no-pdf-fallback",
+        action="store_true",
+        help="Fail if PDF ingestion fails instead of falling back to Markdown.",
+    )
     args = parser.parse_args()
 
-    documents = load_corpus_documents(args.corpus_root)
+    documents = load_corpus_documents(
+        args.corpus_root,
+        formats=tuple(args.formats),
+        pdf_fallback_to_markdown=not args.no_pdf_fallback,
+    )
 
     config = SemanticIndexConfig(storage_path=args.qdrant_path)
 
