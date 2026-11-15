@@ -240,28 +240,6 @@ def retrieve_candidate_results(
         rankings,
         limit=candidate_limit,
     )
-    # Every strategy now uses the same multi-facet document-level fusion.
-    search_by_strategy = {
-        "dense": lambda q: store.search(q, limit=candidate_limit),
-        "bm25": lambda q: store.search_bm25(q, limit=candidate_limit),
-        "hybrid": lambda q: store.search_hybrid(
-            q,
-            limit=candidate_limit,
-            candidate_limit=candidate_limit,
-        ),
-    }
-
-    if retriever not in search_by_strategy:
-        raise ValueError(f"Unsupported retriever: {retriever}")
-
-    rankings = [
-        search_by_strategy[retriever](facet_query) for facet_query in retrieval_queries
-    ]
-
-    return fuse_document_facet_rankings(
-        rankings,
-        limit=candidate_limit,
-    )
 
 
 def unique_document_ids(results, *, limit: int) -> list[str]:
@@ -530,7 +508,7 @@ def main() -> int:
                     f"{result.evidence_recall:.3f}"
                 )
                 print(
-                    f"  Evidence Recall @ Context Budget : "
+                    f"  Evidence Recall @ Selected Context : "
                     f"{result.context_evidence_recall:.3f}"
                 )
                 print(f"  Pool evidence found : {list(result.matched_evidence)}")
@@ -589,38 +567,13 @@ def main() -> int:
             f"{sum(evidence_results) / len(evidence_results):.3f}"
         )
         print(
-            "Evidence Recall @ Context Budget : "
+            "Evidence Recall @ Selected Context : "
             f"{sum(context_evidence_results) / len(context_evidence_results):.3f}"
         )
     else:
         print("Evidence Recall: N/A (no evidence annotations)")
 
     return 0
-
-
-def find_matched_evidence(
-    expected_evidence: tuple[str, ...],
-    results: list[SearchResult],
-    relevant_document_ids: frozenset[str],
-) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    retrieved_content = [
-        normalize_evidence_text(str(result.payload.get("content", "")))
-        for result in results
-        if result.payload.get("document_id") in relevant_document_ids
-    ]
-
-    matched = []
-    missing = []
-
-    for expected in expected_evidence:
-        normalized = normalize_evidence_text(expected)
-
-        if any(normalized in content for content in retrieved_content):
-            matched.append(expected)
-        else:
-            missing.append(expected)
-
-    return tuple(matched), tuple(missing)
 
 
 if __name__ == "__main__":
