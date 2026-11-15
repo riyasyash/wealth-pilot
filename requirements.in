@@ -5,3 +5,4 @@ tenacity
 qdrant-client[fastembed]
 pypdf
 rank-bm25==0.2.2
+tiktoken

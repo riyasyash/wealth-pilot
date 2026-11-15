@@ -11,6 +11,10 @@ from app.services.semantic_index import (
     SemanticIndexStore,
     SearchResult,
 )
+from app.services.context_selector import (
+    DEFAULT_CONTEXT_TOKEN_BUDGET,
+    select_context,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATASET = (
@@ -288,6 +292,7 @@ def evaluate_case(
     *,
     k: int,
     retriever: str = "dense",
+    context_token_budget: int = DEFAULT_CONTEXT_TOKEN_BUDGET,
 ) -> CaseResult:
     candidate_results = retrieve_candidate_results(
         store,
@@ -332,16 +337,13 @@ def evaluate_case(
     # Evidence found anywhere in the candidate pool.
     matched_pool, missing_pool = find_evidence(candidate_results)
 
-    # Evidence available to the generator after top-K document selection.
-    if case.retrieval_queries:
-        selected_document_ids = set(retrieved)
-        context_results = [
-            result
-            for result in candidate_results
-            if result.payload.get("document_id") in selected_document_ids
-        ]
-    else:
-        context_results = candidate_results[:k]
+    # All retrievers use the exact same token-budgeted context selector.
+    context_selection = select_case_context(
+        candidate_results,
+        k=k,
+        token_budget=context_token_budget,
+    )
+    context_results = list(context_selection.results)
 
     matched_context, missing_context = find_evidence(context_results)
 
@@ -378,6 +380,7 @@ def print_chunk_diagnostics(
     *,
     k: int,
     retriever="dense",
+    context_token_budget: int = DEFAULT_CONTEXT_TOKEN_BUDGET,
 ) -> None:
     """Print the retrieved chunks behind a benchmark case."""
     candidate_results = retrieve_candidate_results(
@@ -401,25 +404,24 @@ def print_chunk_diagnostics(
         print("  No chunks retrieved.")
         return
 
-    selected_document_ids = set(unique_document_ids(candidate_results, limit=k))
+    selection = select_case_context(
+        candidate_results,
+        k=k,
+        token_budget=context_token_budget,
+    )
+    selected_result_objects = {id(result) for result in selection.results}
 
     for rank, result in enumerate(candidate_results, start=1):
-        payload = result.payload
-        document_id = payload.get("document_id", "unknown")
-        chunk_index = payload.get("chunk_index", "unknown")
-        content = str(payload.get("content", "")).strip()
-
-        if case.retrieval_queries:
-            evidence_eligible = document_id in selected_document_ids
-        else:
-            evidence_eligible = rank <= k
+        selected = id(result) in selected_result_objects
 
         print(
-            f"\n  Rank {rank} | document={document_id} "
-            f"| chunk={chunk_index} | score={result.score:.5f} "
-            f"| evidence_eligible={bool(evidence_eligible)}"
+            f"  Rank {rank} | "
+            f"document={result.payload.get('document_id', 'unknown')} | "
+            f"chunk={result.payload.get('chunk_id', 'unknown')} | "
+            f"score={result.score:.5f} | "
+            f"selected={selected}"
         )
-        print(f"  {content}")
+        print(f"  {result.payload.get('content', '')}\n")
 
     print()
 
@@ -460,10 +462,18 @@ def main() -> int:
         default="dense",
         help="Retrieval strategy: dense, BM25, or dense+BM25 hybrid.",
     )
+    parser.add_argument(
+        "--context-token-budget",
+        type=int,
+        default=DEFAULT_CONTEXT_TOKEN_BUDGET,
+        help="Maximum retrieved chunk-content tokens passed to the generator.",
+    )
     args = parser.parse_args()
 
     if args.k < 1:
         parser.error("--k must be positive")
+    if args.context_token_budget < 1:
+        parser.error("--context-token-budget must be positive")
 
     cases = load_benchmark(args.dataset)
     if args.case_ids and not args.show_chunks:
@@ -484,6 +494,7 @@ def main() -> int:
         print(f"Qdrant points   : {store.count()}")
         print(f"Evaluation K    : {args.k}")
         print(f"Retriever       : {args.retriever}")
+        print(f"Context budget  : {args.context_token_budget} tokens")
         print()
 
         for case in cases:
@@ -492,6 +503,7 @@ def main() -> int:
                 case,
                 k=args.k,
                 retriever=args.retriever,
+                context_token_budget=args.context_token_budget,
             )
             results.append(result)
 
@@ -574,6 +586,26 @@ def main() -> int:
         print("Evidence Recall: N/A (no evidence annotations)")
 
     return 0
+
+
+def select_case_context(
+    candidate_results,
+    *,
+    k: int,
+    token_budget: int,
+):
+    selected_document_ids = set(unique_document_ids(candidate_results, limit=k))
+
+    eligible_results = [
+        result
+        for result in candidate_results
+        if result.payload.get("document_id") in selected_document_ids
+    ]
+
+    return select_context(
+        eligible_results,
+        token_budget=token_budget,
+    )
 
 
 if __name__ == "__main__":

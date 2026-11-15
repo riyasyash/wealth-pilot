@@ -36,6 +36,8 @@ def test_latency_summary_reports_expected_statistics():
         "min_ms": 1,
         "max_ms": 5,
     }
+
+
 class FakeBenchmarkStore:
     config = SimpleNamespace(
         embedding_model="test-model",
@@ -92,9 +94,12 @@ def test_run_benchmark_measures_all_strategies_and_cases():
         runs=3,
         warmup=1,
         seed=42,
+        context_token_budget=1_200,
     )
 
     assert set(report["results"]) == {"dense", "bm25", "hybrid"}
+    assert report["metadata"]["context_selection"]["token_budget"] == 1_200
+
 
     for strategy in ("dense", "bm25", "hybrid"):
         case_result = report["results"][strategy]["cases"]["TEST-001"]
@@ -103,5 +108,7 @@ def test_run_benchmark_measures_all_strategies_and_cases():
         assert case_result["latency"]["mean_ms"] >= 0
         assert case_result["candidate_chunks"] == 1
         assert case_result["selected_context_chunks"] == 1
+        assert case_result["selected_context_tokens"] <= 1_200
+        assert case_result["selected_context_token_budget"] == 1_200
 
     assert all(count > 0 for count in store.calls.values())

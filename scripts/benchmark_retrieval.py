@@ -18,6 +18,11 @@ from scripts.evaluate_retrieval import (
     retrieve_candidate_results,
     unique_document_ids,
 )
+from app.services.context_selector import (
+    DEFAULT_CONTEXT_TOKEN_BUDGET,
+    TOKENIZER_ENCODING,
+    select_context,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATASET = (
@@ -59,9 +64,7 @@ def latency_summary(samples: list[float]) -> dict[str, float]:
 
 def selected_context_count(candidate_results, case, k: int) -> int:
     if case.retrieval_queries:
-        selected_document_ids = set(
-            unique_document_ids(candidate_results, limit=k)
-        )
+        selected_document_ids = set(unique_document_ids(candidate_results, limit=k))
         return sum(
             result.payload.get("document_id") in selected_document_ids
             for result in candidate_results
@@ -99,6 +102,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="Optional path for the full JSON benchmark report.",
     )
+    parser.add_argument(
+        "--context-token-budget",
+        type=int,
+        default=DEFAULT_CONTEXT_TOKEN_BUDGET,
+        help="Maximum retrieved chunk-content tokens passed to the generator.",
+    )
     return parser
 
 
@@ -110,13 +119,12 @@ def run_benchmark(
     runs: int,
     warmup: int,
     seed: int,
+    context_token_budget: int = DEFAULT_CONTEXT_TOKEN_BUDGET,
 ) -> dict:
+    if context_token_budget < 1:
+        raise ValueError("context_token_budget must be positive")
     rng = random.Random(seed)
-    jobs = [
-        (strategy, case)
-        for strategy in STRATEGIES
-        for case in cases
-    ]
+    jobs = [(strategy, case) for strategy in STRATEGIES for case in cases]
 
     # Warm up every strategy/case combination. This also initializes
     # the lazy BM25 index before any measured BM25 or hybrid invocation.
@@ -176,6 +184,7 @@ def run_benchmark(
                 case,
                 k=k,
                 retriever=strategy,
+                context_token_budget=context_token_budget,
             )
 
             # Candidate/context counts are descriptive, not timed.
@@ -186,6 +195,10 @@ def run_benchmark(
                 retrieval_queries=case.retrieval_queries,
                 retriever=strategy,
             )
+            context_selection = select_context(
+                candidates,
+                token_budget=context_token_budget,
+            )
 
             case_reports[case.case_id] = {
                 "retrieval_mode": (
@@ -194,16 +207,15 @@ def run_benchmark(
                 "measured_runs": len(samples),
                 "latency": latency_summary(samples),
                 "candidate_chunks": len(candidates),
-                "selected_context_chunks": selected_context_count(
-                    candidates, case, k
-                ),
+                "selected_context_chunks": context_selection.chunk_count,
+                "selected_context_tokens": context_selection.token_count,
+                "selected_context_token_budget": context_selection.token_budget,
+                "skipped_chunks_for_budget": context_selection.skipped_for_budget,
                 "hit": quality.reciprocal_rank > 0,
                 "recall_at_k": quality.recall_at_k,
                 "reciprocal_rank": quality.reciprocal_rank,
                 "candidate_pool_evidence_recall": quality.evidence_recall,
-                "selected_context_evidence_recall": (
-                    quality.context_evidence_recall
-                ),
+                "selected_context_evidence_recall": (quality.context_evidence_recall),
             }
 
             hit_values.append(float(quality.reciprocal_rank > 0))
@@ -221,10 +233,7 @@ def run_benchmark(
             "quality": {
                 "hit_at_k": sum(hit_values) / len(hit_values),
                 "recall_at_k": sum(recall_values) / len(recall_values),
-                "mrr_at_k": (
-                    sum(reciprocal_rank_values)
-                    / len(reciprocal_rank_values)
-                ),
+                "mrr_at_k": (sum(reciprocal_rank_values) / len(reciprocal_rank_values)),
                 "candidate_pool_evidence_recall": (
                     sum(pool_evidence_values) / len(pool_evidence_values)
                     if pool_evidence_values
@@ -265,6 +274,15 @@ def run_benchmark(
                 "provider is local FastEmbed; this benchmark reports latency, "
                 "not CPU energy or infrastructure cost."
             ),
+            "context_selection": {
+                "token_budget": context_token_budget,
+                "tokenizer": TOKENIZER_ENCODING,
+                "counted_content": "retrieved chunk content only",
+                "selection_policy": (
+                    "rank-preserving first-fit; deduplicate by point ID and content; "
+                    "select complete chunks only"
+                ),
+            },
         },
         "results": strategy_reports,
     }
@@ -279,6 +297,7 @@ def print_report(report: dict) -> None:
     print(f"K           : {metadata['k']}")
     print(f"Measured runs: {metadata['measured_runs_per_case']}")
     print(f"Warmup runs : {metadata['warmup_runs_per_case']}")
+    print(f"Context budget: {metadata['context_selection']['token_budget']} tokens")
     print()
 
     print(
@@ -292,9 +311,7 @@ def print_report(report: dict) -> None:
         quality = result["quality"]
         evidence = quality["selected_context_evidence_recall"]
 
-        evidence_display = (
-            f"{evidence:.3f}" if evidence is not None else "N/A"
-        )
+        evidence_display = f"{evidence:.3f}" if evidence is not None else "N/A"
 
         print(
             f"{strategy:<10} "
@@ -318,7 +335,8 @@ def print_report(report: dict) -> None:
                 f"P50={latency['p50_ms']:.2f} "
                 f"P95={latency['p95_ms']:.2f} "
                 f"chunks={case_result['candidate_chunks']} "
-                f"context={case_result['selected_context_chunks']}"
+                f"context={case_result['selected_context_chunks']} "
+                f"tokens={case_result['selected_context_tokens']}"
             )
 
 
@@ -334,6 +352,8 @@ def main() -> int:
 
     if args.warmup < 1:
         parser.error("--warmup must be positive")
+    if args.context_token_budget < 1:
+        parser.error("--context-token-budget must be positive")
 
     cases = load_benchmark(args.dataset)
     config = SemanticIndexConfig(storage_path=args.qdrant_path)
@@ -346,6 +366,7 @@ def main() -> int:
             runs=args.runs,
             warmup=args.warmup,
             seed=args.seed,
+            context_token_budget=args.context_token_budget,
         )
 
     print_report(report)

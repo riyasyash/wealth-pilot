@@ -6,6 +6,7 @@ from scripts.evaluate_retrieval import (
     retrieve_candidate_results,
 )
 from app.services.semantic_index import SearchResult
+from app.services.context_selector import count_tokens
 
 
 class FakeRetrievalStore:
@@ -152,7 +153,16 @@ def test_single_query_evidence_uses_only_top_k_chunks():
         expected_evidence=("1.30x", "90 days", "30 November"),
     )
 
-    result = evaluate_case(store, case, k=2)
+    context_budget = sum(
+        count_tokens(item.payload["content"]) for item in store.single_results[:2]
+    )
+
+    result = evaluate_case(
+        store,
+        case,
+        k=2,
+        context_token_budget=context_budget,
+    )
 
     assert result.recall_at_k == 1.0
 
@@ -246,9 +256,9 @@ def test_chunk_diagnostics_print_single_query_candidates(capsys):
     assert "CHUNK DIAGNOSTICS: CORE-001" in output
     assert "chunk=unknown" in output
     assert "DSCR floor is 1.25x." in output
-    assert "evidence_eligible=True" in output
+    assert "selected=True" in output
     assert "Operating history is 24 months." in output
-    assert "evidence_eligible=False" in output
+    assert "selected=False" in output
 
 
 def test_chunk_diagnostics_prints_all_multi_facet_chunks(capsys):
@@ -276,7 +286,7 @@ def test_chunk_diagnostics_prints_all_multi_facet_chunks(capsys):
     assert "Facet 1: minimum operating history" in output
     assert "Facet 2: minimum DSCR" in output
     assert "Operating history is 24 months." in output
-    assert "evidence_eligible=True" in output
+    assert "selected=True" in output
 
 
 def result(point_id, document_id, content):

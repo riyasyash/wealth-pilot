@@ -349,7 +349,9 @@ starlette==1.10.0
 tenacity==9.2.1
     # via -r requirements.in
 tiktoken==0.14.0
-    # via litellm
+    # via
+    #   -r requirements.in
+    #   litellm
 tokenizers==0.23.3
     # via
     #   fastembed
