@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from app.services.document_loaders import MarkdownLoader, PDFLoader
 from app.services.semantic_index import CorpusDocument
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -15,6 +16,9 @@ class CorpusLoadError(Exception):
 
 def load_corpus_documents(
     corpus_root: Path = DEFAULT_CORPUS_ROOT,
+    *,
+    formats: tuple[str, ...] = ("markdown",),
+    pdf_fallback_to_markdown: bool = True,
 ) -> list[CorpusDocument]:
     corpus_root = corpus_root.resolve()
     manifest_path = corpus_root / "corpus" / "index.json"
@@ -30,6 +34,13 @@ def load_corpus_documents(
     if not isinstance(manifest, list) or not manifest:
         raise CorpusLoadError("Corpus manifest must be a non-empty list")
 
+    supported_formats = {"markdown", "pdf"}
+    if not formats or not set(formats).issubset(supported_formats):
+        raise CorpusLoadError(f"Unsupported document formats: {formats}")
+
+    markdown_loader = MarkdownLoader()
+    pdf_loader = PDFLoader()
+
     documents: list[CorpusDocument] = []
     seen_ids: set[str] = set()
 
@@ -44,9 +55,8 @@ def load_corpus_documents(
         document_id = str(entry["slug"]).strip()
         title = str(entry["title"]).strip()
         section = str(entry["section"]).strip()
-        markdown_path = str(entry["markdown"]).strip()
 
-        if not all((document_id, title, section, markdown_path)):
+        if not all((document_id, title, section)):
             raise CorpusLoadError("Corpus manifest contains empty fields")
 
         if document_id in seen_ids:
@@ -54,33 +64,94 @@ def load_corpus_documents(
 
         seen_ids.add(document_id)
 
-        source_path = (corpus_root / markdown_path).resolve()
+        markdown_path = self_resolve_path(
+            corpus_root,
+            entry["markdown"],
+        )
 
-        # Prevent manifest paths from escaping the corpus directory.
-        if not source_path.is_relative_to(corpus_root):
-            raise CorpusLoadError(f"Document path escapes corpus root: {markdown_path}")
+        markdown_content = None
 
-        if not source_path.is_file():
-            raise CorpusLoadError(f"Corpus document is unavailable: {markdown_path}")
+        if "markdown" in formats or ("pdf" in formats and pdf_fallback_to_markdown):
+            try:
+                markdown_content = markdown_loader.load(markdown_path)
+            except ValueError as exc:
+                if "markdown" in formats:
+                    raise CorpusLoadError(str(exc)) from exc
+
+        if "markdown" in formats and markdown_content is not None:
+            documents.append(
+                CorpusDocument(
+                    document_id=document_id,
+                    title=title,
+                    section=section,
+                    source_path=str(markdown_path.relative_to(corpus_root)),
+                    content=markdown_content.content,
+                    source_format="markdown",
+                )
+            )
+
+        if "pdf" not in formats:
+            continue
+
+        pdf_relative_path = entry.get("pdf")
+        if not pdf_relative_path:
+            if pdf_fallback_to_markdown and markdown_content is not None:
+                continue
+            raise CorpusLoadError(f"PDF path missing for document: {document_id}")
+
+        pdf_path = self_resolve_path(corpus_root, pdf_relative_path)
 
         try:
-            content = source_path.read_text(encoding="utf-8")
-        except (OSError, UnicodeError) as exc:
-            raise CorpusLoadError(
-                f"Corpus document could not be read: {markdown_path}"
-            ) from exc
+            pdf_content = pdf_loader.load(pdf_path)
+        except (ValueError, RuntimeError) as exc:
+            if not pdf_fallback_to_markdown or markdown_content is None:
+                raise CorpusLoadError(
+                    f"PDF ingestion failed for {document_id}: {exc}"
+                ) from exc
 
-        if not content.strip():
-            raise CorpusLoadError(f"Corpus document is empty: {markdown_path}")
+            # Use the Markdown source as the fallback representation.
+            documents.append(
+                CorpusDocument(
+                    document_id=document_id,
+                    title=title,
+                    section=section,
+                    source_path=str(markdown_path.relative_to(corpus_root)),
+                    content=markdown_content.content,
+                    source_format="markdown",
+                )
+            )
+            continue
 
         documents.append(
             CorpusDocument(
                 document_id=document_id,
                 title=title,
                 section=section,
-                source_path=markdown_path,
-                content=content,
+                source_path=str(pdf_path.relative_to(corpus_root)),
+                content=pdf_content.content,
+                source_format="pdf",
+                pages=pdf_content.pages,
             )
         )
 
+    if not documents:
+        raise CorpusLoadError("No corpus documents were loaded")
+
     return documents
+
+
+def self_resolve_path(corpus_root: Path, relative_path: str) -> Path:
+    relative_path = str(relative_path).strip()
+
+    if not relative_path:
+        raise CorpusLoadError("Corpus manifest contains an empty source path")
+
+    source_path = (corpus_root / relative_path).resolve()
+
+    if not source_path.is_relative_to(corpus_root):
+        raise CorpusLoadError(f"Document path escapes corpus root: {relative_path}")
+
+    if not source_path.is_file():
+        raise CorpusLoadError(f"Corpus document is unavailable: {relative_path}")
+
+    return source_path

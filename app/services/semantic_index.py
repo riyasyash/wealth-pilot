@@ -9,6 +9,7 @@ from uuid import NAMESPACE_URL, uuid5
 from qdrant_client import QdrantClient, models
 
 from app.services.document_chunker import chunk_markdown
+from app.services.document_loaders.base import DocumentPage
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,8 @@ class CorpusDocument:
     section: str
     source_path: str
     content: str
+    source_format: str = "markdown"
+    pages: tuple[DocumentPage, ...] = ()
 
 
 @dataclass(frozen=True)
