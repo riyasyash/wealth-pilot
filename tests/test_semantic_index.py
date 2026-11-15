@@ -552,3 +552,92 @@ def test_pdf_chunks_preserve_page_numbers(tmp_path):
         page_numbers = {result.payload["page_number"] for result in results}
 
         assert page_numbers == {1, 4}
+
+
+def test_bm25_retrieves_exact_financial_identifiers(tmp_path):
+    config = make_config(tmp_path)
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        store.index_document(
+            make_document(
+                "sector-textiles",
+                "Textile borrowers require a minimum DSCR of 1.30x "
+                "and a working capital cycle of 90 days.",
+            )
+        )
+        store.index_document(
+            make_document(
+                "fair-lending",
+                "Fair lending policies prohibit discriminatory " "credit decisions.",
+            )
+        )
+
+        results = store.search_bm25("DSCR 1.30x", limit=5)
+
+    assert results
+    assert results[0].payload["document_id"] == "sector-textiles"
+
+
+def test_bm25_respects_section_filter(tmp_path):
+    config = make_config(tmp_path)
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        store.index_document(
+            make_document(
+                "sector-textiles",
+                "Textile borrowers require a minimum DSCR of 1.30x.",
+                section="sector_policy",
+            )
+        )
+        store.index_document(
+            make_document(
+                "risk-grading",
+                "The minimum DSCR threshold is 1.50x.",
+                section="risk_policy",
+            )
+        )
+
+        results = store.search_bm25(
+            "minimum DSCR",
+            section="sector_policy",
+        )
+
+    assert results
+    assert all(result.payload["section"] == "sector_policy" for result in results)
+
+
+def test_bm25_index_invalidates_after_reindexing(tmp_path):
+    config = make_config(tmp_path)
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        store.index_document(
+            make_document(
+                "credit-policy",
+                "Credit applications require verified records.",
+            )
+        )
+
+        assert store.search_bm25("liquidity covenant") == []
+
+        store.index_document(
+            make_document(
+                "credit-policy",
+                "Credit applications require a liquidity covenant.",
+            )
+        )
+
+        results = store.search_bm25("liquidity covenant")
+
+    assert results
+    assert results[0].payload["document_id"] == "credit-policy"
+
+
+def test_bm25_rejects_invalid_inputs(tmp_path):
+    config = make_config(tmp_path)
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        with pytest.raises(ValueError, match="query"):
+            store.search_bm25(" ")
+
+        with pytest.raises(ValueError, match="limit"):
+            store.search_bm25("credit policy", limit=0)

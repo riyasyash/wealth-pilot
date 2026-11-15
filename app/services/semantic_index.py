@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 from uuid import NAMESPACE_URL, uuid5
-
+from rank_bm25 import BM25Okapi
 from qdrant_client import QdrantClient, models
 
 from app.services.document_chunker import chunk_markdown, chunk_document_pages
@@ -82,6 +82,9 @@ class SemanticIndexStore:
         self.embedder = embedder or FastEmbedProvider(self.config.embedding_model)
 
         self.client = QdrantClient(path=str(self.config.storage_path))
+        self._bm25_model: BM25Okapi | None = None
+        self._bm25_documents: list[SearchResult] = []
+        self._bm25_index_ready = False
 
         try:
             self._ensure_collection()
@@ -269,6 +272,7 @@ class SemanticIndexStore:
                 wait=True,
             )
 
+        self._invalidate_bm25_index()
         return len(points)
 
     def index_documents(
@@ -290,6 +294,7 @@ class SemanticIndexStore:
             ),
             wait=True,
         )
+        self._invalidate_bm25_index()
 
     def search(
         self,
@@ -481,3 +486,112 @@ class SemanticIndexStore:
             active_headings.append((level, heading))
 
         return tuple(heading for _, heading in active_headings)
+
+    @staticmethod
+    def _tokenize(text: str) -> list[str]:
+        """Tokenize text while retaining useful financial identifiers."""
+        return re.findall(
+            r"(?u)[a-z0-9]+(?:[._/-][a-z0-9]+)*",
+            text.casefold(),
+        )
+
+    def _invalidate_bm25_index(self) -> None:
+        self._bm25_model = None
+        self._bm25_documents = []
+        self._bm25_index_ready = False
+
+    def _ensure_bm25_index(self) -> None:
+        """Build the lexical index from the current Qdrant corpus."""
+        if self._bm25_index_ready:
+            return
+
+        documents: list[SearchResult] = []
+        tokenized_corpus: list[list[str]] = []
+        offset = None
+
+        while True:
+            records, offset = self.client.scroll(
+                collection_name=self.config.collection_name,
+                limit=256,
+                offset=offset,
+                with_payload=True,
+                with_vectors=False,
+            )
+
+            for record in records:
+                payload = record.payload or {}
+                content = str(payload.get("content", ""))
+                tokens = self._tokenize(content)
+
+                if not tokens:
+                    continue
+
+                documents.append(
+                    SearchResult(
+                        point_id=str(record.id),
+                        score=0.0,
+                        payload=payload,
+                    )
+                )
+                tokenized_corpus.append(tokens)
+
+            if offset is None:
+                break
+
+        self._bm25_documents = documents
+        self._bm25_model = BM25Okapi(tokenized_corpus) if tokenized_corpus else None
+        self._bm25_index_ready = True
+
+    def search_bm25(
+        self,
+        query: str,
+        *,
+        limit: int = 5,
+        section: str | None = None,
+    ) -> list[SearchResult]:
+        """Retrieve chunks using BM25 lexical relevance."""
+        if not query.strip():
+            raise ValueError("query cannot be empty")
+
+        if limit < 1:
+            raise ValueError("limit must be positive")
+
+        query_tokens = self._tokenize(query)
+
+        if not query_tokens:
+            return []
+
+        self._ensure_bm25_index()
+
+        if self._bm25_model is None:
+            return []
+
+        scores = self._bm25_model.get_scores(query_tokens)
+
+        ranked = []
+
+        for index, score in enumerate(scores):
+            document = self._bm25_documents[index]
+            payload = document.payload
+
+            if section is not None and payload.get("section") != section:
+                continue
+
+            content_tokens = set(self._tokenize(str(payload.get("content", ""))))
+
+            # Exclude chunks with no lexical overlap, even if their
+            # BM25 score is zero or negative.
+            if not content_tokens.intersection(query_tokens):
+                continue
+
+            ranked.append(
+                SearchResult(
+                    point_id=document.point_id,
+                    score=float(score),
+                    payload=payload,
+                )
+            )
+
+        ranked.sort(key=lambda result: (-result.score, result.point_id))
+
+        return ranked[:limit]

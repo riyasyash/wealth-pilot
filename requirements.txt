@@ -208,6 +208,7 @@ numpy==2.5.4
     #   fastembed
     #   onnxruntime
     #   qdrant-client
+    #   rank-bm25
     #   soundfile
 oauthlib==4.0.1
     # via fastapi-sso
@@ -302,6 +303,8 @@ pyyaml==6.0.3
     #   huggingface-hub
     #   litellm
 qdrant-client[fastembed]==1.20.0
+    # via -r requirements.in
+rank-bm25==0.2.2
     # via -r requirements.in
 redis==8.1.0
     # via rq
