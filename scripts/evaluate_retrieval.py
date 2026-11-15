@@ -40,50 +40,72 @@ class CaseResult:
     reciprocal_rank: float
     recall_at_k: float
     evidence_recall: float | None
+    context_evidence_recall: float | None
     matched_evidence: tuple[str, ...]
     missing_evidence: tuple[str, ...]
+    matched_context_evidence: tuple[str, ...]
+    missing_context_evidence: tuple[str, ...]
 
 
-def fuse_chunk_rankings(
+def fuse_document_facet_rankings(
     rankings: list[list[SearchResult]],
     *,
+    limit: int,
     rrf_k: int = 60,
 ) -> list[SearchResult]:
-    """Fuse ranked chunk lists, deduplicating logical chunks."""
-    fused_scores: dict[tuple[str, str], float] = {}
-    result_by_key: dict[tuple[str, str], SearchResult] = {}
+    """Fuse facet rankings by document and preserve each document's best
+    evidence chunk from each facet.
+    """
+    document_scores: dict[str, float] = {}
+    facet_chunks: dict[str, dict[int, SearchResult]] = {}
 
-    for ranking in rankings:
-        seen_in_ranking = set()
-        logical_rank = 0
+    for facet_index, ranking in enumerate(rankings):
+        seen_documents: set[str] = set()
+        document_rank = 0
 
         for result in ranking:
-            key = SemanticIndexStore._logical_chunk_key(result)
-
-            if key in seen_in_ranking:
+            document_id = result.payload.get("document_id")
+            if not document_id or document_id in seen_documents:
                 continue
 
-            seen_in_ranking.add(key)
-            logical_rank += 1
+            seen_documents.add(document_id)
+            document_rank += 1
 
-            fused_scores[key] = fused_scores.get(key, 0.0) + (
-                1.0 / (rrf_k + logical_rank)
-            )
-            result_by_key.setdefault(key, result)
+            document_scores[document_id] = document_scores.get(
+                document_id, 0.0
+            ) + 1.0 / (rrf_k + document_rank)
 
-    ranked_keys = sorted(
-        fused_scores,
-        key=lambda key: (-fused_scores[key], key[0], key[1]),
+            facet_chunks.setdefault(document_id, {})[facet_index] = result
+
+    ranked_documents = sorted(
+        document_scores,
+        key=lambda document_id: (
+            -document_scores[document_id],
+            document_id,
+        ),
     )
 
-    return [
-        SearchResult(
-            point_id=result_by_key[key].point_id,
-            score=fused_scores[key],
-            payload=result_by_key[key].payload,
-        )
-        for key in ranked_keys
-    ]
+    results = []
+
+    for document_id in ranked_documents[:limit]:
+        seen_points: set[str] = set()
+
+        for facet_index in range(len(rankings)):
+            result = facet_chunks[document_id].get(facet_index)
+
+            if result is None or result.point_id in seen_points:
+                continue
+
+            seen_points.add(result.point_id)
+            results.append(
+                SearchResult(
+                    point_id=result.point_id,
+                    score=document_scores[document_id],
+                    payload=result.payload,
+                )
+            )
+
+    return results
 
 
 def load_benchmark(path: Path) -> list[RetrievalCase]:
@@ -167,56 +189,79 @@ def retrieve_candidate_results(
     retriever: str = "dense",
 ):
     candidate_limit = max(limit * 10, 30)
+    if retrieval_queries and retriever == "dense":
+        return store.search_multi(
+            list(retrieval_queries),
+            limit=candidate_limit,
+            candidate_limit=candidate_limit,
+        )
+    if not retrieval_queries:
+        if retriever == "dense":
+            return store.search(query, limit=candidate_limit)
 
+        if retriever == "bm25":
+            return store.search_bm25(query, limit=candidate_limit)
+
+        if retriever == "hybrid":
+            return store.search_hybrid(
+                query,
+                limit=candidate_limit,
+                candidate_limit=candidate_limit,
+            )
+
+        raise ValueError(f"Unsupported retriever: {retriever}")
     if retriever == "dense":
-        if retrieval_queries:
-            return store.search_multi(
-                list(retrieval_queries),
-                limit=limit,
-                candidate_limit=candidate_limit,
-            )
+        return store.search_multi(
+            list(retrieval_queries),
+            limit=candidate_limit,
+            candidate_limit=candidate_limit,
+        )
 
-        return store.search(query, limit=candidate_limit)
+    search_by_strategy = {
+        "bm25": lambda q: store.search_bm25(
+            q,
+            limit=candidate_limit,
+        ),
+        "hybrid": lambda q: store.search_hybrid(
+            q,
+            limit=candidate_limit,
+            candidate_limit=candidate_limit,
+        ),
+    }
 
-    if retriever == "bm25":
-        queries = retrieval_queries or (query,)
+    if retriever not in search_by_strategy:
+        raise ValueError(f"Unsupported retriever: {retriever}")
 
-        if len(queries) == 1:
-            return store.search_bm25(
-                queries[0],
-                limit=candidate_limit,
-            )
+    rankings = [
+        search_by_strategy[retriever](facet_query) for facet_query in retrieval_queries
+    ]
 
-        rankings = [
-            store.search_bm25(
-                facet_query,
-                limit=candidate_limit,
-            )
-            for facet_query in queries
-        ]
+    return fuse_document_facet_rankings(
+        rankings,
+        limit=candidate_limit,
+    )
+    # Every strategy now uses the same multi-facet document-level fusion.
+    search_by_strategy = {
+        "dense": lambda q: store.search(q, limit=candidate_limit),
+        "bm25": lambda q: store.search_bm25(q, limit=candidate_limit),
+        "hybrid": lambda q: store.search_hybrid(
+            q,
+            limit=candidate_limit,
+            candidate_limit=candidate_limit,
+        ),
+    }
 
-        return fuse_chunk_rankings(rankings)
+    if retriever not in search_by_strategy:
+        raise ValueError(f"Unsupported retriever: {retriever}")
 
-    if retriever == "hybrid":
-        queries = retrieval_queries or (query,)
+    rankings = [
+        search_by_strategy[retriever](facet_query) for facet_query in retrieval_queries
+    ]
 
-        # Each facet gets its own dense + BM25 fusion.
-        rankings = [
-            store.search_hybrid(
-                facet_query,
-                limit=candidate_limit,
-                candidate_limit=candidate_limit,
-            )
-            for facet_query in queries
-        ]
-
-        # For multi-facet cases, fuse the hybrid rankings across facets.
-        if len(rankings) == 1:
-            return rankings[0]
-
-        return fuse_chunk_rankings(rankings)
-
-    raise ValueError(f"Unsupported retriever: {retriever}")
+    return fuse_document_facet_rankings(
+        rankings,
+        limit=candidate_limit,
+    )
 
 
 def unique_document_ids(results, *, limit: int) -> list[str]:
@@ -286,35 +331,50 @@ def evaluate_case(
     relevant_retrieved = set(retrieved) & case.relevant_document_ids
     recall_at_k = len(relevant_retrieved) / len(case.relevant_document_ids)
 
-    # For multi-facet retrieval, search_multi returns the best evidence
-    # chunk for each facet across the selected documents.
-    #
-    # For a single query, only the top K chunks count as returned
-    # evidence. The wider candidate set is used only for document ranking.
+    def find_evidence(results):
+        retrieved_content = [
+            normalize_evidence_text(str(result.payload.get("content", "")))
+            for result in results
+            if result.payload.get("document_id") in case.relevant_document_ids
+        ]
+
+        matched = []
+        missing = []
+
+        for expected in case.expected_evidence:
+            normalized = normalize_evidence_text(expected)
+
+            if any(normalized in content for content in retrieved_content):
+                matched.append(expected)
+            else:
+                missing.append(expected)
+
+        return tuple(matched), tuple(missing)
+
+    # Evidence found anywhere in the candidate pool.
+    matched_pool, missing_pool = find_evidence(candidate_results)
+
+    # Evidence available to the generator after top-K document selection.
     if case.retrieval_queries:
-        evidence_results = candidate_results
+        selected_document_ids = set(retrieved)
+        context_results = [
+            result
+            for result in candidate_results
+            if result.payload.get("document_id") in selected_document_ids
+        ]
     else:
-        evidence_results = candidate_results[:k]
+        context_results = candidate_results[:k]
 
-    retrieved_content = [
-        normalize_evidence_text(str(result.payload.get("content", "")))
-        for result in evidence_results
-        if result.payload.get("document_id") in case.relevant_document_ids
-    ]
+    matched_context, missing_context = find_evidence(context_results)
 
-    matched_evidence = []
-    missing_evidence = []
+    pool_recall = (
+        len(matched_pool) / len(case.expected_evidence)
+        if case.expected_evidence
+        else None
+    )
 
-    for expected in case.expected_evidence:
-        normalized_expected = normalize_evidence_text(expected)
-
-        if any(normalized_expected in content for content in retrieved_content):
-            matched_evidence.append(expected)
-        else:
-            missing_evidence.append(expected)
-
-    evidence_recall = (
-        len(matched_evidence) / len(case.expected_evidence)
+    context_recall = (
+        len(matched_context) / len(case.expected_evidence)
         if case.expected_evidence
         else None
     )
@@ -325,9 +385,12 @@ def evaluate_case(
         relevant_document_ids=case.relevant_document_ids,
         reciprocal_rank=reciprocal_rank,
         recall_at_k=recall_at_k,
-        evidence_recall=evidence_recall,
-        matched_evidence=tuple(matched_evidence),
-        missing_evidence=tuple(missing_evidence),
+        evidence_recall=pool_recall,
+        context_evidence_recall=context_recall,
+        matched_evidence=matched_pool,
+        missing_evidence=missing_pool,
+        matched_context_evidence=matched_context,
+        missing_context_evidence=missing_context,
     )
 
 
@@ -360,15 +423,18 @@ def print_chunk_diagnostics(
         print("  No chunks retrieved.")
         return
 
+    selected_document_ids = set(unique_document_ids(candidate_results, limit=k))
+
     for rank, result in enumerate(candidate_results, start=1):
         payload = result.payload
         document_id = payload.get("document_id", "unknown")
         chunk_index = payload.get("chunk_index", "unknown")
         content = str(payload.get("content", "")).strip()
 
-        # Single-query evidence recall counts only the top K chunks.
-        # Multi-facet retrieval preserves the best chunk per document/facet.
-        evidence_eligible = case.retrieval_queries or rank <= k
+        if case.retrieval_queries:
+            evidence_eligible = document_id in selected_document_ids
+        else:
+            evidence_eligible = rank <= k
 
         print(
             f"\n  Rank {rank} | document={document_id} "
@@ -459,11 +525,25 @@ def main() -> int:
             print(f"  Recall@{args.k}: {result.recall_at_k:.3f}")
             print(f"  RR        : {result.reciprocal_rank:.3f}")
             if result.evidence_recall is not None:
-                print(f"  Evidence Recall: " f"{result.evidence_recall:.3f}")
-                print(f"  Evidence found : {list(result.matched_evidence)}")
+                print(
+                    f"  Evidence Recall @ Candidate Pool: "
+                    f"{result.evidence_recall:.3f}"
+                )
+                print(
+                    f"  Evidence Recall @ Context Budget : "
+                    f"{result.context_evidence_recall:.3f}"
+                )
+                print(f"  Pool evidence found : {list(result.matched_evidence)}")
+                print(
+                    f"  Context evidence found: "
+                    f"{list(result.matched_context_evidence)}"
+                )
 
-                if result.missing_evidence:
-                    print(f"  Evidence missed: " f"{list(result.missing_evidence)}")
+                if result.missing_context_evidence:
+                    print(
+                        f"  Context evidence missed: "
+                        f"{list(result.missing_context_evidence)}"
+                    )
             print()
             if args.show_chunks and (
                 not args.case_ids or case.case_id in args.case_ids
@@ -493,18 +573,54 @@ def main() -> int:
         if result.evidence_recall is not None
     ]
 
+    context_evidence_results = [
+        result.context_evidence_recall
+        for result in results
+        if result.context_evidence_recall is not None
+    ]
+
     print()
 
     if evidence_results:
-        mean_evidence_recall = sum(evidence_results) / len(evidence_results)
-
         print("=== EVIDENCE METRICS ===")
-        print(f"Evidence cases : {len(evidence_results)}")
-        print(f"Evidence Recall: {mean_evidence_recall:.3f}")
+        print(f"Evidence cases: {len(evidence_results)}")
+        print(
+            "Evidence Recall @ Candidate Pool: "
+            f"{sum(evidence_results) / len(evidence_results):.3f}"
+        )
+        print(
+            "Evidence Recall @ Context Budget : "
+            f"{sum(context_evidence_results) / len(context_evidence_results):.3f}"
+        )
     else:
         print("Evidence Recall: N/A (no evidence annotations)")
 
     return 0
+
+
+def find_matched_evidence(
+    expected_evidence: tuple[str, ...],
+    results: list[SearchResult],
+    relevant_document_ids: frozenset[str],
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    retrieved_content = [
+        normalize_evidence_text(str(result.payload.get("content", "")))
+        for result in results
+        if result.payload.get("document_id") in relevant_document_ids
+    ]
+
+    matched = []
+    missing = []
+
+    for expected in expected_evidence:
+        normalized = normalize_evidence_text(expected)
+
+        if any(normalized in content for content in retrieved_content):
+            matched.append(expected)
+        else:
+            missing.append(expected)
+
+    return tuple(matched), tuple(missing)
 
 
 if __name__ == "__main__":
