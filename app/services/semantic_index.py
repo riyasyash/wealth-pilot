@@ -47,6 +47,8 @@ class EmbeddingProvider(Protocol):
     def embed_query(self, text: str) -> list[float]: ...
 
 
+class CrossEncoderReranker(Protocol):
+    def rerank(self, query: str, documents: list[str]): ...
 class FastEmbedProvider:
     """Local embedding provider backed by FastEmbed."""
 
@@ -75,11 +77,13 @@ class SemanticIndexStore:
         config: SemanticIndexConfig | None = None,
         *,
         embedder: EmbeddingProvider | None = None,
+        reranker: CrossEncoderReranker | None = None,
     ):
         self.config = config or SemanticIndexConfig()
         self.config.storage_path.mkdir(parents=True, exist_ok=True)
 
         self.embedder = embedder or FastEmbedProvider(self.config.embedding_model)
+        self._reranker = reranker
 
         self.client = QdrantClient(path=str(self.config.storage_path))
         self._bm25_model: BM25Okapi | None = None
@@ -699,3 +703,81 @@ class SemanticIndexStore:
             )
             for key in ranked_keys[:limit]
         ]
+
+    def _get_reranker(self) -> CrossEncoderReranker:
+        if self._reranker is None:
+            from fastembed.rerank.cross_encoder import TextCrossEncoder
+
+            self._reranker = TextCrossEncoder(
+                model_name="Xenova/ms-marco-MiniLM-L-6-v2"
+            )
+
+        return self._reranker
+
+    def rerank_results(
+        self,
+        query: str,
+        candidates: list[SearchResult],
+        *,
+        limit: int = 5,
+    ) -> list[SearchResult]:
+        """Rerank an existing candidate pool with a cross-encoder."""
+        if not query.strip():
+            raise ValueError("query cannot be empty")
+
+        if limit < 1:
+            raise ValueError("limit must be positive")
+
+        if not candidates:
+            return []
+
+        documents = [str(result.payload.get("content", "")) for result in candidates]
+        scores = list(self._get_reranker().rerank(query, documents))
+
+        if len(scores) != len(candidates):
+            raise RuntimeError(
+                "Cross-encoder score count does not match candidate count"
+            )
+
+        ranked = sorted(
+            zip(candidates, scores),
+            key=lambda item: (-float(item[1]), item[0].point_id),
+        )
+
+        return [
+            SearchResult(
+                point_id=result.point_id,
+                score=float(score),
+                payload=result.payload,
+            )
+            for result, score in ranked[:limit]
+        ]
+
+    def search_hybrid_reranked(
+        self,
+        query: str,
+        *,
+        limit: int = 5,
+        candidate_limit: int = 30,
+        section: str | None = None,
+        rrf_k: int = 60,
+    ) -> list[SearchResult]:
+        """Retrieve with dense + BM25 RRF, then apply cross-encoder reranking."""
+        if not query.strip():
+            raise ValueError("query cannot be empty")
+
+        if limit < 1:
+            raise ValueError("limit must be positive")
+
+        if candidate_limit < limit:
+            raise ValueError("candidate_limit must be greater than or equal to limit")
+
+        candidates = self.search_hybrid(
+            query,
+            limit=candidate_limit,
+            candidate_limit=candidate_limit,
+            section=section,
+            rrf_k=rrf_k,
+        )
+
+        return self.rerank_results(query, candidates, limit=limit)

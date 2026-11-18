@@ -212,6 +212,12 @@ def retrieve_candidate_results(
                 limit=candidate_limit,
                 candidate_limit=candidate_limit,
             )
+        if retriever == "hybrid_rerank":
+            return store.search_hybrid_reranked(
+                query,
+                limit=candidate_limit,
+                candidate_limit=candidate_limit,
+            )
 
         raise ValueError(f"Unsupported retriever: {retriever}")
     if retriever == "dense":
@@ -227,6 +233,11 @@ def retrieve_candidate_results(
             limit=candidate_limit,
         ),
         "hybrid": lambda q: store.search_hybrid(
+            q,
+            limit=candidate_limit,
+            candidate_limit=candidate_limit,
+        ),
+        "hybrid_rerank": lambda q: store.search_hybrid_reranked(
             q,
             limit=candidate_limit,
             candidate_limit=candidate_limit,

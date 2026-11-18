@@ -112,5 +112,35 @@
             "exactly one (1) primary reason code",
             "fourteen (14) calendar days"
         ]
+    },
+    {
+        "id": "ID-001",
+        "query": "Which sector policy document has the exact document reference AC-CP-M-2024-SEC14-TX?",
+        "relevant_document_ids": [
+            "sector-textiles"
+        ],
+        "expected_evidence": [
+            "AC-CP-M-2024-SEC14-TX"
+        ]
+    },
+    {
+        "id": "ND-001",
+        "query": "Compare the textiles and food processing policies: what is the working capital cycle and minimum DSCR floor for each sector?",
+        "relevant_document_ids": [
+            "sector-textiles",
+            "sector-food-processing"
+        ],
+        "retrieval_queries": [
+            "What is the working capital cycle for textile sector borrowers?",
+            "What is the minimum DSCR floor for textile sector borrowers?",
+            "What is the working capital cycle for food processing sector borrowers?",
+            "What is the minimum DSCR floor for food processing sector borrowers?"
+        ],
+        "expected_evidence": [
+            "90 days",
+            "1.30x",
+            "45 days",
+            "1.25x"
+        ]
     }
 ]

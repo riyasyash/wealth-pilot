@@ -33,7 +33,7 @@ DEFAULT_DATASET = (
     / "retrieval"
     / "retrieval_queries.json"
 )
-STRATEGIES = ("dense", "bm25", "hybrid")
+STRATEGIES = ("dense", "bm25", "hybrid", "hybrid_rerank")
 
 
 def percentile(values: list[float], percent: float) -> float:
@@ -254,7 +254,7 @@ def run_benchmark(
             "random_seed": seed,
             "strategies": list(STRATEGIES),
             "timing_boundary": (
-                "Includes query embedding, retrieval, and fusion. "
+                "Includes query embedding, retrieval, fusion, cross-encoder inference and reranking. "
                 "Excludes store/model startup, BM25 index construction, "
                 "quality evaluation, and console/file output."
             ),

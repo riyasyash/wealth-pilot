@@ -47,6 +47,21 @@ class FakeRetrievalStore:
     ):
         return self.multi_results
 
+    def search_hybrid_reranked(
+        self,
+        query,
+        *,
+        limit=5,
+        candidate_limit=30,
+        section=None,
+        rrf_k=60,
+    ):
+        return self.search(
+            query,
+            limit=candidate_limit,
+            section=section,
+        )
+
 
 def make_result(point_id, document_id, content):
     return SearchResult(
@@ -367,6 +382,17 @@ class FakeStore:
             rrf_k=rrf_k,
         )
 
+    def search_hybrid_reranked(
+        self,
+        query,
+        *,
+        limit=5,
+        candidate_limit=30,
+        section=None,
+        rrf_k=60,
+    ):
+        return self.search(query, limit=candidate_limit)
+
 
 def test_all_retrievers_use_same_multi_facet_fusion_contract():
     store = FakeStore()
@@ -380,7 +406,7 @@ def test_all_retrievers_use_same_multi_facet_fusion_contract():
             retrieval_queries=queries,
             retriever=strategy,
         )
-        for strategy in ("dense", "bm25", "hybrid")
+        for strategy in ("dense", "bm25", "hybrid", "hybrid_rerank")
     }
 
     for results in results_by_strategy.values():
@@ -433,3 +459,23 @@ def test_evidence_recall_distinguishes_candidate_pool_from_context_budget():
         "Minimum DSCR is 1.30x.",
         "Working capital cycle is 90 days.",
     )
+
+
+def test_hybrid_rerank_strategy_is_supported():
+    expected = [
+        make_result(
+            "reranked-1",
+            "sector-textiles",
+            "Minimum DSCR is 1.30x.",
+        )
+    ]
+    store = FakeRetrievalStore(single_results=expected)
+
+    results = retrieve_candidate_results(
+        store,
+        "minimum textile DSCR",
+        limit=3,
+        retriever="hybrid_rerank",
+    )
+
+    assert results == expected

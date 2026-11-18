@@ -781,3 +781,125 @@ def test_search_hybrid_rejects_invalid_inputs(tmp_path):
 
         with pytest.raises(ValueError, match="rrf_k"):
             store.search_hybrid("credit policy", rrf_k=0)
+
+
+class FakeReranker:
+    def __init__(self, scores):
+        self.scores = scores
+        self.calls = []
+
+    def rerank(self, query, documents):
+        self.calls.append((query, documents))
+        return self.scores
+
+
+def test_search_hybrid_reranked_sorts_by_cross_encoder_score(
+    tmp_path,
+    monkeypatch,
+):
+    config = make_config(tmp_path)
+    reranker = FakeReranker([0.2, 0.9])
+
+    with SemanticIndexStore(
+        config,
+        embedder=FakeEmbedder(),
+        reranker=reranker,
+    ) as store:
+        candidates = [
+            SearchResult(
+                point_id="chunk-a",
+                score=0.8,
+                payload={
+                    "document_id": "sector-textiles",
+                    "content": "Textile policy content.",
+                    "source_id": "source-a",
+                },
+            ),
+            SearchResult(
+                point_id="chunk-b",
+                score=0.7,
+                payload={
+                    "document_id": "sector-food-processing",
+                    "content": "Food processing policy content.",
+                    "source_id": "source-b",
+                },
+            ),
+        ]
+
+        monkeypatch.setattr(
+            store,
+            "search_hybrid",
+            lambda query, **kwargs: candidates,
+        )
+
+        results = store.search_hybrid_reranked(
+            "compare sector policies",
+            limit=2,
+            candidate_limit=2,
+        )
+
+    assert [result.point_id for result in results] == [
+        "chunk-b",
+        "chunk-a",
+    ]
+    assert [result.score for result in results] == [0.9, 0.2]
+    assert results[0].payload["source_id"] == "source-b"
+    assert results[1].payload["source_id"] == "source-a"
+    assert reranker.calls[0][0] == "compare sector policies"
+
+
+def test_search_hybrid_reranked_does_not_load_model_for_empty_candidates(
+    tmp_path,
+    monkeypatch,
+):
+    config = make_config(tmp_path)
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        monkeypatch.setattr(
+            store,
+            "search_hybrid",
+            lambda query, **kwargs: [],
+        )
+
+        def fail_if_loaded():
+            raise AssertionError("Reranker should not be initialized")
+
+        monkeypatch.setattr(store, "_get_reranker", fail_if_loaded)
+
+        assert store.search_hybrid_reranked("missing document") == []
+
+
+def test_rerank_results_rejects_score_count_mismatch(tmp_path):
+    config = make_config(tmp_path)
+    reranker = FakeReranker([0.9])
+
+    with SemanticIndexStore(
+        config,
+        embedder=FakeEmbedder(),
+        reranker=reranker,
+    ) as store:
+        candidates = [
+            SearchResult("chunk-a", 0.8, {"content": "First chunk"}),
+            SearchResult("chunk-b", 0.7, {"content": "Second chunk"}),
+        ]
+
+        with pytest.raises(RuntimeError, match="score count"):
+            store.rerank_results("test query", candidates)
+
+
+def test_search_hybrid_reranked_rejects_invalid_inputs(tmp_path):
+    config = make_config(tmp_path)
+
+    with SemanticIndexStore(config, embedder=FakeEmbedder()) as store:
+        with pytest.raises(ValueError, match="query"):
+            store.search_hybrid_reranked(" ")
+
+        with pytest.raises(ValueError, match="limit"):
+            store.search_hybrid_reranked("test", limit=0)
+
+        with pytest.raises(ValueError, match="candidate_limit"):
+            store.search_hybrid_reranked(
+                "test",
+                limit=5,
+                candidate_limit=2,
+            )

@@ -46,7 +46,7 @@ class FakeBenchmarkStore:
     )
 
     def __init__(self):
-        self.calls = {"dense": 0, "bm25": 0, "hybrid": 0}
+        self.calls = {"dense": 0, "bm25": 0, "hybrid": 0, "hybrid_rerank": 0}
 
     def count(self):
         return 10
@@ -75,6 +75,18 @@ class FakeBenchmarkStore:
         self.calls["hybrid"] += 1
         return self._result()
 
+    def search_hybrid_reranked(
+        self,
+        query,
+        *,
+        limit=5,
+        candidate_limit=30,
+        section=None,
+        rrf_k=60,
+    ):
+        self.calls["hybrid_rerank"] += 1
+        return self._result()
+
 
 def test_run_benchmark_measures_all_strategies_and_cases():
     store = FakeBenchmarkStore()
@@ -97,11 +109,10 @@ def test_run_benchmark_measures_all_strategies_and_cases():
         context_token_budget=1_200,
     )
 
-    assert set(report["results"]) == {"dense", "bm25", "hybrid"}
+    assert set(report["results"]) == {"dense", "bm25", "hybrid", "hybrid_rerank"}
     assert report["metadata"]["context_selection"]["token_budget"] == 1_200
 
-
-    for strategy in ("dense", "bm25", "hybrid"):
+    for strategy in ("dense", "bm25", "hybrid", "hybrid_rerank"):
         case_result = report["results"][strategy]["cases"]["TEST-001"]
 
         assert case_result["measured_runs"] == 3
