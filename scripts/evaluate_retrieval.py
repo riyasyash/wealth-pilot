@@ -543,6 +543,7 @@ def main() -> int:
                     case,
                     k=args.k,
                     retriever=args.retriever,
+                    context_token_budget=args.context_token_budget,
                 )
 
     total = len(results)

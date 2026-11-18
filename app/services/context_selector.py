@@ -65,15 +65,14 @@ def select_context(
 
         content = str(result.payload.get("content", "")).strip()
         if not content:
-            seen_point_ids.add(result.point_id)
             continue
 
         content_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
 
-        # Avoid duplicate chunks indexed under different point IDs.
+        # Deduplicate before budget evaluation, including oversized chunks.
         if content_hash in seen_content_hashes:
-            seen_point_ids.add(result.point_id)
             continue
+        seen_content_hashes.add(content_hash)
 
         chunk_tokens = token_counter(content)
 
@@ -82,7 +81,6 @@ def select_context(
             continue
 
         selected.append(result)
-        seen_content_hashes.add(content_hash)
         total_tokens += chunk_tokens
 
     return ContextSelection(
@@ -91,4 +89,3 @@ def select_context(
         token_budget=token_budget,
         skipped_for_budget=skipped_for_budget,
     )
-

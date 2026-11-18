@@ -16,12 +16,12 @@ from scripts.evaluate_retrieval import (
     evaluate_case,
     load_benchmark,
     retrieve_candidate_results,
+    select_case_context,
     unique_document_ids,
 )
 from app.services.context_selector import (
     DEFAULT_CONTEXT_TOKEN_BUDGET,
     TOKENIZER_ENCODING,
-    select_context,
 )
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -60,17 +60,6 @@ def latency_summary(samples: list[float]) -> dict[str, float]:
         "min_ms": min(samples),
         "max_ms": max(samples),
     }
-
-
-def selected_context_count(candidate_results, case, k: int) -> int:
-    if case.retrieval_queries:
-        selected_document_ids = set(unique_document_ids(candidate_results, limit=k))
-        return sum(
-            result.payload.get("document_id") in selected_document_ids
-            for result in candidate_results
-        )
-
-    return min(len(candidate_results), k)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -195,8 +184,9 @@ def run_benchmark(
                 retrieval_queries=case.retrieval_queries,
                 retriever=strategy,
             )
-            context_selection = select_context(
+            context_selection = select_case_context(
                 candidates,
+                k=k,
                 token_budget=context_token_budget,
             )
 
