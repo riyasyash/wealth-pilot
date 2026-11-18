@@ -25,6 +25,8 @@ class PolicyLimits(PolicyModel):
     min_bureau_score: int = Field(ge=0)
     write_off_limit_inr: Decimal = Field(ge=0)
     assessment_rate_pct: Decimal = Field(ge=0, le=100)
+    auto_approve_limit_inr: Decimal = Field(ge=0)
+    signatory_threshold_inr: Decimal = Field(ge=0)
 
 
 class SectorPolicy(PolicyModel):

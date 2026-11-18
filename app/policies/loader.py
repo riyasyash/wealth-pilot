@@ -150,6 +150,8 @@ def load_policy_limits(
         "min_bureau_score",
         "write_off_limit_inr",
         "assessment_rate_pct",
+        "auto_approve_limit_inr",
+        "signatory_threshold_inr",
     }
 
     missing = required - values.keys()
@@ -182,6 +184,14 @@ def load_policy_limits(
         "assessment_rate_pct": _parse_decimal(
             values["assessment_rate_pct"],
             field_name="assessment_rate_pct",
+        ),
+        "auto_approve_limit_inr": _parse_decimal(
+            values["auto_approve_limit_inr"],
+            field_name="auto_approve_limit_inr",
+        ),
+        "signatory_threshold_inr": _parse_decimal(
+            values["signatory_threshold_inr"],
+            field_name="signatory_threshold_inr",
         ),
     }
 

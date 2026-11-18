@@ -1,63 +1,238 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Literal
 
 from langgraph.graph import END, START, StateGraph
 
+from app.domain.models import IntakeChannel
+from app.domain.policy_models import PolicyBundle
+from app.domain.underwriting_models import UnderwritingRequest
 from app.graphs.routing import decide_underwriting_route
 from app.graphs.state import UnderwritingGraphState
 
 MAX_GRAPH_STEPS = 20
 
+REVIEW_RISK_LEVELS = frozenset({"medium", "high", "unable_to_assess"})
 
-def route_node(state: UnderwritingGraphState) -> dict:
-    """Evaluate deterministic policy state and select the next route."""
 
-    decision = decide_underwriting_route(state)
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def intake_node(state: UnderwritingGraphState, *, intake_agent) -> dict:
+    """M1: extract and validate the application."""
+
+    result = intake_agent.extract(
+        application_text=state["application_text"],
+        application_id=state["application_id"],
+        applicant_id=state["applicant_id"],
+        channel=IntakeChannel(state["channel"]),
+    )
 
     return {
+        "intake_result": result,
+        "loan_application": result.loan_application,
+        "financial_snapshot": result.financial_snapshot,
+        "missing_financial_fields": result.missing_financial_fields,
+        "requested_amount_inr": result.loan_application.requested_amount_inr,
+        "audit_events": [
+            {
+                "event_type": "intake_completed",
+                "application_id": result.loan_application.application_id,
+                "validation_status": result.validation_status,
+                "missing_financial_fields": result.missing_financial_fields,
+                "occurred_at": _now(),
+            }
+        ],
+    }
+
+
+def document_evidence_node(
+    state: UnderwritingGraphState,
+    *,
+    document_rag,
+) -> dict:
+    """
+    M4: retrieve grounded financial-document context.
+
+    This step records the RAG answer and citations. It does not claim
+    that applicant-provided documents have been authenticated.
+    """
+
+    application = state["loan_application"]
+
+    query = state.get("document_rag_query") or (
+        "Retrieve the relevant financial underwriting and supporting "
+        "document requirements for this application. "
+        f"Sector: {application.sector.value}. "
+        f"Requested amount: INR {application.requested_amount_inr}. "
+        f"Requested tenor: {application.requested_tenor_months} months."
+    )
+
+    answer = document_rag.answer(query)
+
+    return {
+        "document_rag_query": query,
+        "document_answer": answer,
+        "document_rag_abstained": answer.abstained,
+        "document_citations": [
+            citation.model_dump(mode="json") for citation in answer.citations
+        ],
+        "audit_events": [
+            {
+                "event_type": "document_evidence_retrieved",
+                "application_id": application.application_id,
+                "abstained": answer.abstained,
+                "citation_count": len(answer.citations),
+                "occurred_at": _now(),
+            }
+        ],
+    }
+
+
+def risk_scoring_node(
+    state: UnderwritingGraphState,
+    *,
+    underwriting_session,
+) -> dict:
+    """M2 + M3: run underwriting with the existing memory-aware service."""
+
+    application = state["loan_application"]
+    extracted = state["financial_snapshot"]
+
+    # Never create a partial UnderwritingRequest by inventing financial values.
+    if not extracted.is_complete:
+        return {
+            "policy_checks": [],
+            "risk_level": "unable_to_assess",
+            "requires_human_review": True,
+            "evidence_complete": False,
+            "audit_events": [
+                {
+                    "event_type": "risk_assessment_skipped",
+                    "application_id": application.application_id,
+                    "reason": "financial_snapshot_incomplete",
+                    "missing_fields": extracted.missing_fields,
+                    "occurred_at": _now(),
+                }
+            ],
+        }
+
+    snapshot = extracted.to_underwriting_snapshot()
+
+    request_payload = {
+        "applicant_id": application.applicant_id,
+        "sector": application.sector,
+        "requested_amount_inr": application.requested_amount_inr,
+        "requested_tenor_months": application.requested_tenor_months,
+        "annual_revenue_inr": snapshot.annual_revenue_inr,
+        "ebitda_inr": snapshot.ebitda_inr,
+        "existing_debt_inr": snapshot.existing_debt_inr,
+        "existing_annual_debt_service_inr": (snapshot.existing_annual_debt_service_inr),
+        "current_assets_inr": snapshot.current_assets_inr,
+        "current_liabilities_inr": snapshot.current_liabilities_inr,
+        "months_operating": snapshot.months_operating,
+        "statement_start_month": state["statement_start_month"],
+        "statement_end_month": state["statement_end_month"],
+        "export_receivables_usd": state.get(
+            "export_receivables_usd",
+            Decimal("0"),
+        ),
+    }
+
+    request = UnderwritingRequest.model_validate(request_payload)
+
+    analysis = underwriting_session.analyze(
+        request,
+        owner_id=state["owner_id"],
+        thread_id=state["thread_id"],
+    )
+
+    risk_requires_review = analysis.risk_level in REVIEW_RISK_LEVELS
+
+    # Evidence completeness is based on the typed intake and explicit
+    # missing-information output. It is not inferred from an LLM label.
+    evidence_complete = extracted.is_complete and not analysis.missing_information
+
+    return {
+        "risk_analysis": analysis,
+        "risk_level": analysis.risk_level,
+        "requires_human_review": risk_requires_review,
+        "policy_checks": analysis.policy_checks,
+        "evidence_complete": evidence_complete,
+        "audit_events": [
+            {
+                "event_type": "risk_assessment_completed",
+                "application_id": application.application_id,
+                "risk_level": analysis.risk_level,
+                "policy_check_count": len(analysis.policy_checks),
+                "requires_human_review": risk_requires_review,
+                "occurred_at": _now(),
+            }
+        ],
+    }
+
+
+def route_node(
+    state: UnderwritingGraphState,
+    *,
+    policies: PolicyBundle,
+) -> dict:
+    """Apply deterministic policy routing using loaded policy thresholds."""
+
+    limits = policies.limits
+
+    routing_state = {
+        **state,
+        "auto_approval_limit_inr": limits.auto_approve_limit_inr,
+        "named_signatory_threshold_inr": limits.signatory_threshold_inr,
+    }
+
+    decision = decide_underwriting_route(routing_state)
+
+    return {
+        "auto_approval_limit_inr": limits.auto_approve_limit_inr,
+        "named_signatory_threshold_inr": limits.signatory_threshold_inr,
         "routing_decision": decision,
         "route": decision.route,
         "audit_events": [
             {
                 "event_type": "routing_decided",
-                "application_id": state.get("application_id"),
+                "application_id": state["application_id"],
                 "route": decision.route,
                 "reason_code": decision.reason_code,
                 "reason": decision.reason,
-                "occurred_at": datetime.now(timezone.utc).isoformat(),
+                "requires_named_signatory": (decision.requires_named_signatory),
+                "occurred_at": _now(),
             }
         ],
     }
 
 
 def declined_node(state: UnderwritingGraphState) -> dict:
-    """Mark the graph outcome as declined; no external action is performed."""
-
     return {
         "terminal_status": "declined",
         "audit_events": [
             {
                 "event_type": "application_declined",
-                "application_id": state.get("application_id"),
-                "occurred_at": datetime.now(timezone.utc).isoformat(),
+                "application_id": state["application_id"],
+                "occurred_at": _now(),
             }
         ],
     }
 
 
 def human_review_node(state: UnderwritingGraphState) -> dict:
-    """Mark the application as requiring human review."""
-
     return {
         "terminal_status": "pending_human_review",
         "audit_events": [
             {
                 "event_type": "human_review_required",
-                "application_id": state.get("application_id"),
+                "application_id": state["application_id"],
                 "reason_code": state["routing_decision"].reason_code,
-                "occurred_at": datetime.now(timezone.utc).isoformat(),
+                "occurred_at": _now(),
             }
         ],
     }
@@ -66,16 +241,15 @@ def human_review_node(state: UnderwritingGraphState) -> dict:
 def auto_approval_candidate_node(
     state: UnderwritingGraphState,
 ) -> dict:
-    """Mark eligibility for auto-approval; do not approve or persist."""
-
+    # This is an eligibility marker, not an actual loan approval.
     return {
         "terminal_status": "auto_approval_candidate",
         "audit_events": [
             {
                 "event_type": "auto_approval_route_selected",
-                "application_id": state.get("application_id"),
+                "application_id": state["application_id"],
                 "reason_code": state["routing_decision"].reason_code,
-                "occurred_at": datetime.now(timezone.utc).isoformat(),
+                "occurred_at": _now(),
             }
         ],
     }
@@ -95,17 +269,56 @@ def select_route(
     }[state["route"]]
 
 
-def build_underwriting_graph():
-    """Build and compile the CP1 underwriting routing graph."""
+def build_underwriting_graph(
+    *,
+    intake_agent,
+    document_rag,
+    underwriting_session,
+    policies: PolicyBundle,
+):
+    """
+    Build the M1–M4 integrated underwriting graph.
+
+    Dependencies are injected so tests can use fakes and production
+    can use the existing configured services.
+    """
 
     builder = StateGraph(UnderwritingGraphState)
 
-    builder.add_node("route", route_node)
+    builder.add_node(
+        "intake",
+        lambda state: intake_node(state, intake_agent=intake_agent),
+    )
+    builder.add_node(
+        "document_evidence",
+        lambda state: document_evidence_node(
+            state,
+            document_rag=document_rag,
+        ),
+    )
+    builder.add_node(
+        "risk_scoring",
+        lambda state: risk_scoring_node(
+            state,
+            underwriting_session=underwriting_session,
+        ),
+    )
+    builder.add_node(
+        "route",
+        lambda state: route_node(state, policies=policies),
+    )
+
     builder.add_node("declined", declined_node)
     builder.add_node("human_review", human_review_node)
-    builder.add_node("auto_approval_candidate", auto_approval_candidate_node)
+    builder.add_node(
+        "auto_approval_candidate",
+        auto_approval_candidate_node,
+    )
 
-    builder.add_edge(START, "route")
+    builder.add_edge(START, "intake")
+    builder.add_edge("intake", "document_evidence")
+    builder.add_edge("document_evidence", "risk_scoring")
+    builder.add_edge("risk_scoring", "route")
 
     builder.add_conditional_edges(
         "route",
@@ -128,10 +341,7 @@ def invoke_underwriting_graph(
     graph,
     state: UnderwritingGraphState,
 ) -> UnderwritingGraphState:
-    """Invoke the graph with an explicit execution bound."""
-
     return graph.invoke(
         state,
         config={"recursion_limit": MAX_GRAPH_STEPS},
     )
-

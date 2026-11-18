@@ -6,27 +6,64 @@ from typing import Annotated, Literal
 
 from typing_extensions import TypedDict
 
+from app.domain.models import (
+    ExtractedFinancialSnapshot,
+    IntakeChannel,
+    IntakeResult,
+    LoanApplication,
+)
 from app.domain.policy_models import RuleEvaluation
+from app.domain.rag_models import FinancialDocumentAnswer
+from app.domain.underwriting_models import RiskAnalysis
 from app.graphs.routing import RoutingDecision
 
 
 class UnderwritingGraphState(TypedDict, total=False):
-    # Application identity and financial context
+    # Input
+    application_text: str
     application_id: str
     applicant_id: str
-    requested_amount_inr: Decimal
+    channel: IntakeChannel
+    owner_id: str
+    thread_id: str
 
-    # Policy thresholds supplied by the policy configuration layer.
-    # These are inputs to routing, not hard-coded business rules.
-    auto_approval_limit_inr: Decimal
-    named_signatory_threshold_inr: Decimal
+    # Explicit underwriting metadata.
+    # Do not infer these from narrative text.
+    statement_start_month: str
+    statement_end_month: str
+    export_receivables_usd: Decimal
 
-    # Deterministic evidence and policy results
+    # M1 — intake
+    intake_result: IntakeResult
+    loan_application: LoanApplication
+    financial_snapshot: ExtractedFinancialSnapshot
+    missing_financial_fields: list[str]
+
+    # M4 — grounded document retrieval
+    document_rag_query: str
+    document_answer: FinancialDocumentAnswer
+    document_rag_abstained: bool
+    document_citations: list[dict]
+
+    # M2 + M3 — risk assessment
+    risk_analysis: RiskAnalysis
+    risk_level: Literal[
+        "low",
+        "medium",
+        "high",
+        "unable_to_assess",
+    ]
+    requires_human_review: bool
+
+    # Deterministic policy evaluation
     policy_checks: list[RuleEvaluation]
     evidence_complete: bool
     requires_human_signoff: bool
 
-    # Routing output
+    # Routing
+    requested_amount_inr: Decimal
+    auto_approval_limit_inr: Decimal
+    named_signatory_threshold_inr: Decimal
     routing_decision: RoutingDecision
     route: Literal["decline", "human_review", "auto_approve"]
     terminal_status: Literal[
@@ -35,5 +72,5 @@ class UnderwritingGraphState(TypedDict, total=False):
         "auto_approval_candidate",
     ]
 
-    # Accumulating event history
+    # Audit events
     audit_events: Annotated[list[dict], operator.add]

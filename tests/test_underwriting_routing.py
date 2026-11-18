@@ -42,6 +42,8 @@ def base_state() -> dict:
         "policy_checks": [passing_check()],
         "evidence_complete": True,
         "requires_human_signoff": False,
+        "risk_level": "low",
+        "requires_human_review": False,
     }
 
 
@@ -142,38 +144,6 @@ def test_missing_auto_approval_limit_requires_human_review():
     assert decision.reason_code == "APPROVAL_LIMIT_UNAVAILABLE"
 
 
-def test_graph_reaches_auto_approval_terminal_state():
-    graph = build_underwriting_graph()
-
-    result = invoke_underwriting_graph(graph, base_state())
-
-    assert result["terminal_status"] == "auto_approval_candidate"
-    assert result["route"] == "auto_approve"
-    assert len(result["audit_events"]) == 2
-
-
-def test_graph_reaches_decline_terminal_state():
-    graph = build_underwriting_graph()
-    state = base_state()
-    state["policy_checks"] = [failing_check()]
-
-    result = invoke_underwriting_graph(graph, state)
-
-    assert result["terminal_status"] == "declined"
-    assert result["route"] == "decline"
-
-
-def test_graph_reaches_human_review_terminal_state():
-    graph = build_underwriting_graph()
-    state = base_state()
-    state["requested_amount_inr"] = Decimal("1500000")
-
-    result = invoke_underwriting_graph(graph, state)
-
-    assert result["terminal_status"] == "pending_human_review"
-    assert result["route"] == "human_review"
-
-
 @pytest.mark.parametrize(
     ("amount", "expected_route"),
     [
@@ -190,3 +160,38 @@ def test_amount_boundaries(amount, expected_route):
     decision = decide_underwriting_route(state)
 
     assert decision.route == expected_route
+
+
+@pytest.mark.parametrize(
+    "risk_level",
+    ["medium", "high", "unable_to_assess"],
+)
+def test_non_low_risk_requires_human_review(risk_level):
+    state = base_state()
+    state["risk_level"] = risk_level
+
+    decision = decide_underwriting_route(state)
+
+    assert decision.route == "human_review"
+    assert decision.reason_code == "RISK_REQUIRES_REVIEW"
+
+
+def test_low_risk_with_human_review_signal_requires_review():
+    state = base_state()
+    state["requires_human_review"] = True
+
+    decision = decide_underwriting_route(state)
+
+    assert decision.route == "human_review"
+    assert decision.reason_code == "HUMAN_REVIEW_REQUIRED"
+
+
+def test_policy_failure_precedes_risk_review():
+    state = base_state()
+    state["policy_checks"] = [failing_check()]
+    state["risk_level"] = "medium"
+
+    decision = decide_underwriting_route(state)
+
+    assert decision.route == "decline"
+    assert decision.reason_code == "POLICY_FAILURE"

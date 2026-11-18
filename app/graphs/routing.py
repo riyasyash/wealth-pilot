@@ -11,8 +11,6 @@ Route = Literal["decline", "human_review", "auto_approve"]
 
 
 class RoutingDecision(BaseModel):
-    """Deterministic routing result for a loan application."""
-
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     route: Route
@@ -22,35 +20,23 @@ class RoutingDecision(BaseModel):
 
 
 def _get_rule_status(rule: RuleEvaluation | dict) -> str:
-    """Read a validated rule status from a model or mapping."""
-
     if isinstance(rule, RuleEvaluation):
         return rule.status
 
     return str(rule["status"])
 
 
-def decide_underwriting_route(
-    state: Mapping,
-) -> RoutingDecision:
+def decide_underwriting_route(state: Mapping) -> RoutingDecision:
     """
-    Choose a deterministic underwriting route.
+    Deterministic underwriting route.
 
-    Priority:
-    1. A deterministic policy failure is declined.
-    2. Incomplete or unassessable evidence requires human review.
-    3. Explicit human-signoff requirements require human review.
-    4. Loans above the auto-approval limit require human review.
-    5. Auto-approval requires every policy check to pass.
-
-    The LLM-generated risk label is deliberately not an input.
+    An LLM risk assessment is a review signal, never an approval authority.
     """
 
     policy_checks: Sequence[RuleEvaluation | dict] = state.get("policy_checks", [])
-
     statuses = [_get_rule_status(check) for check in policy_checks]
 
-    # A clear, deterministic policy failure takes precedence.
+    # Deterministic policy failure has highest precedence.
     if "fail" in statuses:
         return RoutingDecision(
             route="decline",
@@ -58,7 +44,6 @@ def decide_underwriting_route(
             reason=("One or more deterministic underwriting policy checks failed."),
         )
 
-    # Missing policy checks must never result in an automatic approval.
     if not policy_checks:
         return RoutingDecision(
             route="human_review",
@@ -90,6 +75,32 @@ def decide_underwriting_route(
             reason="Required financial or supporting evidence is incomplete.",
         )
 
+    if state.get("document_rag_abstained", False):
+        return RoutingDecision(
+            route="human_review",
+            reason_code="DOCUMENT_EVIDENCE_UNAVAILABLE",
+            reason="The document retrieval service could not retrieve supporting evidence.",
+        )
+
+    # Borderline, high-risk, and unknown risk assessments cannot auto-approve.
+    risk_level = state.get("risk_level")
+    if risk_level != "low":
+        return RoutingDecision(
+            route="human_review",
+            reason_code="RISK_REQUIRES_REVIEW",
+            reason=(
+                f"Risk assessment is {risk_level or 'unavailable'}; "
+                "human review is required."
+            ),
+        )
+
+    if state.get("requires_human_review", False):
+        return RoutingDecision(
+            route="human_review",
+            reason_code="HUMAN_REVIEW_REQUIRED",
+            reason="The underwriting assessment explicitly requires human review.",
+        )
+
     if state.get("requires_human_signoff", False):
         return RoutingDecision(
             route="human_review",
@@ -99,7 +110,7 @@ def decide_underwriting_route(
 
     requested_amount = state.get("requested_amount_inr")
     auto_approval_limit = state.get("auto_approval_limit_inr")
-    named_signatory_threshold = state.get("named_signatory_threshold_inr")
+    signatory_threshold = state.get("named_signatory_threshold_inr")
 
     if requested_amount is None or auto_approval_limit is None:
         return RoutingDecision(
@@ -111,27 +122,24 @@ def decide_underwriting_route(
     requested_amount = Decimal(requested_amount)
     auto_approval_limit = Decimal(auto_approval_limit)
 
-    requires_named_signatory = False
-    if named_signatory_threshold is not None:
-        requires_named_signatory = requested_amount > Decimal(named_signatory_threshold)
+    requires_named_signatory = (
+        signatory_threshold is not None
+        and requested_amount > Decimal(signatory_threshold)
+    )
 
     if requested_amount > auto_approval_limit:
-        reason_code = (
-            "NAMED_SIGNATORY_REQUIRED"
-            if requires_named_signatory
-            else "ABOVE_AUTO_APPROVAL_LIMIT"
-        )
-
-        reason = (
-            "The requested amount exceeds the named-signatory threshold."
-            if requires_named_signatory
-            else "The requested amount exceeds the auto-approval limit."
-        )
-
         return RoutingDecision(
             route="human_review",
-            reason_code=reason_code,
-            reason=reason,
+            reason_code=(
+                "NAMED_SIGNATORY_REQUIRED"
+                if requires_named_signatory
+                else "ABOVE_AUTO_APPROVAL_LIMIT"
+            ),
+            reason=(
+                "The requested amount exceeds the named-signatory threshold."
+                if requires_named_signatory
+                else "The requested amount exceeds the auto-approval limit."
+            ),
             requires_named_signatory=requires_named_signatory,
         )
 
@@ -139,7 +147,8 @@ def decide_underwriting_route(
         route="auto_approve",
         reason_code="ELIGIBLE_WITHIN_AUTO_LIMIT",
         reason=(
-            "All deterministic policy checks passed, evidence is complete, "
-            "and the requested amount is within the auto-approval limit."
+            "Deterministic policy checks passed, evidence is complete, "
+            "risk is low, and the requested amount is within the "
+            "auto-approval limit."
         ),
     )

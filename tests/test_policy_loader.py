@@ -21,6 +21,8 @@ def test_load_policy_limits_from_repository_dataset():
     assert limits.min_bureau_score == 450
     assert limits.write_off_limit_inr == Decimal("500000")
     assert limits.assessment_rate_pct == Decimal("14.0")
+    assert limits.auto_approve_limit_inr == Decimal("1000000")
+    assert limits.signatory_threshold_inr == Decimal("5000000")
 
 
 def test_load_sector_policies_from_repository_dataset():
@@ -54,9 +56,13 @@ def test_policy_loader_rejects_duplicate_policy_limit(tmp_path):
         "min_current_ratio,1.1,ratio,Current ratio\n"
         "min_bureau_score,450,score,Bureau score\n"
         "write_off_limit_inr,500000,INR,Write off\n"
-        "assessment_rate_pct,14.0,percent,Assessment rate\n",
+        "assessment_rate_pct,14.0,percent,Assessment rate\n"
+        "auto_approve_limit_inr,1000000,INR,Auto approval limit\n"
+        "signatory_threshold_inr,5000000,INR,Named signatory threshold\n",
         encoding="utf-8",
     )
+
+    # Keep the existing loader invocation and duplicate assertion below.
 
     with pytest.raises(PolicyDataError, match="Duplicate"):
         load_policy_limits(path)
