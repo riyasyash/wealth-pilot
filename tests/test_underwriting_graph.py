@@ -4,7 +4,10 @@ from types import SimpleNamespace
 
 from pydantic import ValidationError
 
-from app.services.reviewer_authorization import ReviewerAuthorizationService
+from app.services.reviewer_authorization import (
+    ReviewerAuthorizationService,
+    ReviewerAuthorizationError,
+)
 import pytest
 
 from app.domain.models import (
@@ -38,8 +41,14 @@ from app.graphs.underwriting import (
 
 
 class FakeIntakeAgent:
-    def __init__(self, *, snapshot=None):
+    def __init__(
+        self,
+        *,
+        snapshot=None,
+        requested_amount_inr=Decimal("800000"),
+    ):
         self.snapshot = snapshot or complete_snapshot()
+        self.requested_amount_inr = requested_amount_inr
         self.calls = []
 
     def extract(self, **kwargs):
@@ -50,7 +59,7 @@ class FakeIntakeAgent:
             applicant_id=kwargs["applicant_id"],
             business_name="Example Foods",
             sector=Sector.FOOD_PROCESSING,
-            requested_amount_inr=Decimal("800000"),
+            requested_amount_inr=self.requested_amount_inr,
             requested_tenor_months=24,
             purpose="Working capital for inventory",
             channel=kwargs["channel"],
@@ -455,7 +464,6 @@ def test_invalid_human_review_decision_is_rejected():
     with pytest.raises(ValueError):
         HumanReviewDecision.model_validate(
             {
-                "reviewer_id": "reviewer-001",
                 "decision": "maybe",
                 "reason": "Not a valid decision.",
             }
@@ -466,7 +474,6 @@ def test_human_review_requires_a_reason():
     with pytest.raises(ValueError):
         HumanReviewDecision.model_validate(
             {
-                "reviewer_id": "reviewer-001",
                 "decision": "approve",
                 "reason": "",
             }
@@ -533,28 +540,31 @@ def test_resume_rejects_approval_above_reviewer_authority(
     reviewer_authorization_service,
     credit_officer,
 ):
-    graph, _, _, _ = build_test_graph(risk_level="medium")
+    graph, _, _, _ = build_test_graph(
+        risk_level="medium",
+        requested_amount_inr=Decimal("1000001"),
+    )
     state = graph_input()
 
     invoke_underwriting_graph(graph, state)
 
-    # The test application requests INR 800,000, so this reviewer
-    # is within the Credit Officer limit. Override the persisted
-    # amount in a separate fixture if testing a higher loan amount.
-    reviewer = credit_officer.model_copy(update={"authority": "Credit Officer"})
+    with pytest.raises(
+        ReviewerAuthorizationError,
+        match="exceeds",
+    ):
+        resume_underwriting_graph(
+            graph,
+            thread_id=state["thread_id"],
+            decision={
+                "decision": "approve",
+                "reason": "Reviewed the financial evidence and risk findings.",
+            },
+            reviewer=credit_officer,
+            authorization_service=reviewer_authorization_service,
+        )
 
-    result = resume_underwriting_graph(
-        graph,
-        thread_id=state["thread_id"],
-        decision={
-            "decision": "approve",
-            "reason": "Reviewed the application and financial evidence.",
-        },
-        reviewer=reviewer,
-        authorization_service=reviewer_authorization_service,
-    )
-
-    assert result["terminal_status"] == "approved_by_human"
+    snapshot = graph.get_state({"configurable": {"thread_id": state["thread_id"]}})
+    assert snapshot.next == ("human_review",)
 
 
 def test_resume_rejects_application_not_waiting_for_review(
@@ -579,19 +589,12 @@ def test_resume_rejects_application_not_waiting_for_review(
         )
 
 
-def test_human_review_decision_rejects_reviewer_identity():
-    with pytest.raises(ValueError, match="reviewer_id"):
+def test_human_review_decision_rejects_client_supplied_reviewer_identity():
+    with pytest.raises(ValidationError, match="reviewer_id"):
         HumanReviewDecision.model_validate(
             {
                 "reviewer_id": "admin-reviewer",
                 "decision": "approve",
-                "reason": "Reviewed the application.",
+                "reason": "Attempting to impersonate an administrator.",
             }
         )
-def test_human_review_decision_rejects_client_supplied_reviewer_identity():
-    with pytest.raises(ValidationError, match="reviewer_id"):
-        HumanReviewDecision.model_validate({
-            "reviewer_id": "admin-reviewer",
-            "decision": "approve",
-            "reason": "Attempting to impersonate an administrator.",
-        })
