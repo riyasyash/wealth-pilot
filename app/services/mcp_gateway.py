@@ -1,4 +1,12 @@
-from app.mcp.client import MCPClient
+from app.domain.external_data_models import (
+    BankStatementAnalysis,
+    CreditBureauReport,
+)
+from app.mcp.client import MCPClient, MCPClientError
+
+
+class MCPGatewayError(RuntimeError):
+    """Raised when an MCP financial-system operation fails."""
 
 
 class MCPGateway:
@@ -8,20 +16,63 @@ class MCPGateway:
     def __init__(self, client: MCPClient):
         self.client = client
 
-    def get_credit_bureau_report(self, applicant_id: str) -> dict:
-        return self.client.get_credit_bureau_report(applicant_id)
+    @staticmethod
+    def _unwrap(payload: dict) -> dict:
+        if not isinstance(payload, dict):
+            raise MCPGatewayError("Invalid MCP response.")
+
+        if payload.get("ok") is not True:
+            error = payload.get("error", {})
+            code = error.get("code", "MCP_OPERATION_FAILED")
+
+            raise MCPGatewayError(f"MCP operation failed: {code}")
+
+        data = payload.get("data")
+
+        if not isinstance(data, dict):
+            raise MCPGatewayError("MCP returned invalid evidence data.")
+
+        return data
+
+    def get_credit_bureau_report(
+        self,
+        applicant_id: str,
+    ) -> CreditBureauReport:
+        try:
+            payload = self.client.get_credit_bureau_report(applicant_id)
+            data = self._unwrap(payload)
+
+            return CreditBureauReport.model_validate(data)
+
+        except MCPGatewayError:
+            raise
+        except Exception as exc:
+            raise MCPGatewayError(
+                "Credit bureau evidence could not be retrieved."
+            ) from exc
 
     def get_bank_statement_analysis(
         self,
         applicant_id: str,
         start_month: str,
         end_month: str,
-    ) -> dict:
-        return self.client.get_bank_statement_analysis(
-            applicant_id,
-            start_month,
-            end_month,
-        )
+    ) -> BankStatementAnalysis:
+        try:
+            payload = self.client.get_bank_statement_analysis(
+                applicant_id,
+                start_month,
+                end_month,
+            )
+            data = self._unwrap(payload)
+
+            return BankStatementAnalysis.model_validate(data)
+
+        except MCPGatewayError:
+            raise
+        except Exception as exc:
+            raise MCPGatewayError(
+                "Bank statement evidence could not be retrieved."
+            ) from exc
 
     def get_fair_lending_policy(self) -> str:
         return self.client.read_resource(self.FAIR_LENDING_RESOURCE)

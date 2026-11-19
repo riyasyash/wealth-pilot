@@ -186,3 +186,24 @@ def test_registry_tool_descriptions_include_usage_and_return_contract():
         assert "Use when:" in description
         assert "Do not use when:" in description
         assert "Returns:" in description
+
+
+def test_registry_routes_external_tools_through_mcp_gateway():
+    class FakeMCPGateway:
+        def get_credit_bureau_report(self, applicant_id):
+            assert applicant_id == "ASH-A-00000"
+            return {"bureau_score": 750}
+
+        def get_bank_statement_analysis(self, applicant_id, start_month, end_month):
+            assert applicant_id == "ASH-A-00000"
+            return {"coverage_pct": 100}
+
+    registry = ToolRegistry(mcp_gateway=FakeMCPGateway())
+
+    bureau = registry.execute(
+        "get_credit_bureau_report",
+        json.dumps({"applicant_id": "ASH-A-00000"}),
+    )
+
+    assert bureau["ok"] is True
+    assert bureau["data"]["bureau_score"] == 750

@@ -29,11 +29,11 @@ class ToolDefinition:
 
 
 def _lookup_bureau(mcp_gateway, args: CreditBureauLookupInput):
-    return mcp_gateway.bureau_handler(args.applicant_id)
+    return mcp_gateway.get_credit_bureau_report(args.applicant_id)
 
 
 def _lookup_bank(mcp_gateway, args: BankStatementLookupInput):
-    return mcp_gateway.bank_handler(
+    return mcp_gateway.get_bank_statement_analysis(
         args.applicant_id,
         args.start_month,
         args.end_month,
