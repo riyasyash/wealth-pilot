@@ -17,7 +17,7 @@ from app.domain.rag_models import (
     DocumentCitation,
     FinancialDocumentAnswer,
 )
-from app.domain.underwriting_models import RiskAnalysis
+from app.domain.underwriting_models import RiskAnalysis, HumanReviewDecision
 from app.graphs.underwriting import build_underwriting_graph
 from app.policies.loader import load_policy_bundle
 from langgraph.checkpoint.sqlite import SqliteSaver
@@ -25,7 +25,9 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from app.graphs.underwriting import (
     build_underwriting_graph,
     invoke_underwriting_graph,
+    resume_underwriting_graph,
 )
+from langgraph.checkpoint.memory import InMemorySaver
 
 
 class FakeIntakeAgent:
@@ -169,6 +171,8 @@ def build_test_graph(
     rag_abstained=False,
     checkpointer=None,
 ):
+    if checkpointer is None:
+        checkpointer = InMemorySaver()
     intake = FakeIntakeAgent(snapshot=snapshot)
     rag = FakeDocumentRAG(abstained=rag_abstained)
     session = FakeUnderwritingSession(
@@ -190,7 +194,7 @@ def build_test_graph(
 def test_graph_integrates_intake_rag_and_underwriting():
     graph, intake, rag, session = build_test_graph()
 
-    result = graph.invoke(graph_input())
+    result = invoke_underwriting_graph(graph, graph_input())
 
     assert len(intake.calls) == 1
     assert len(rag.queries) == 1
@@ -222,22 +226,31 @@ def test_graph_integrates_intake_rag_and_underwriting():
 def test_medium_risk_requires_human_review():
     graph, _, _, session = build_test_graph(risk_level="medium")
 
-    result = graph.invoke(graph_input())
+    result = invoke_underwriting_graph(graph, graph_input())
 
     assert len(session.calls) == 1
     assert result["route"] == "human_review"
-    assert result["terminal_status"] == "pending_human_review"
-    assert result["routing_decision"].reason_code == "RISK_REQUIRES_REVIEW"
+    assert "__interrupt__" in result
+
+    snapshot = graph.get_state({"configurable": {"thread_id": "test-thread-001"}})
+
+    assert snapshot.next == ("human_review",)
+    assert snapshot.values["routing_decision"].reason_code == ("RISK_REQUIRES_REVIEW")
 
 
 @pytest.mark.parametrize("risk_level", ["high", "unable_to_assess"])
 def test_high_or_unknown_risk_never_auto_approves(risk_level):
     graph, _, _, _ = build_test_graph(risk_level=risk_level)
 
-    result = graph.invoke(graph_input())
+    result = invoke_underwriting_graph(graph, graph_input())
 
     assert result["route"] == "human_review"
-    assert result["terminal_status"] == "pending_human_review"
+    assert "__interrupt__" in result
+
+    snapshot = graph.get_state({"configurable": {"thread_id": "test-thread-001"}})
+
+    assert snapshot.next == ("human_review",)
+    assert "terminal_status" not in snapshot.values
 
 
 def test_incomplete_financial_snapshot_skips_underwriting():
@@ -245,18 +258,22 @@ def test_incomplete_financial_snapshot_skips_underwriting():
 
     graph, _, _, session = build_test_graph(snapshot=snapshot)
 
-    result = graph.invoke(graph_input())
+    result = invoke_underwriting_graph(graph, graph_input())
 
     assert session.calls == []
     assert result["risk_level"] == "unable_to_assess"
     assert result["route"] == "human_review"
-    assert result["terminal_status"] == "pending_human_review"
+    assert "__interrupt__" in result
+
+    snapshot_state = graph.get_state({"configurable": {"thread_id": "test-thread-001"}})
+
+    assert snapshot_state.next == ("human_review",)
 
 
 def test_rag_abstention_requires_human_review():
     graph, _, rag, _ = build_test_graph(rag_abstained=True)
 
-    result = graph.invoke(graph_input())
+    result = invoke_underwriting_graph(graph, graph_input())
 
     assert len(rag.queries) == 1
     assert result["document_rag_abstained"] is True
@@ -269,7 +286,7 @@ def test_statement_period_is_not_inferred():
     state.pop("statement_start_month")
 
     with pytest.raises(KeyError):
-        graph.invoke(state)
+        invoke_underwriting_graph(graph, state)
 
     assert session.calls == []
 
@@ -277,23 +294,32 @@ def test_statement_period_is_not_inferred():
 def test_abstained_rag_context_is_not_passed_to_underwriting():
     graph, _, _, session = build_test_graph(rag_abstained=True)
 
-    result = graph.invoke(graph_input())
+    result = invoke_underwriting_graph(graph, graph_input())
 
     assert result["route"] == "human_review"
-    assert result["terminal_status"] == "pending_human_review"
+    assert "__interrupt__" in result
 
     assert len(session.calls) == 1
     assert session.calls[0]["retrieved_policy_context"] is None
+
+    snapshot = graph.get_state({"configurable": {"thread_id": "test-thread-001"}})
+
+    assert snapshot.next == ("human_review",)
 
 
 def test_medium_risk_stays_in_review_despite_retrieved_policy_context():
     graph, _, _, session = build_test_graph(risk_level="medium")
 
-    result = graph.invoke(graph_input())
+    result = invoke_underwriting_graph(graph, graph_input())
 
     assert session.calls[0]["retrieved_policy_context"] is not None
     assert result["route"] == "human_review"
-    assert result["terminal_status"] == "pending_human_review"
+    assert "__interrupt__" in result
+
+    snapshot = graph.get_state({"configurable": {"thread_id": "test-thread-001"}})
+
+    assert snapshot.next == ("human_review",)
+
 
 def test_checkpoint_state_survives_graph_recreation(tmp_path):
     database = tmp_path / "underwriting-checkpoints.sqlite3"
@@ -359,12 +385,111 @@ def test_checkpoint_threads_are_isolated(tmp_path):
         invoke_underwriting_graph(graph, first_state)
         invoke_underwriting_graph(graph, second_state)
 
-        first_snapshot = graph.get_state({
-            "configurable": {"thread_id": "test-thread-001"}
-        })
-        second_snapshot = graph.get_state({
-            "configurable": {"thread_id": "test-thread-002"}
-        })
+        first_snapshot = graph.get_state(
+            {"configurable": {"thread_id": "test-thread-001"}}
+        )
+        second_snapshot = graph.get_state(
+            {"configurable": {"thread_id": "test-thread-002"}}
+        )
 
         assert first_snapshot.values["application_id"] == "ASH-TEST-001"
         assert second_snapshot.values["application_id"] == "ASH-TEST-002"
+
+
+@pytest.mark.parametrize(
+    ("review_decision", "expected_status"),
+    [
+        ("approve", "approved_by_human"),
+        ("reject", "rejected_by_human"),
+        ("request_information", "additional_information_required"),
+    ],
+)
+def test_human_review_resumes_same_execution_without_reprocessing(
+    review_decision,
+    expected_status,
+):
+    graph, intake, rag, session = build_test_graph(
+        risk_level="medium",
+    )
+
+    state = graph_input()
+
+    paused_result = invoke_underwriting_graph(graph, state)
+
+    assert "__interrupt__" in paused_result
+
+    snapshot = graph.get_state({"configurable": {"thread_id": state["thread_id"]}})
+
+    assert snapshot.next == ("human_review",)
+
+    result = resume_underwriting_graph(
+        graph,
+        thread_id=state["thread_id"],
+        decision={
+            "reviewer_id": "credit-reviewer-001",
+            "decision": review_decision,
+            "reason": "Reviewed the financial evidence and risk findings.",
+        },
+    )
+
+    assert result["terminal_status"] == expected_status
+
+    # Upstream nodes must not execute again after resume.
+    assert len(intake.calls) == 1
+    assert len(rag.queries) == 1
+    assert len(session.calls) == 1
+
+    recorded = result["human_review_decision"]
+
+    assert recorded["reviewer_id"] == "credit-reviewer-001"
+    assert recorded["decision"] == review_decision
+    assert recorded["reason"]
+    assert recorded["decided_at"]
+
+    audit_events = result["audit_events"]
+
+    decisions = [
+        event
+        for event in audit_events
+        if event["event_type"] == "human_review_decision_recorded"
+    ]
+
+    assert len(decisions) == 1
+    assert decisions[0]["reviewer_id"] == "credit-reviewer-001"
+
+
+def test_invalid_human_review_decision_is_rejected():
+    with pytest.raises(ValueError):
+        HumanReviewDecision.model_validate(
+            {
+                "reviewer_id": "reviewer-001",
+                "decision": "maybe",
+                "reason": "Not a valid decision.",
+            }
+        )
+
+
+def test_human_review_requires_a_reason():
+    with pytest.raises(ValueError):
+        HumanReviewDecision.model_validate(
+            {
+                "reviewer_id": "reviewer-001",
+                "decision": "approve",
+                "reason": "",
+            }
+        )
+
+
+def test_resume_requires_original_thread_id():
+    graph, _, _, _ = build_test_graph(risk_level="medium")
+
+    with pytest.raises(ValueError):
+        resume_underwriting_graph(
+            graph,
+            thread_id="",
+            decision={
+                "reviewer_id": "reviewer-001",
+                "decision": "approve",
+                "reason": "Reviewed the application.",
+            },
+        )

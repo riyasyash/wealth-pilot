@@ -112,3 +112,12 @@ class RiskAnalysis(BaseModel):
     limitations: list[str] = Field(default_factory=list)
     policy_checks: list[RuleEvaluation] = Field(default_factory=list)
     evidence_sufficiency: EvidenceSufficiency | None = None
+
+class HumanReviewDecision(BaseModel):
+    """A human reviewer's decision submitted when resuming an application."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reviewer_id: str = Field(min_length=1, max_length=128)
+    decision: Literal["approve", "reject", "request_information"]
+    reason: str = Field(min_length=5, max_length=2000)

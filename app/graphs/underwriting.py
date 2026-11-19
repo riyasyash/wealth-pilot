@@ -5,10 +5,10 @@ from decimal import Decimal
 from typing import Literal
 
 from langgraph.graph import END, START, StateGraph
-
+from langgraph.types import Command, interrupt
 from app.domain.models import IntakeChannel
 from app.domain.policy_models import PolicyBundle
-from app.domain.underwriting_models import UnderwritingRequest
+from app.domain.underwriting_models import UnderwritingRequest, HumanReviewDecision
 from app.graphs.routing import decide_underwriting_route
 from app.graphs.state import UnderwritingGraphState
 
@@ -228,14 +228,58 @@ def declined_node(state: UnderwritingGraphState) -> dict:
 
 
 def human_review_node(state: UnderwritingGraphState) -> dict:
+    """
+    Pause execution for a human decision.
+
+    The graph resumes at this node using Command(resume=...).
+    LangGraph checkpointing preserves all completed upstream work.
+    """
+
+    application = state["loan_application"]
+
+    review_request = {
+        "type": "human_review_required",
+        "application_id": application.application_id,
+        "applicant_id": application.applicant_id,
+        "risk_level": state.get("risk_level"),
+        "requested_amount_inr": str(application.requested_amount_inr),
+        "reason_code": state["routing_decision"].reason_code,
+        "routing_reason": state["routing_decision"].reason,
+        "risk_summary": (
+            state["risk_analysis"].summary if state.get("risk_analysis") else None
+        ),
+        "instructions": (
+            "Submit reviewer_id, decision and reason. "
+            "Allowed decisions: approve, reject, request_information."
+        ),
+    }
+
+    # Execution pauses here until the same thread is resumed.
+    resume_payload = interrupt(review_request)
+
+    decision = HumanReviewDecision.model_validate(resume_payload)
+
+    status_by_decision = {
+        "approve": "approved_by_human",
+        "reject": "rejected_by_human",
+        "request_information": "additional_information_required",
+    }
+
+    decided_at = _now()
+
+    decision_data = {
+        **decision.model_dump(mode="json"),
+        "application_id": application.application_id,
+        "decided_at": decided_at,
+    }
+
     return {
-        "terminal_status": "pending_human_review",
+        "human_review_decision": decision_data,
+        "terminal_status": status_by_decision[decision.decision],
         "audit_events": [
             {
-                "event_type": "human_review_required",
-                "application_id": state["application_id"],
-                "reason_code": state["routing_decision"].reason_code,
-                "occurred_at": _now(),
+                "event_type": "human_review_decision_recorded",
+                **decision_data,
             }
         ],
     }
@@ -352,6 +396,32 @@ def invoke_underwriting_graph(
 
     return graph.invoke(
         state,
+        config={
+            "configurable": {
+                "thread_id": thread_id,
+            },
+            "recursion_limit": MAX_GRAPH_STEPS,
+        },
+    )
+
+
+def resume_underwriting_graph(
+    graph,
+    *,
+    thread_id: str,
+    decision: HumanReviewDecision | dict,
+) -> UnderwritingGraphState:
+    """Resume a paused underwriting execution with a reviewer decision."""
+
+    if not thread_id:
+        raise ValueError("thread_id is required to resume underwriting")
+
+    validated_decision = HumanReviewDecision.model_validate(decision)
+
+    return graph.invoke(
+        Command(
+            resume=validated_decision.model_dump(mode="json"),
+        ),
         config={
             "configurable": {
                 "thread_id": thread_id,

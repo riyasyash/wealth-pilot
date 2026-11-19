@@ -69,8 +69,12 @@ class UnderwritingGraphState(TypedDict, total=False):
     terminal_status: Literal[
         "declined",
         "pending_human_review",
+        "approved_by_human",
+        "rejected_by_human",
+        "additional_information_required",
         "auto_approval_candidate",
     ]
 
     # Audit events
     audit_events: Annotated[list[dict], operator.add]
+    human_review_decision: dict
