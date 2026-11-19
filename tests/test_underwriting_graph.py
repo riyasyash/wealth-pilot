@@ -496,8 +496,8 @@ def test_resume_requires_original_thread_id(
                 "decision": "approve",
                 "reason": "Reviewed the application.",
             },
-            reviewer=reviewer_authorization_service,
-            authorization_service=credit_officer,
+            reviewer=credit_officer,
+            authorization_service=reviewer_authorization_service,
         )
 
 
