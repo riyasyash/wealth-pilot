@@ -278,6 +278,7 @@ def build_underwriting_graph(
     document_rag,
     underwriting_session,
     policies: PolicyBundle,
+    checkpointer=None,
 ):
     """
     Build the M1–M4 integrated underwriting graph.
@@ -337,14 +338,24 @@ def build_underwriting_graph(
     builder.add_edge("human_review", END)
     builder.add_edge("auto_approval_candidate", END)
 
-    return builder.compile()
+    return builder.compile(checkpointer=checkpointer)
 
 
 def invoke_underwriting_graph(
     graph,
     state: UnderwritingGraphState,
 ) -> UnderwritingGraphState:
+    thread_id = state.get("thread_id")
+
+    if not thread_id:
+        raise ValueError("thread_id is required for underwriting graph execution")
+
     return graph.invoke(
         state,
-        config={"recursion_limit": MAX_GRAPH_STEPS},
+        config={
+            "configurable": {
+                "thread_id": thread_id,
+            },
+            "recursion_limit": MAX_GRAPH_STEPS,
+        },
     )

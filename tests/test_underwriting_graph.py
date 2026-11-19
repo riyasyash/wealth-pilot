@@ -20,6 +20,12 @@ from app.domain.rag_models import (
 from app.domain.underwriting_models import RiskAnalysis
 from app.graphs.underwriting import build_underwriting_graph
 from app.policies.loader import load_policy_bundle
+from langgraph.checkpoint.sqlite import SqliteSaver
+
+from app.graphs.underwriting import (
+    build_underwriting_graph,
+    invoke_underwriting_graph,
+)
 
 
 class FakeIntakeAgent:
@@ -161,6 +167,7 @@ def build_test_graph(
     risk_level="low",
     missing_information=None,
     rag_abstained=False,
+    checkpointer=None,
 ):
     intake = FakeIntakeAgent(snapshot=snapshot)
     rag = FakeDocumentRAG(abstained=rag_abstained)
@@ -174,6 +181,7 @@ def build_test_graph(
         document_rag=rag,
         underwriting_session=session,
         policies=load_policy_bundle(),
+        checkpointer=checkpointer,
     )
 
     return graph, intake, rag, session
@@ -286,3 +294,77 @@ def test_medium_risk_stays_in_review_despite_retrieved_policy_context():
     assert session.calls[0]["retrieved_policy_context"] is not None
     assert result["route"] == "human_review"
     assert result["terminal_status"] == "pending_human_review"
+
+def test_checkpoint_state_survives_graph_recreation(tmp_path):
+    database = tmp_path / "underwriting-checkpoints.sqlite3"
+    state = graph_input()
+
+    config = {
+        "configurable": {
+            "thread_id": state["thread_id"],
+        }
+    }
+
+    # First graph instance: execute and persist.
+    with SqliteSaver.from_conn_string(str(database)) as checkpointer:
+        checkpointer.setup()
+
+        graph, _, _, _ = build_test_graph(
+            checkpointer=checkpointer,
+        )
+
+        result = invoke_underwriting_graph(graph, state)
+
+        assert result["terminal_status"] == "auto_approval_candidate"
+
+        snapshot = graph.get_state(config)
+
+        assert snapshot.values["application_id"] == state["application_id"]
+        assert snapshot.values["terminal_status"] == "auto_approval_candidate"
+        assert snapshot.next == ()
+
+    # Simulate process restart: create a new saver and graph instance.
+    with SqliteSaver.from_conn_string(str(database)) as checkpointer:
+        checkpointer.setup()
+
+        graph, _, _, _ = build_test_graph(
+            checkpointer=checkpointer,
+        )
+
+        snapshot = graph.get_state(config)
+
+        assert snapshot.values["application_id"] == state["application_id"]
+        assert snapshot.values["terminal_status"] == "auto_approval_candidate"
+        assert snapshot.next == ()
+
+
+def test_checkpoint_threads_are_isolated(tmp_path):
+    database = tmp_path / "underwriting-checkpoints.sqlite3"
+
+    first_state = graph_input()
+    second_state = {
+        **graph_input(),
+        "application_id": "ASH-TEST-002",
+        "applicant_id": "ASH-A-00002",
+        "thread_id": "test-thread-002",
+    }
+
+    with SqliteSaver.from_conn_string(str(database)) as checkpointer:
+        checkpointer.setup()
+
+        graph, _, _, _ = build_test_graph(
+            checkpointer=checkpointer,
+        )
+
+        invoke_underwriting_graph(graph, first_state)
+        invoke_underwriting_graph(graph, second_state)
+
+        first_snapshot = graph.get_state({
+            "configurable": {"thread_id": "test-thread-001"}
+        })
+        second_snapshot = graph.get_state({
+            "configurable": {"thread_id": "test-thread-002"}
+        })
+
+        assert first_snapshot.values["application_id"] == "ASH-TEST-001"
+        assert second_snapshot.values["application_id"] == "ASH-TEST-002"
