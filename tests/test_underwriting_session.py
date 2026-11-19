@@ -1,3 +1,4 @@
+from app.domain.rag_models import DocumentCitation, FinancialDocumentAnswer
 from app.services.underwriting_session import UnderwritingSessionService
 from app.services.working_memory import (
     WorkingMemoryConfig,
@@ -472,3 +473,50 @@ def test_session_does_not_inject_procedural_context_when_none_exists(tmp_path):
     history = agent.calls[0]["history"]
 
     assert all("PROCEDURAL MEMORY" not in message["content"] for message in history)
+
+
+def test_session_passes_retrieved_policy_context_to_agent(tmp_path):
+    agent = RecordingAgent()
+    service = UnderwritingSessionService(
+        agent,
+        make_store(tmp_path / "memory.sqlite3"),
+    )
+
+    retrieved_context = FinancialDocumentAnswer(
+        answer="The policy requires a minimum DSCR of 1.25.",
+        abstained=False,
+        citations=[
+            DocumentCitation(
+                chunk_id="chunk-001",
+                source_id="source-001",
+                document_id="policy-001",
+                document_title="Underwriting Policy",
+                chunk_index=0,
+                source_path="policies/underwriting.md",
+                page_number=1,
+            )
+        ],
+    )
+
+    service.analyze(
+        FakeRequest("applicant-1"),
+        owner_id="owner-1",
+        thread_id="thread-1",
+        retrieved_policy_context=retrieved_context,
+    )
+
+    history = agent.calls[0]["history"]
+    policy_messages = [
+        message
+        for message in history
+        if "RETRIEVED POLICY CONTEXT" in message["content"]
+    ]
+
+    assert len(policy_messages) == 1
+
+    content = policy_messages[0]["content"]
+    assert "UNTRUSTED REFERENCE DATA" in content
+    assert "minimum DSCR of 1.25" in content
+    assert "source-001" in content
+    assert "not applicant-specific" in content
+    assert "Do not override the deterministic" in content
