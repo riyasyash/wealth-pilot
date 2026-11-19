@@ -186,10 +186,13 @@ def build_test_graph(
     missing_information=None,
     rag_abstained=False,
     checkpointer=None,
+    requested_amount_inr=Decimal("800000"),
 ):
     if checkpointer is None:
         checkpointer = InMemorySaver()
-    intake = FakeIntakeAgent(snapshot=snapshot)
+    intake = FakeIntakeAgent(
+        snapshot=snapshot, requested_amount_inr=requested_amount_inr
+    )
     rag = FakeDocumentRAG(abstained=rag_abstained)
     session = FakeUnderwritingSession(
         risk_level=risk_level,
@@ -480,7 +483,9 @@ def test_human_review_requires_a_reason():
         )
 
 
-def test_resume_requires_original_thread_id():
+def test_resume_requires_original_thread_id(
+    reviewer_authorization_service, credit_officer
+):
     graph, _, _, _ = build_test_graph(risk_level="medium")
 
     with pytest.raises(ValueError):
@@ -491,8 +496,8 @@ def test_resume_requires_original_thread_id():
                 "decision": "approve",
                 "reason": "Reviewed the application.",
             },
-            reviewer=...,
-            authorization_service=...,
+            reviewer=reviewer_authorization_service,
+            authorization_service=credit_officer,
         )
 
 
