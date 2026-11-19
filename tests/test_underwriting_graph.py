@@ -95,12 +95,20 @@ class FakeUnderwritingSession:
         self.missing_information = missing_information or []
         self.calls = []
 
-    def analyze(self, request, *, owner_id, thread_id):
+    def analyze(
+        self,
+        request,
+        *,
+        owner_id,
+        thread_id,
+        retrieved_policy_context=None,
+    ):
         self.calls.append(
             {
                 "request": request,
                 "owner_id": owner_id,
                 "thread_id": thread_id,
+                "retrieved_policy_context": retrieved_policy_context,
             }
         )
 
@@ -192,6 +200,15 @@ def test_graph_integrates_intake_rag_and_underwriting():
 
     assert session.calls[0]["owner_id"] == "test-owner"
     assert session.calls[0]["thread_id"] == "test-thread-001"
+    assert result["route"] == "auto_approve"
+    assert result["terminal_status"] == "auto_approval_candidate"
+
+    retrieved_context = session.calls[0]["retrieved_policy_context"]
+
+    assert retrieved_context is not None
+    assert retrieved_context.abstained is False
+    assert len(retrieved_context.citations) == 1
+    assert retrieved_context.citations[0].source_id == "source-001"
 
 
 def test_medium_risk_requires_human_review():
@@ -247,3 +264,25 @@ def test_statement_period_is_not_inferred():
         graph.invoke(state)
 
     assert session.calls == []
+
+
+def test_abstained_rag_context_is_not_passed_to_underwriting():
+    graph, _, _, session = build_test_graph(rag_abstained=True)
+
+    result = graph.invoke(graph_input())
+
+    assert result["route"] == "human_review"
+    assert result["terminal_status"] == "pending_human_review"
+
+    assert len(session.calls) == 1
+    assert session.calls[0]["retrieved_policy_context"] is None
+
+
+def test_medium_risk_stays_in_review_despite_retrieved_policy_context():
+    graph, _, _, session = build_test_graph(risk_level="medium")
+
+    result = graph.invoke(graph_input())
+
+    assert session.calls[0]["retrieved_policy_context"] is not None
+    assert result["route"] == "human_review"
+    assert result["terminal_status"] == "pending_human_review"

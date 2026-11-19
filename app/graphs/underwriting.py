@@ -148,6 +148,9 @@ def risk_scoring_node(
         request,
         owner_id=state["owner_id"],
         thread_id=state["thread_id"],
+        retrieved_policy_context=(
+            state["document_answer"] if not state["document_rag_abstained"] else None
+        ),
     )
 
     risk_requires_review = analysis.risk_level in REVIEW_RISK_LEVELS
