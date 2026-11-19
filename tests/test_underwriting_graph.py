@@ -18,16 +18,16 @@ from app.domain.rag_models import (
     FinancialDocumentAnswer,
 )
 from app.domain.underwriting_models import RiskAnalysis, HumanReviewDecision
-from app.graphs.underwriting import build_underwriting_graph
 from app.policies.loader import load_policy_bundle
 from langgraph.checkpoint.sqlite import SqliteSaver
 
+from langgraph.checkpoint.memory import InMemorySaver
+from app.graphs.checkpointing import open_underwriting_graph
 from app.graphs.underwriting import (
     build_underwriting_graph,
     invoke_underwriting_graph,
     resume_underwriting_graph,
 )
-from langgraph.checkpoint.memory import InMemorySaver
 
 
 class FakeIntakeAgent:
@@ -493,3 +493,113 @@ def test_resume_requires_original_thread_id():
                 "reason": "Reviewed the application.",
             },
         )
+
+
+def test_human_review_survives_sqlite_restart_and_resumes_without_reprocessing(
+    tmp_path,
+):
+    database = tmp_path / "human-review-checkpoints.sqlite3"
+    state = {
+        **graph_input(),
+        "thread_id": "durable-review-thread-001",
+    }
+
+    config = {
+        "configurable": {
+            "thread_id": state["thread_id"],
+        }
+    }
+
+    # Keep the same service instances across graph recreation.
+    # Their counters prove that completed nodes are not executed again.
+    intake = FakeIntakeAgent()
+    rag = FakeDocumentRAG()
+    session = FakeUnderwritingSession(risk_level="medium")
+    policies = load_policy_bundle()
+
+    # Phase 1: Execute until the human-review interrupt.
+    with open_underwriting_graph(
+        intake_agent=intake,
+        document_rag=rag,
+        underwriting_session=session,
+        policies=policies,
+        checkpoint_db_path=database,
+    ) as graph:
+        paused_result = invoke_underwriting_graph(graph, state)
+
+        assert "__interrupt__" in paused_result
+        assert paused_result["route"] == "human_review"
+
+        snapshot = graph.get_state(config)
+
+        assert snapshot.next == ("human_review",)
+        assert snapshot.values["application_id"] == state["application_id"]
+        assert "terminal_status" not in snapshot.values
+
+        assert len(intake.calls) == 1
+        assert len(rag.queries) == 1
+        assert len(session.calls) == 1
+
+    # The context has closed the SQLite connection.
+    # This simulates the underwriting service shutting down.
+
+    # Phase 2: Reopen the same database with a newly constructed graph.
+    with open_underwriting_graph(
+        intake_agent=intake,
+        document_rag=rag,
+        underwriting_session=session,
+        policies=policies,
+        checkpoint_db_path=database,
+    ) as graph:
+        # Verify the pending interrupt survived the restart.
+        recovered_snapshot = graph.get_state(config)
+
+        assert recovered_snapshot.next == ("human_review",)
+        assert recovered_snapshot.values["application_id"] == (state["application_id"])
+        assert recovered_snapshot.values["route"] == "human_review"
+
+        # Resume the original execution, not a new application.
+        result = resume_underwriting_graph(
+            graph,
+            thread_id=state["thread_id"],
+            decision={
+                "reviewer_id": "credit-reviewer-001",
+                "decision": "approve",
+                "reason": (
+                    "Reviewed the financial evidence and risk findings "
+                    "after recovering the pending application."
+                ),
+            },
+        )
+
+        assert result["terminal_status"] == "approved_by_human"
+
+        # Verify the decision was persisted.
+        recorded = result["human_review_decision"]
+
+        assert recorded["application_id"] == state["application_id"]
+        assert recorded["reviewer_id"] == "credit-reviewer-001"
+        assert recorded["decision"] == "approve"
+        assert recorded["decided_at"]
+
+        # Verify completed upstream work was not repeated.
+        assert len(intake.calls) == 1
+        assert len(rag.queries) == 1
+        assert len(session.calls) == 1
+
+        # Verify the audit trail survived and contains the resumed decision.
+        decisions = [
+            event
+            for event in result["audit_events"]
+            if event["event_type"] == "human_review_decision_recorded"
+        ]
+
+        assert len(decisions) == 1
+        assert decisions[0]["reviewer_id"] == "credit-reviewer-001"
+        assert decisions[0]["application_id"] == state["application_id"]
+
+        # The execution should now be complete.
+        final_snapshot = graph.get_state(config)
+
+        assert final_snapshot.next == ()
+        assert final_snapshot.values["terminal_status"] == "approved_by_human"
