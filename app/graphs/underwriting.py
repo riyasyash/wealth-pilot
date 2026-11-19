@@ -4,11 +4,16 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Literal
 
+from app.services.reviewer_authorization import ReviewerAuthorizationService
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 from app.domain.models import IntakeChannel
 from app.domain.policy_models import PolicyBundle
-from app.domain.underwriting_models import UnderwritingRequest, HumanReviewDecision
+from app.domain.underwriting_models import (
+    ReviewerPrincipal,
+    UnderwritingRequest,
+    HumanReviewDecision,
+)
 from app.graphs.routing import decide_underwriting_route
 from app.graphs.state import UnderwritingGraphState
 
@@ -249,7 +254,7 @@ def human_review_node(state: UnderwritingGraphState) -> dict:
             state["risk_analysis"].summary if state.get("risk_analysis") else None
         ),
         "instructions": (
-            "Submit reviewer_id, decision and reason. "
+            "Submit decision and reason. "
             "Allowed decisions: approve, reject, request_information."
         ),
     }
@@ -257,20 +262,36 @@ def human_review_node(state: UnderwritingGraphState) -> dict:
     # Execution pauses here until the same thread is resumed.
     resume_payload = interrupt(review_request)
 
-    decision = HumanReviewDecision.model_validate(resume_payload)
+    decision = HumanReviewDecision.model_validate(
+        {
+            "decision": resume_payload["decision"],
+            "reason": resume_payload["reason"],
+        }
+    )
 
-    status_by_decision = {
-        "approve": "approved_by_human",
-        "reject": "rejected_by_human",
-        "request_information": "additional_information_required",
-    }
+    reviewer_id = resume_payload.get("reviewer_id")
+    authority = resume_payload.get("authority")
+    is_named_signatory = resume_payload.get("is_named_signatory")
+
+    if not reviewer_id or not authority:
+        raise ValueError("Authenticated reviewer identity is missing.")
+    if not isinstance(is_named_signatory, bool):
+        raise ValueError("Reviewer signatory status is missing.")
 
     decided_at = _now()
 
     decision_data = {
         **decision.model_dump(mode="json"),
+        "reviewer_id": reviewer_id,
+        "authority": authority,
+        "is_named_signatory": resume_payload["is_named_signatory"],
         "application_id": application.application_id,
         "decided_at": decided_at,
+    }
+    status_by_decision = {
+        "approve": "approved_by_human",
+        "reject": "rejected_by_human",
+        "request_information": "additional_information_required",
     }
 
     return {
@@ -410,22 +431,45 @@ def resume_underwriting_graph(
     *,
     thread_id: str,
     decision: HumanReviewDecision | dict,
+    reviewer: ReviewerPrincipal,
+    authorization_service: ReviewerAuthorizationService,
 ) -> UnderwritingGraphState:
-    """Resume a paused underwriting execution with a reviewer decision."""
+    """Authorize a trusted reviewer before resuming a paused execution."""
 
     if not thread_id:
         raise ValueError("thread_id is required to resume underwriting")
 
     validated_decision = HumanReviewDecision.model_validate(decision)
 
+    config = {
+        "configurable": {"thread_id": thread_id},
+        "recursion_limit": MAX_GRAPH_STEPS,
+    }
+
+    snapshot = graph.get_state(config)
+
+    if not snapshot.next or "human_review" not in snapshot.next:
+        raise ValueError("This application is not awaiting human review.")
+
+    state = snapshot.values
+    application = state["loan_application"]
+    routing_decision = state["routing_decision"]
+
+    reviewer_identity = authorization_service.authorize(
+        reviewer=reviewer,
+        decision=validated_decision,
+        requested_amount_inr=application.requested_amount_inr,
+        named_signatory_threshold_inr=state["named_signatory_threshold_inr"],
+        policy_checks=state.get("policy_checks", []),
+        routing_decision=routing_decision,
+    )
+
+    resume_payload = {
+        **validated_decision.model_dump(mode="json"),
+        **reviewer_identity,
+    }
+
     return graph.invoke(
-        Command(
-            resume=validated_decision.model_dump(mode="json"),
-        ),
-        config={
-            "configurable": {
-                "thread_id": thread_id,
-            },
-            "recursion_limit": MAX_GRAPH_STEPS,
-        },
+        Command(resume=resume_payload),
+        config=config,
     )

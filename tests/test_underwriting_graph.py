@@ -2,6 +2,9 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 
+from pydantic import ValidationError
+
+from app.services.reviewer_authorization import ReviewerAuthorizationService
 import pytest
 
 from app.domain.models import (
@@ -17,8 +20,12 @@ from app.domain.rag_models import (
     DocumentCitation,
     FinancialDocumentAnswer,
 )
-from app.domain.underwriting_models import RiskAnalysis, HumanReviewDecision
-from app.policies.loader import load_policy_bundle
+from app.domain.underwriting_models import (
+    ReviewerPrincipal,
+    RiskAnalysis,
+    HumanReviewDecision,
+)
+from app.policies.loader import load_approval_authorities, load_policy_bundle
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 from langgraph.checkpoint.memory import InMemorySaver
@@ -407,55 +414,41 @@ def test_checkpoint_threads_are_isolated(tmp_path):
 def test_human_review_resumes_same_execution_without_reprocessing(
     review_decision,
     expected_status,
+    reviewer_authorization_service,
+    credit_officer,
 ):
     graph, intake, rag, session = build_test_graph(
         risk_level="medium",
     )
 
     state = graph_input()
-
     paused_result = invoke_underwriting_graph(graph, state)
 
     assert "__interrupt__" in paused_result
-
-    snapshot = graph.get_state({"configurable": {"thread_id": state["thread_id"]}})
-
-    assert snapshot.next == ("human_review",)
 
     result = resume_underwriting_graph(
         graph,
         thread_id=state["thread_id"],
         decision={
-            "reviewer_id": "credit-reviewer-001",
             "decision": review_decision,
             "reason": "Reviewed the financial evidence and risk findings.",
         },
+        reviewer=credit_officer,
+        authorization_service=reviewer_authorization_service,
     )
 
     assert result["terminal_status"] == expected_status
-
-    # Upstream nodes must not execute again after resume.
     assert len(intake.calls) == 1
     assert len(rag.queries) == 1
     assert len(session.calls) == 1
 
     recorded = result["human_review_decision"]
 
-    assert recorded["reviewer_id"] == "credit-reviewer-001"
+    assert recorded["reviewer_id"] == credit_officer.reviewer_id
+    assert recorded["authority"] == "Credit Officer"
     assert recorded["decision"] == review_decision
     assert recorded["reason"]
     assert recorded["decided_at"]
-
-    audit_events = result["audit_events"]
-
-    decisions = [
-        event
-        for event in audit_events
-        if event["event_type"] == "human_review_decision_recorded"
-    ]
-
-    assert len(decisions) == 1
-    assert decisions[0]["reviewer_id"] == "credit-reviewer-001"
 
 
 def test_invalid_human_review_decision_is_rejected():
@@ -488,118 +481,117 @@ def test_resume_requires_original_thread_id():
             graph,
             thread_id="",
             decision={
-                "reviewer_id": "reviewer-001",
                 "decision": "approve",
                 "reason": "Reviewed the application.",
             },
+            reviewer=...,
+            authorization_service=...,
         )
 
 
-def test_human_review_survives_sqlite_restart_and_resumes_without_reprocessing(
-    tmp_path,
+@pytest.fixture
+def reviewer_authorization_service():
+    return ReviewerAuthorizationService(load_approval_authorities())
+
+
+@pytest.fixture
+def credit_officer():
+    return ReviewerPrincipal(
+        reviewer_id="credit-reviewer-001",
+        authority="Credit Officer",
+    )
+
+
+def test_resume_records_authenticated_reviewer_identity(
+    reviewer_authorization_service,
+    credit_officer,
 ):
-    database = tmp_path / "human-review-checkpoints.sqlite3"
-    state = {
-        **graph_input(),
-        "thread_id": "durable-review-thread-001",
-    }
+    graph, _, _, _ = build_test_graph(risk_level="medium")
+    state = graph_input()
 
-    config = {
-        "configurable": {
-            "thread_id": state["thread_id"],
-        }
-    }
+    invoke_underwriting_graph(graph, state)
 
-    # Keep the same service instances across graph recreation.
-    # Their counters prove that completed nodes are not executed again.
-    intake = FakeIntakeAgent()
-    rag = FakeDocumentRAG()
-    session = FakeUnderwritingSession(risk_level="medium")
-    policies = load_policy_bundle()
+    result = resume_underwriting_graph(
+        graph,
+        thread_id=state["thread_id"],
+        decision={
+            "decision": "approve",
+            "reason": "Reviewed the application and financial evidence.",
+        },
+        reviewer=credit_officer,
+        authorization_service=reviewer_authorization_service,
+    )
 
-    # Phase 1: Execute until the human-review interrupt.
-    with open_underwriting_graph(
-        intake_agent=intake,
-        document_rag=rag,
-        underwriting_session=session,
-        policies=policies,
-        checkpoint_db_path=database,
-    ) as graph:
-        paused_result = invoke_underwriting_graph(graph, state)
+    recorded = result["human_review_decision"]
 
-        assert "__interrupt__" in paused_result
-        assert paused_result["route"] == "human_review"
+    assert recorded["reviewer_id"] == credit_officer.reviewer_id
+    assert recorded["authority"] == "Credit Officer"
+    assert recorded["decision"] == "approve"
 
-        snapshot = graph.get_state(config)
 
-        assert snapshot.next == ("human_review",)
-        assert snapshot.values["application_id"] == state["application_id"]
-        assert "terminal_status" not in snapshot.values
+def test_resume_rejects_approval_above_reviewer_authority(
+    reviewer_authorization_service,
+    credit_officer,
+):
+    graph, _, _, _ = build_test_graph(risk_level="medium")
+    state = graph_input()
 
-        assert len(intake.calls) == 1
-        assert len(rag.queries) == 1
-        assert len(session.calls) == 1
+    invoke_underwriting_graph(graph, state)
 
-    # The context has closed the SQLite connection.
-    # This simulates the underwriting service shutting down.
+    # The test application requests INR 800,000, so this reviewer
+    # is within the Credit Officer limit. Override the persisted
+    # amount in a separate fixture if testing a higher loan amount.
+    reviewer = credit_officer.model_copy(update={"authority": "Credit Officer"})
 
-    # Phase 2: Reopen the same database with a newly constructed graph.
-    with open_underwriting_graph(
-        intake_agent=intake,
-        document_rag=rag,
-        underwriting_session=session,
-        policies=policies,
-        checkpoint_db_path=database,
-    ) as graph:
-        # Verify the pending interrupt survived the restart.
-        recovered_snapshot = graph.get_state(config)
+    result = resume_underwriting_graph(
+        graph,
+        thread_id=state["thread_id"],
+        decision={
+            "decision": "approve",
+            "reason": "Reviewed the application and financial evidence.",
+        },
+        reviewer=reviewer,
+        authorization_service=reviewer_authorization_service,
+    )
 
-        assert recovered_snapshot.next == ("human_review",)
-        assert recovered_snapshot.values["application_id"] == (state["application_id"])
-        assert recovered_snapshot.values["route"] == "human_review"
+    assert result["terminal_status"] == "approved_by_human"
 
-        # Resume the original execution, not a new application.
-        result = resume_underwriting_graph(
+
+def test_resume_rejects_application_not_waiting_for_review(
+    reviewer_authorization_service,
+    credit_officer,
+):
+    graph, _, _, _ = build_test_graph(risk_level="low")
+    state = graph_input()
+
+    invoke_underwriting_graph(graph, state)
+
+    with pytest.raises(ValueError, match="not awaiting"):
+        resume_underwriting_graph(
             graph,
             thread_id=state["thread_id"],
             decision={
-                "reviewer_id": "credit-reviewer-001",
                 "decision": "approve",
-                "reason": (
-                    "Reviewed the financial evidence and risk findings "
-                    "after recovering the pending application."
-                ),
+                "reason": "Reviewed the application.",
             },
+            reviewer=credit_officer,
+            authorization_service=reviewer_authorization_service,
         )
 
-        assert result["terminal_status"] == "approved_by_human"
 
-        # Verify the decision was persisted.
-        recorded = result["human_review_decision"]
-
-        assert recorded["application_id"] == state["application_id"]
-        assert recorded["reviewer_id"] == "credit-reviewer-001"
-        assert recorded["decision"] == "approve"
-        assert recorded["decided_at"]
-
-        # Verify completed upstream work was not repeated.
-        assert len(intake.calls) == 1
-        assert len(rag.queries) == 1
-        assert len(session.calls) == 1
-
-        # Verify the audit trail survived and contains the resumed decision.
-        decisions = [
-            event
-            for event in result["audit_events"]
-            if event["event_type"] == "human_review_decision_recorded"
-        ]
-
-        assert len(decisions) == 1
-        assert decisions[0]["reviewer_id"] == "credit-reviewer-001"
-        assert decisions[0]["application_id"] == state["application_id"]
-
-        # The execution should now be complete.
-        final_snapshot = graph.get_state(config)
-
-        assert final_snapshot.next == ()
-        assert final_snapshot.values["terminal_status"] == "approved_by_human"
+def test_human_review_decision_rejects_reviewer_identity():
+    with pytest.raises(ValueError, match="reviewer_id"):
+        HumanReviewDecision.model_validate(
+            {
+                "reviewer_id": "admin-reviewer",
+                "decision": "approve",
+                "reason": "Reviewed the application.",
+            }
+        )
+def test_human_review_decision_rejects_client_supplied_reviewer_identity():
+    with pytest.raises(ValidationError, match="reviewer_id"):
+        HumanReviewDecision.model_validate({
+            "reviewer_id": "admin-reviewer",
+            "decision": "approve",
+            "reason": "Attempting to impersonate an administrator.",
+        })

@@ -11,6 +11,7 @@ from app.domain.policy_models import (
     PolicyLimits,
     SectorPolicy,
 )
+from app.domain.underwriting_models import ApprovalAuthority
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +20,7 @@ MOCK_API_DIR = PROJECT_ROOT / "data" / "wealthpilot" / "mock_api"
 
 DEFAULT_POLICY_LIMITS_PATH = MOCK_API_DIR / "policy_limits.csv"
 DEFAULT_SECTOR_POLICIES_PATH = MOCK_API_DIR / "sector_policies.csv"
+DEFAULT_APPROVAL_AUTHORITIES_PATH = MOCK_API_DIR / "approval_authorities.csv"
 
 
 class PolicyDataError(Exception):
@@ -291,3 +293,50 @@ def load_policy_bundle(
         limits=load_policy_limits(policy_limits_path),
         sectors=load_sector_policies(sector_policies_path),
     )
+
+
+def load_approval_authorities(
+    path: Path | None = None,
+) -> dict[str, ApprovalAuthority]:
+    path = path or DEFAULT_APPROVAL_AUTHORITIES_PATH
+
+    rows = _read_csv(
+        path,
+        required_columns={
+            "authority",
+            "max_loan_inr",
+            "named_signatory_required",
+        },
+        dataset_name="approval authorities",
+    )
+
+    authorities = {}
+
+    for row in rows:
+        name = (row.get("authority") or "").strip()
+
+        if not name or name in authorities:
+            raise PolicyDataError(
+                "The approval authorities file contains an invalid or duplicate authority."
+            )
+
+        raw_limit = (row.get("max_loan_inr") or "").strip()
+
+        max_loan = (
+            _parse_decimal(raw_limit, field_name=f"{name}.max_loan_inr")
+            if raw_limit
+            else None
+        )
+
+        authority = ApprovalAuthority(
+            authority=name,
+            max_loan_inr=max_loan,
+            named_signatory_required=_parse_bool(
+                row.get("named_signatory_required"),
+                field_name=f"{name}.named_signatory_required",
+            ),
+        )
+
+        authorities[name] = authority
+
+    return authorities

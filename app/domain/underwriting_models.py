@@ -113,11 +113,37 @@ class RiskAnalysis(BaseModel):
     policy_checks: list[RuleEvaluation] = Field(default_factory=list)
     evidence_sufficiency: EvidenceSufficiency | None = None
 
+
 class HumanReviewDecision(BaseModel):
-    """A human reviewer's decision submitted when resuming an application."""
+    """The reviewer's requested decision. Contains no identity claims."""
 
     model_config = ConfigDict(extra="forbid")
 
-    reviewer_id: str = Field(min_length=1, max_length=128)
     decision: Literal["approve", "reject", "request_information"]
     reason: str = Field(min_length=5, max_length=2000)
+
+
+class ReviewerPrincipal(BaseModel):
+    """
+    Identity and authority claims supplied by a trusted authentication layer.
+
+    Never construct this directly from an untrusted request body.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    reviewer_id: str = Field(min_length=1, max_length=128)
+    authority: Literal[
+        "Credit Officer",
+        "Credit Committee",
+        "Board Credit Committee",
+    ]
+    is_named_signatory: bool = False
+
+
+class ApprovalAuthority(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    authority: str = Field(min_length=1)
+    max_loan_inr: Decimal | None = Field(default=None, gt=0)
+    named_signatory_required: bool
