@@ -15,6 +15,7 @@ from app.domain.financial_models import (
     ConvertCurrencyInput,
 )
 from app.tools import external_data, financial
+from functools import partial
 
 logger = logging.getLogger(__name__)
 
@@ -27,10 +28,33 @@ class ToolDefinition:
     handler: Callable
 
 
+def _lookup_bureau(mcp_gateway, args: CreditBureauLookupInput):
+    return mcp_gateway.bureau_handler(args.applicant_id)
+
+
+def _lookup_bank(mcp_gateway, args: BankStatementLookupInput):
+    return mcp_gateway.bank_handler(
+        args.applicant_id,
+        args.start_month,
+        args.end_month,
+    )
+
+
 class ToolRegistry:
     """Allowlisted, schema-validated execution of underwriting tools."""
 
-    def __init__(self):
+    def __init__(self, *, mcp_gateway=None):
+        bureau_handler = (
+            partial(_lookup_bureau, mcp_gateway)
+            if mcp_gateway is not None
+            else external_data.get_credit_bureau_report
+        )
+
+        bank_handler = (
+            partial(_lookup_bank, mcp_gateway)
+            if mcp_gateway is not None
+            else external_data.get_bank_statement_analysis
+        )
         self._tools = {
             tool.name: tool
             for tool in (
@@ -99,7 +123,7 @@ class ToolRegistry:
                         "dpd_90_ever, written_off_amount_inr and report_pulled_on."
                     ),
                     input_model=CreditBureauLookupInput,
-                    handler=external_data.get_credit_bureau_report,
+                    handler=bureau_handler,
                 ),
                 ToolDefinition(
                     name="get_bank_statement_analysis",
@@ -117,7 +141,7 @@ class ToolRegistry:
                         "duplicate_months, records and data_quality_notes."
                     ),
                     input_model=BankStatementLookupInput,
-                    handler=external_data.get_bank_statement_analysis,
+                    handler=bank_handler,
                 ),
             )
         }
