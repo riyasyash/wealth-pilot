@@ -2,7 +2,7 @@ from app.domain.external_data_models import (
     BankStatementAnalysis,
     CreditBureauReport,
 )
-from app.mcp.client import MCPClient, MCPClientError
+from app.mcp.client import MCPClient
 
 
 class MCPGatewayError(RuntimeError):

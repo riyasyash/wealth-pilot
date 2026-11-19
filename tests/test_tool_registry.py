@@ -207,3 +207,39 @@ def test_registry_routes_external_tools_through_mcp_gateway():
 
     assert bureau["ok"] is True
     assert bureau["data"]["bureau_score"] == 750
+
+
+def test_registry_routes_bank_statement_lookup_through_mcp_gateway():
+    class FakeMCPGateway:
+        def get_credit_bureau_report(self, applicant_id):
+            raise AssertionError("Bureau lookup should not be called")
+
+        def get_bank_statement_analysis(self, applicant_id, start_month, end_month):
+            assert applicant_id == "ASH-A-00000"
+            assert start_month == "2025-01"
+            assert end_month == "2025-12"
+
+            return {
+                "applicant_id": applicant_id,
+                "start_month": start_month,
+                "end_month": end_month,
+                "coverage_pct": "100",
+                "coverage_status": "complete",
+            }
+
+    registry = ToolRegistry(mcp_gateway=FakeMCPGateway())
+
+    result = registry.execute(
+        "get_bank_statement_analysis",
+        json.dumps(
+            {
+                "applicant_id": "ASH-A-00000",
+                "start_month": "2025-01",
+                "end_month": "2025-12",
+            }
+        ),
+    )
+
+    assert result["ok"] is True
+    assert result["data"]["applicant_id"] == "ASH-A-00000"
+    assert result["data"]["coverage_pct"] == "100"

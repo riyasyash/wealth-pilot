@@ -22,6 +22,7 @@ from app.tools.external_data import ExternalDataToolError
 from app.tools.registry import ToolRegistry
 from app.domain.evidence_models import EvidenceSufficiency
 from app.services.evidence_sufficiency import evaluate_evidence_sufficiency
+from app.services.mcp_gateway import MCPGatewayError
 
 logger = logging.getLogger(__name__)
 
@@ -331,13 +332,13 @@ class UnderwritingAgent:
                     applicant_id=request.applicant_id,
                 )
             )
-        except ExternalDataToolError as exc:
+        except (ExternalDataToolError, MCPGatewayError) as exc:
             # Missing or unavailable bureau evidence is not a passing result.
             logger.warning(
                 "Bureau evidence unavailable for policy evaluation: "
-                "applicant_id=%s error_code=%s",
+                "applicant_id=%s error_type=%s",
                 request.applicant_id,
-                exc.code,
+                type(exc).__name__,
             )
         except Exception as exc:
             logger.exception(

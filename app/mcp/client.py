@@ -38,6 +38,9 @@ class MCPClient:
         self._closed = False
 
     def __enter__(self) -> "MCPClient":
+        if self._closed:
+            raise RuntimeError("MCPClient cannot be reused after closing")
+
         if self._thread is not None:
             raise RuntimeError("MCPClient is already running")
 
@@ -49,7 +52,11 @@ class MCPClient:
         )
         self._thread.start()
 
-        self._submit(self._connect())
+        try:
+            self._submit(self._connect())
+        except Exception:
+            self._cleanup_after_failed_connect()
+            raise
 
         return self
 
@@ -100,6 +107,7 @@ class MCPClient:
         try:
             return future.result(timeout=self.timeout_seconds)
         except Exception as exc:
+            future.cancel()
             raise MCPClientError("The MCP operation could not be completed.") from exc
 
     async def _connect(self) -> None:
@@ -233,3 +241,32 @@ class MCPClient:
 
     def get_prompt(self, name: str, arguments: dict | None = None) -> str:
         return self._submit(self._get_prompt(name, arguments))
+
+    def _cleanup_after_failed_connect(self) -> None:
+        """Release partially initialized MCP resources and stop the loop."""
+        try:
+            if (
+                self._loop is not None
+                and self._thread is not None
+                and self._thread.is_alive()
+            ):
+                try:
+                    self._submit(self._disconnect())
+                except Exception:
+                    logger.exception(
+                        "Failed to disconnect MCP session after startup failure"
+                    )
+        finally:
+            self._closed = True
+
+            if self._loop is not None and self._loop.is_running():
+                self._loop.call_soon_threadsafe(self._loop.stop)
+
+            if self._thread is not None:
+                self._thread.join(timeout=self.timeout_seconds)
+
+            self._session = None
+            self._stack = None
+            self._ready.clear()
+            self._loop = None
+            self._thread = None

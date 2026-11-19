@@ -1,6 +1,7 @@
 import json
 from decimal import Decimal
 
+from app.services.mcp_gateway import MCPGatewayError
 import pytest
 
 from app.agents.underwriting import (
@@ -1166,3 +1167,25 @@ def test_underwriting_prompt_requires_explicit_seasonality_validation():
     assert "not independently verified" in SYSTEM_PROMPT
     assert "cannot be validated" in SYSTEM_PROMPT
     assert "Never infer revenue, cash flow" in SYSTEM_PROMPT
+
+
+def test_mcp_bureau_failure_remains_not_assessable():
+    def unavailable_bureau(args):
+        raise MCPGatewayError("Credit bureau evidence could not be retrieved.")
+
+    llm = FakeLLM([llm_result(content=VALID_ANALYSIS)])
+
+    agent = UnderwritingAgent(
+        llm,
+        bureau_lookup=unavailable_bureau,
+        required_tool_names=set(),
+    )
+
+    result = agent.analyze(valid_request())
+
+    bureau_check = next(
+        check for check in result.policy_checks if check.rule_id == "MIN_BUREAU_SCORE"
+    )
+
+    assert bureau_check.status == "not_assessable"
+    assert bureau_check.observed_value is None
