@@ -38,6 +38,10 @@ from app.graphs.underwriting import (
     invoke_underwriting_graph,
     resume_underwriting_graph,
 )
+import json
+import subprocess
+import sys
+from pathlib import Path
 
 
 class FakeIntakeAgent:
@@ -603,3 +607,64 @@ def test_human_review_decision_rejects_client_supplied_reviewer_identity():
                 "reason": "Attempting to impersonate an administrator.",
             }
         )
+
+
+def test_human_review_survives_cross_process_restart(
+    tmp_path,
+):
+    database = tmp_path / "cross-process-underwriting.sqlite3"
+    thread_id = "cross-process-review-thread-001"
+
+    worker = Path(__file__).parent / "helpers" / "checkpoint_process_worker.py"
+
+    def run_worker(action: str) -> dict:
+        completed = subprocess.run(
+            [
+                sys.executable,
+                str(worker),
+                action,
+                str(database),
+                thread_id,
+            ],
+            cwd=Path(__file__).resolve().parents[1],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+
+        return json.loads(completed.stdout)
+
+    # Process A: execute the graph and pause at human review.
+    started = run_worker("start")
+
+    assert started["paused"] is True
+    assert started["next"] == ["human_review"]
+    assert started["application_id"] == "ASH-TEST-001"
+
+    assert started["intake_calls"] == 1
+    assert started["rag_calls"] == 1
+    assert started["risk_calls"] == 1
+
+    # Process A has exited. Process B starts with fresh dependencies,
+    # reopens SQLite, and resumes the original execution.
+    resumed = run_worker("resume")
+
+    assert resumed["terminal_status"] == "approved_by_human"
+    assert resumed["application_id"] == "ASH-TEST-001"
+    assert resumed["next"] == []
+
+    decision = resumed["human_review_decision"]
+
+    assert decision["decision"] == "approve"
+    assert decision["reviewer_id"] == "cross-process-reviewer-001"
+    assert decision["authority"] == "Credit Officer"
+    assert decision["reason"]
+    assert decision["decided_at"]
+
+    # Fresh Process B dependencies prove upstream nodes were not
+    # re-executed during recovery.
+    assert resumed["intake_calls"] == 0
+    assert resumed["rag_calls"] == 0
+    assert resumed["risk_calls"] == 0
+
+    assert "human_review_decision_recorded" in resumed["audit_event_types"]
