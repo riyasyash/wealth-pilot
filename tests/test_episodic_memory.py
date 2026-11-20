@@ -188,3 +188,21 @@ def test_rejects_invalid_limit(store):
             entity_id=ENTITY,
             limit=0,
         )
+
+
+def test_persists_revised_underwriting_event(store):
+    event = append(
+        store,
+        event_type="underwriting_analysis_revised",
+    )
+
+    assert event.event_type == "underwriting_analysis_revised"
+    assert event.event_data == EVENT_DATA
+
+    events = store.get_recent_events(
+        owner_id=OWNER,
+        entity_id=ENTITY,
+    )
+
+    assert len(events) == 1
+    assert events[0].event_type == "underwriting_analysis_revised"

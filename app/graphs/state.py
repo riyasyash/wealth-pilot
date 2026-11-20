@@ -93,7 +93,6 @@ class UnderwritingGraphState(TypedDict, total=False):
     committee_revision_count: int
     committee_fair_lending_policy: str
     committee_prompt: str
-    committee_evidence_manifest: dict
     committee_routing_decision: CommitteeRoutingDecision
     committee_max_revisions: int
     underwriting_request: UnderwritingRequest

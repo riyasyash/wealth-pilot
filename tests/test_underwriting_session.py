@@ -1,3 +1,4 @@
+from app.domain.committee_models import CommitteeCritique, CommitteeIssue
 from app.domain.rag_models import DocumentCitation, FinancialDocumentAnswer
 from app.services.underwriting_session import UnderwritingSessionService
 from app.services.working_memory import (
@@ -520,3 +521,67 @@ def test_session_passes_retrieved_policy_context_to_agent(tmp_path):
     assert "source-001" in content
     assert "not applicant-specific" in content
     assert "Do not override the deterministic" in content
+
+
+def test_session_passes_committee_revision_feedback_to_analyst(tmp_path):
+    agent = RecordingAgent()
+    service = UnderwritingSessionService(
+        agent,
+        make_store(tmp_path / "memory.sqlite3"),
+    )
+
+    feedback = CommitteeCritique(
+        verdict="revise_analyst",
+        issues=[
+            CommitteeIssue(
+                category="unsupported_claim",
+                description="Repayment capacity is not adequately supported.",
+                affected_claim="Strong operating cash flow",
+                expected_correction=(
+                    "Reassess the claim using validated financial evidence."
+                ),
+            )
+        ],
+        reasoning="The analyst's conclusion exceeds the available evidence.",
+    )
+
+    service.analyze(
+        FakeRequest("applicant-1"),
+        owner_id="owner-1",
+        thread_id="thread-1",
+        revision_feedback=feedback,
+    )
+
+    history = agent.calls[0]["history"]
+
+    feedback_messages = [
+        message
+        for message in history
+        if "COMMITTEE REVISION FEEDBACK" in message["content"]
+    ]
+
+    assert len(feedback_messages) == 1
+    assert feedback_messages[0]["role"] == "user"
+    assert "unsupported_claim" in feedback_messages[0]["content"]
+    assert "Strong operating cash flow" in feedback_messages[0]["content"]
+    assert "validated financial evidence" in feedback_messages[0]["content"]
+
+
+def test_session_without_revision_feedback_has_no_revision_context(tmp_path):
+    agent = RecordingAgent()
+    service = UnderwritingSessionService(
+        agent,
+        make_store(tmp_path / "memory.sqlite3"),
+    )
+
+    service.analyze(
+        FakeRequest("applicant-1"),
+        owner_id="owner-1",
+        thread_id="thread-1",
+    )
+
+    history = agent.calls[0]["history"]
+
+    assert all(
+        "COMMITTEE REVISION FEEDBACK" not in message["content"] for message in history
+    )

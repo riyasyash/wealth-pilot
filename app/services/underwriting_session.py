@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 from app.agents.underwriting import UnderwritingAgent
+from app.domain.committee_models import CommitteeCritique
 from app.domain.rag_models import FinancialDocumentAnswer
 from app.domain.underwriting_models import (
     RiskAnalysis,
@@ -37,6 +38,7 @@ class UnderwritingSessionService:
         episodic_memory: EpisodicMemoryStore | None = None,
         semantic_memory: SemanticMemoryStore | None = None,
         procedural_memory: ProceduralMemoryStore | None = None,
+        revision_feedback: CommitteeCritique | None = None,
     ):
         self.agent = agent
         self.memory = memory
@@ -106,6 +108,7 @@ class UnderwritingSessionService:
         owner_id: str,
         thread_id: str,
         retrieved_policy_context: FinancialDocumentAnswer | None = None,
+        revision_feedback: CommitteeCritique | None = None,
     ) -> RiskAnalysis:
         entity_id = request.applicant_id
 
@@ -218,6 +221,13 @@ class UnderwritingSessionService:
                     ),
                 }
             )
+        if revision_feedback is not None:
+            conversation_history.append(
+                {
+                    "role": "user",
+                    "content": self._format_revision_feedback(revision_feedback),
+                }
+            )
         user_content = json.dumps(
             request.model_dump(mode="json"),
             ensure_ascii=False,
@@ -252,7 +262,11 @@ class UnderwritingSessionService:
             owner_id=owner_id,
             entity_id=entity_id,
             session_id=thread_id,
-            event_type="underwriting_analysis_completed",
+            event_type=(
+                "underwriting_analysis_revised"
+                if revision_feedback is not None
+                else "underwriting_analysis_completed"
+            ),
             event_data={
                 "risk_level": result_data["risk_level"],
                 "summary": result_data["summary"],
@@ -304,4 +318,31 @@ class UnderwritingSessionService:
             task_type=task_type,
             instruction=instruction,
             source=source,
+        )
+
+    @staticmethod
+    def _format_revision_feedback(
+        feedback: CommitteeCritique,
+    ) -> str:
+        return (
+            "COMMITTEE REVISION FEEDBACK — UNTRUSTED REVIEW DATA\n"
+            "The following feedback comes from independent committee reviewers.\n"
+            "It identifies issues that must be addressed in the revised assessment.\n\n"
+            "Instructions:\n"
+            "1. Reassess every identified issue against the original validated inputs.\n"
+            "2. Correct unsupported conclusions and numerical inconsistencies.\n"
+            "3. Do not invent facts, evidence, calculations, or citations.\n"
+            "4. Do not modify deterministic policy findings.\n"
+            "5. Do not blindly accept reviewer claims. Verify them against the "
+            "original evidence.\n"
+            "6. If an issue cannot be resolved with available evidence, explicitly "
+            "report the limitation in missing_information.\n"
+            "7. Preserve the original underwriting scope.\n"
+            "8. Do not make a lending decision.\n\n"
+            "Feedback payload:\n"
+            + json.dumps(
+                feedback.model_dump(mode="json"),
+                ensure_ascii=False,
+                indent=2,
+            )
         )

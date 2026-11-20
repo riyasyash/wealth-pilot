@@ -8,7 +8,10 @@ from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
-EpisodicEventType = Literal["underwriting_analysis_completed"]
+EpisodicEventType = Literal[
+    "underwriting_analysis_completed",
+    "underwriting_analysis_revised",
+]
 
 ALLOWED_RISK_LEVELS = {
     "low",
@@ -146,7 +149,10 @@ class EpisodicMemoryStore:
     ) -> EpisodicEvent:
         self._validate_scope(owner_id, entity_id, session_id)
 
-        if event_type != "underwriting_analysis_completed":
+        if event_type not in (
+            "underwriting_analysis_completed",
+            "underwriting_analysis_revised",
+        ):
             raise ValueError("Unsupported episodic event type")
 
         validated_data = self._validate_event_data(event_data)
