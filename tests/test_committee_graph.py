@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 
+from app.services.reviewer_authorization import ReviewerAuthorizationService
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
@@ -19,12 +20,13 @@ from app.domain.models import (
     Sector,
 )
 from app.domain.policy_models import RuleEvaluation
-from app.domain.underwriting_models import EvidenceItem, RiskAnalysis
+from app.domain.underwriting_models import EvidenceItem, ReviewerPrincipal, RiskAnalysis
 from app.graphs.underwriting import (
     build_underwriting_graph,
     invoke_underwriting_graph,
+    resume_underwriting_graph,
 )
-from app.policies.loader import load_policy_bundle
+from app.policies.loader import load_approval_authorities, load_policy_bundle
 
 
 def complete_snapshot():
@@ -149,9 +151,16 @@ class FakeDocumentRAG:
 
 
 class FakeUnderwritingSession:
-    def __init__(self, analyses=None, *, failure=None):
+    def __init__(
+        self,
+        analyses=None,
+        *,
+        failure=None,
+        failure_on_call=None,
+    ):
         self.analyses = list(analyses or [analysis()])
         self.failure = failure
+        self.failure_on_call = failure_on_call
         self.calls = []
 
     def analyze(
@@ -173,11 +182,13 @@ class FakeUnderwritingSession:
             }
         )
 
-        if self.failure is not None:
+        if self.failure is not None and (
+            self.failure_on_call is None or len(self.calls) == self.failure_on_call
+        ):
             raise self.failure
 
         if not self.analyses:
-            raise AssertionError("Unexpected Analyst invocation: no analysis remains")
+            raise AssertionError("Unexpected Analyst invocation")
 
         return self.analyses.pop(0)
 
@@ -277,6 +288,7 @@ def build_committee_graph(
     compliance_failure=None,
     critic_failure=None,
     session_failure=None,
+    session_failure_on_call=None,
     max_revisions=2,
 ):
     intake = FakeIntakeAgent(snapshot=snapshot)
@@ -285,6 +297,7 @@ def build_committee_graph(
     session = FakeUnderwritingSession(
         analyses=analyses,
         failure=session_failure,
+        failure_on_call=session_failure_on_call,
     )
 
     risk_reviewer = FakeRiskReviewer(
@@ -518,12 +531,6 @@ def test_incomplete_financial_snapshot_bypasses_committee():
     ["risk_reviewer", "compliance_reviewer", "committee_critic"],
 )
 def test_committee_agent_failure_fails_closed(failure_target):
-    kwargs = {
-        f"{failure_target.replace('_reviewer', '')}_failure": RuntimeError(
-            "Simulated reviewer failure"
-        )
-    }
-
     # Map the test parameter to the corresponding dependency argument.
     if failure_target == "risk_reviewer":
         kwargs = {"risk_failure": RuntimeError("Risk reviewer unavailable")}
@@ -539,10 +546,81 @@ def test_committee_agent_failure_fails_closed(failure_target):
 
 
 def test_analyst_revision_failure_does_not_continue_to_routing():
-    graph, *_ = build_committee_graph(
+    (
+        graph,
+        _,
+        _,
+        session,
+        risk,
+        compliance,
+        critic,
+    ) = build_committee_graph(
+        analyses=[analysis(call_id="initial-analysis")],
         verdicts=["revise_analyst"],
-        session_failure=RuntimeError("Analyst unavailable"),
+        session_failure=RuntimeError("Revision failed"),
+        session_failure_on_call=2,
     )
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="Revision failed"):
         invoke_underwriting_graph(graph, graph_input())
+
+    assert len(session.calls) == 2
+    assert session.calls[0]["revision_feedback"] is None
+    assert isinstance(session.calls[1]["revision_feedback"], CommitteeCritique)
+
+    assert len(risk.calls) == 1
+    assert len(compliance.calls) == 1
+    assert len(critic.calls) == 1
+
+
+def test_committee_escalation_resumes_existing_human_review(
+    reviewer_authorization_service,
+    credit_officer,
+):
+    (
+        graph,
+        intake,
+        rag,
+        session,
+        _,
+        _,
+        critic,
+    ) = build_committee_graph(verdicts=["escalate"])
+
+    state = graph_input()
+    paused = invoke_underwriting_graph(graph, state)
+
+    assert "__interrupt__" in paused
+    assert len(critic.calls) == 1
+
+    result = resume_underwriting_graph(
+        graph,
+        thread_id=state["thread_id"],
+        decision={
+            "decision": "approve",
+            "reason": "Reviewed the committee escalation and supporting evidence.",
+        },
+        reviewer=credit_officer,
+        authorization_service=reviewer_authorization_service,
+    )
+
+    assert result["terminal_status"] == "approved_by_human"
+
+    # Resuming must not rerun the upstream graph.
+    assert len(intake.calls) == 1
+    assert len(rag.calls) == 1
+    assert len(session.calls) == 1
+    assert len(critic.calls) == 1
+
+
+@pytest.fixture
+def reviewer_authorization_service():
+    return ReviewerAuthorizationService(load_approval_authorities())
+
+
+@pytest.fixture
+def credit_officer():
+    return ReviewerPrincipal(
+        reviewer_id="credit-reviewer-001",
+        authority="Credit Officer",
+    )
