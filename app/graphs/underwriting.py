@@ -4,6 +4,16 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Literal
 
+from app.graphs.committee import (
+    analyst_revision_node,
+    committee_critic_node,
+    committee_escalation_node,
+    compliance_reviewer_node,
+    risk_reviewer_node,
+    select_committee_entry,
+    select_committee_route,
+)
+from app.graphs.committee_routing import DEFAULT_MAX_COMMITTEE_REVISIONS
 from app.services.reviewer_authorization import ReviewerAuthorizationService
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
@@ -345,6 +355,10 @@ def build_underwriting_graph(
     document_rag,
     underwriting_session,
     policies: PolicyBundle,
+    risk_reviewer=None,
+    compliance_reviewer=None,
+    committee_critic=None,
+    max_committee_revisions: int = DEFAULT_MAX_COMMITTEE_REVISIONS,
     checkpointer=None,
 ):
     """
@@ -353,6 +367,28 @@ def build_underwriting_graph(
     Dependencies are injected so tests can use fakes and production
     can use the existing configured services.
     """
+    committee_dependencies = (
+        risk_reviewer,
+        compliance_reviewer,
+        committee_critic,
+    )
+    committee_enabled = any(
+        dependency is not None for dependency in committee_dependencies
+    )
+
+    if committee_enabled and not all(
+        dependency is not None for dependency in committee_dependencies
+    ):
+        raise ValueError(
+            "All committee reviewer dependencies must be provided together"
+        )
+
+    if (
+        isinstance(max_committee_revisions, bool)
+        or not isinstance(max_committee_revisions, int)
+        or max_committee_revisions < 1
+    ):
+        raise ValueError("max_committee_revisions must be a positive integer")
 
     builder = StateGraph(UnderwritingGraphState)
 
@@ -385,11 +421,79 @@ def build_underwriting_graph(
         "auto_approval_candidate",
         auto_approval_candidate_node,
     )
+    if committee_enabled:
+        builder.add_node(
+            "risk_reviewer",
+            lambda state: risk_reviewer_node(
+                state,
+                risk_reviewer=risk_reviewer,
+            ),
+        )
+
+        builder.add_node(
+            "compliance_reviewer",
+            lambda state: compliance_reviewer_node(
+                state,
+                compliance_reviewer=compliance_reviewer,
+            ),
+        )
+
+        builder.add_node(
+            "committee_critic",
+            lambda state: committee_critic_node(
+                state,
+                committee_critic=committee_critic,
+                max_revisions=max_committee_revisions,
+            ),
+        )
+
+        builder.add_node(
+            "analyst_revision",
+            lambda state: analyst_revision_node(
+                state,
+                underwriting_session=underwriting_session,
+            ),
+        )
+
+        builder.add_node(
+            "committee_escalation",
+            committee_escalation_node,
+        )
 
     builder.add_edge(START, "intake")
     builder.add_edge("intake", "document_evidence")
     builder.add_edge("document_evidence", "risk_scoring")
-    builder.add_edge("risk_scoring", "route")
+    if committee_enabled:
+        builder.add_conditional_edges(
+            "risk_scoring",
+            select_committee_entry,
+            {
+                "committee": "risk_reviewer",
+                "route": "route",
+            },
+        )
+
+        builder.add_edge("risk_reviewer", "compliance_reviewer")
+        builder.add_edge("compliance_reviewer", "committee_critic")
+
+        builder.add_conditional_edges(
+            "committee_critic",
+            select_committee_route,
+            {
+                "continue": "route",
+                "revise_analyst": "analyst_revision",
+                "human_review": "committee_escalation",
+            },
+        )
+
+        # A revision must go through the complete independent review cycle.
+        builder.add_edge("analyst_revision", "risk_reviewer")
+
+        # The existing deterministic policy router remains authoritative.
+        builder.add_edge("committee_escalation", "route")
+
+    else:
+        builder.add_edge("risk_scoring", "route")
 
     builder.add_conditional_edges(
         "route",

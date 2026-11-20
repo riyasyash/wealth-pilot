@@ -38,7 +38,6 @@ class UnderwritingSessionService:
         episodic_memory: EpisodicMemoryStore | None = None,
         semantic_memory: SemanticMemoryStore | None = None,
         procedural_memory: ProceduralMemoryStore | None = None,
-        revision_feedback: CommitteeCritique | None = None,
     ):
         self.agent = agent
         self.memory = memory
