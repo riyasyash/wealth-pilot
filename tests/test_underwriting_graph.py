@@ -244,6 +244,8 @@ def test_graph_integrates_intake_rag_and_underwriting():
     assert retrieved_context.abstained is False
     assert len(retrieved_context.citations) == 1
     assert retrieved_context.citations[0].source_id == "source-001"
+    assert result["underwriting_request"].applicant_id == "ASH-A-00000"
+    assert result["committee_evidence_manifest"] == result["risk_analysis"].evidence
 
 
 def test_medium_risk_requires_human_review():
@@ -291,6 +293,8 @@ def test_incomplete_financial_snapshot_skips_underwriting():
     snapshot_state = graph.get_state({"configurable": {"thread_id": "test-thread-001"}})
 
     assert snapshot_state.next == ("human_review",)
+    assert "underwriting_request" not in result
+    assert "committee_evidence_manifest" not in result
 
 
 def test_rag_abstention_requires_human_review():

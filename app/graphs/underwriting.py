@@ -165,7 +165,9 @@ def risk_scoring_node(
     evidence_complete = extracted.is_complete and not analysis.missing_information
 
     return {
+        "underwriting_request": request,
         "risk_analysis": analysis,
+        "committee_evidence_manifest": list(analysis.evidence),
         "risk_level": analysis.risk_level,
         "requires_human_review": risk_requires_review,
         "policy_checks": analysis.policy_checks,

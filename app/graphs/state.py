@@ -14,7 +14,7 @@ from app.domain.models import (
 )
 from app.domain.policy_models import RuleEvaluation
 from app.domain.rag_models import FinancialDocumentAnswer
-from app.domain.underwriting_models import RiskAnalysis
+from app.domain.underwriting_models import EvidenceItem, RiskAnalysis, UnderwritingRequest
 from app.graphs.routing import RoutingDecision
 from app.domain.committee_models import (
     CommitteeRoutingDecision,
@@ -96,3 +96,5 @@ class UnderwritingGraphState(TypedDict, total=False):
     committee_evidence_manifest: dict
     committee_routing_decision: CommitteeRoutingDecision
     committee_max_revisions: int
+    underwriting_request: UnderwritingRequest
+    committee_evidence_manifest: list[EvidenceItem]
