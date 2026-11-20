@@ -1,5 +1,6 @@
 import json
 from decimal import Decimal
+import re
 
 from app.services.mcp_gateway import MCPGatewayError
 import pytest
@@ -314,7 +315,14 @@ def test_agent_prompt_does_not_include_proxy_attributes():
         "location",
         "application_language",
     ):
-        assert forbidden not in prompt
+        assert (
+            re.search(
+                rf"(?<![a-zA-Z0-9_]){re.escape(forbidden)}(?![a-zA-Z0-9_])",
+                prompt,
+                re.IGNORECASE,
+            )
+            is None
+        ), f"Forbidden attribute {forbidden!r} found in reviewer prompt"
 
 
 def test_agent_rejects_unreasonable_execution_limits():
