@@ -16,6 +16,12 @@ from app.domain.policy_models import RuleEvaluation
 from app.domain.rag_models import FinancialDocumentAnswer
 from app.domain.underwriting_models import RiskAnalysis
 from app.graphs.routing import RoutingDecision
+from app.domain.committee_models import (
+    RiskReview,
+    ComplianceReview,
+    CommitteeCritique,
+    CommitteeAssessment,
+)
 
 
 class UnderwritingGraphState(TypedDict, total=False):
@@ -78,3 +84,12 @@ class UnderwritingGraphState(TypedDict, total=False):
     # Audit events
     audit_events: Annotated[list[dict], operator.add]
     human_review_decision: dict
+
+    risk_review: RiskReview
+    compliance_review: ComplianceReview
+    committee_critique: CommitteeCritique
+    committee_assessment: CommitteeAssessment
+    committee_revision_count: int
+    committee_fair_lending_policy: str
+    committee_prompt: str
+    committee_evidence_manifest: dict
