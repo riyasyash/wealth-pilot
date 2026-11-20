@@ -17,6 +17,7 @@ from app.domain.rag_models import FinancialDocumentAnswer
 from app.domain.underwriting_models import RiskAnalysis
 from app.graphs.routing import RoutingDecision
 from app.domain.committee_models import (
+    CommitteeRoutingDecision,
     RiskReview,
     ComplianceReview,
     CommitteeCritique,
@@ -93,3 +94,5 @@ class UnderwritingGraphState(TypedDict, total=False):
     committee_fair_lending_policy: str
     committee_prompt: str
     committee_evidence_manifest: dict
+    committee_routing_decision: CommitteeRoutingDecision
+    committee_max_revisions: int

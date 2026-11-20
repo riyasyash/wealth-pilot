@@ -125,3 +125,30 @@ class CommitteeAssessment(BaseModel):
     limitations: list[str] = Field(
         default_factory=list,
     )
+
+CommitteeRoute = Literal[
+    "continue",
+    "revise_analyst",
+    "human_review",
+]
+
+CommitteeRouteReason = Literal[
+    "critic_accepted",
+    "critic_requested_revision",
+    "revision_limit_reached",
+    "critic_escalated",
+]
+
+
+class CommitteeRoutingDecision(BaseModel):
+    """Application-controlled routing decision for the underwriting committee."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    route: CommitteeRoute
+
+    reason_code: CommitteeRouteReason
+
+    revision_count: int = Field(ge=0)
+
+    max_revisions: int = Field(ge=1)
