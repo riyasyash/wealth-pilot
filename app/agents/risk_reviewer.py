@@ -118,14 +118,10 @@ class RiskReviewerAgent:
         if not isinstance(risk_analysis, RiskAnalysis):
             raise TypeError("risk_analysis must be validated")
 
-        payload = {
-            "financial_snapshot": financial_snapshot.model_dump(
-                mode="json",
-            ),
-            "analyst_assessment": risk_analysis.model_dump(
-                mode="json",
-            ),
-        }
+        payload = self._build_reviewer_context(
+            financial_snapshot=financial_snapshot,
+            risk_analysis=risk_analysis,
+        )
 
         messages = [
             {
@@ -213,6 +209,32 @@ class RiskReviewerAgent:
                     "analyst evidence manifest and is not present in the "
                     "validated analyst evidence manifest"
                 )
+
+    @staticmethod
+    def _build_reviewer_context(
+        financial_snapshot: ExtractedFinancialSnapshot,
+        risk_analysis: RiskAnalysis,
+    ) -> dict:
+        """Build an allowlisted, identity-minimized reviewer context."""
+
+        return {
+            "financial_snapshot": financial_snapshot.model_dump(mode="json"),
+            "analyst_assessment": {
+                "risk_level": risk_analysis.risk_level,
+                "policy_checks": [
+                    check.model_dump(mode="json")
+                    for check in risk_analysis.policy_checks
+                ],
+                "evidence_sufficiency": (
+                    risk_analysis.evidence_sufficiency.model_dump(mode="json")
+                    if risk_analysis.evidence_sufficiency is not None
+                    else None
+                ),
+                "evidence": [
+                    item.model_dump(mode="json") for item in risk_analysis.evidence
+                ],
+            },
+        }
 
 
 def _risk_review_response_format() -> dict:

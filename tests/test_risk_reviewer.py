@@ -381,3 +381,47 @@ def test_risk_reviewer_wraps_unexpected_llm_errors():
             financial_snapshot=valid_snapshot(),
             risk_analysis=valid_analysis(),
         )
+
+
+def test_risk_reviewer_does_not_forward_identity_leaked_in_analyst_narrative():
+    analysis = valid_analysis(
+        summary="Applicant ASH-A-00000 from Chennai has strong financials.",
+        key_risks=["Business owner identity: Riyas Example"],
+        mitigants=["The business operates in Chennai."],
+    )
+
+    agent, llm = make_agent(llm_result(json.dumps(valid_review())))
+
+    agent.review(
+        financial_snapshot=valid_snapshot(),
+        risk_analysis=analysis,
+    )
+
+    prompt = llm.calls[0]["messages"][1]["content"]
+
+    for forbidden in ("ASH-A-00000", "Chennai", "Riyas Example"):
+        assert forbidden not in prompt
+
+
+def test_risk_reviewer_context_excludes_free_text_narrative():
+    analysis = valid_analysis(
+        summary="Applicant ASH-A-00000 from Chennai has strong financials.",
+        key_risks=["Business owner identity: Riyas Example"],
+        mitigants=["The business operates in Chennai."],
+        limitations=["Applicant location requires verification."],
+    )
+
+    context = RiskReviewerAgent._build_reviewer_context(
+        financial_snapshot=valid_snapshot(),
+        risk_analysis=analysis,
+    )
+
+    serialized = json.dumps(context)
+
+    for forbidden in ("ASH-A-00000", "Chennai", "Riyas Example"):
+        assert forbidden not in serialized
+
+    assert context["analyst_assessment"]["risk_level"] == "medium"
+    assert context["analyst_assessment"]["policy_checks"]
+    assert context["analyst_assessment"]["evidence"]
+    assert context["financial_snapshot"]["annual_revenue_inr"] == "9000000"
