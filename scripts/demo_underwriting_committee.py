@@ -13,6 +13,8 @@ from app.services.financial_document_rag import FinancialDocumentRAG
 from app.services.semantic_index import SemanticIndexStore
 from app.services.working_memory import WorkingMemoryStore
 from app.bootstrap import open_committee_underwriting_graph
+from app.observability.metrics import metrics_collector
+from app.observability.tracing import pseudonymize
 
 
 def build_demo_input() -> dict:
@@ -81,6 +83,16 @@ def main() -> int:
             max_committee_revisions=1,
         ) as graph:
             result = invoke_underwriting_graph(graph, state)
+            # The graph's metric context uses a pseudonymized thread ID.
+            metrics_run_id = pseudonymize(state["thread_id"])
+            metrics_snapshot = metrics_collector.snapshot(run_id=metrics_run_id)
+            run_metrics = metrics_snapshot["runs"].get(
+                metrics_run_id,
+                {
+                    "overall": {},
+                    "agents": {},
+                },
+            )
             print("\n=== GRAPH DIAGNOSTICS ===")
             print("Result keys:", sorted(result.keys()))
 
@@ -138,6 +150,10 @@ def main() -> int:
                 ),
                 "human_review_paused": bool(result.get("__interrupt__")),
                 "audit_events": result.get("audit_events", []),
+                "observability": {
+                    "run_id": metrics_run_id,
+                    "metrics": run_metrics,
+                },
             }
 
             output_dir = Path("artifacts")
@@ -183,6 +199,43 @@ def main() -> int:
                 return 1
 
             print("\nCOMMITTEE DEMO COMPLETE")
+            print("\n=== M7 OBSERVABILITY KPIs ===")
+
+            overall = run_metrics["overall"]
+
+            print(f"LLM calls             : {overall.get('calls', 0)}")
+            print(f"Success rate          : {overall.get('success_rate', 0):.2%}")
+            print(f"Error rate            : {overall.get('error_rate', 0):.2%}")
+            print(f"Input tokens          : {overall.get('input_tokens', 0)}")
+            print(f"Output tokens         : {overall.get('output_tokens', 0)}")
+            print(f"Total tokens          : {overall.get('total_tokens', 0)}")
+            print(f"Estimated cost (USD)  : ${overall.get('cost_usd', 0):.6f}")
+            print(
+                f"Average latency       : {overall.get('latency_ms', {}).get('avg', 0)} ms"
+            )
+            print(
+                f"P95 latency           : {overall.get('latency_ms', {}).get('p95', 0)} ms"
+            )
+            print(f"Retries               : {overall.get('retries', 0)}")
+            print(
+                "Circuit rejections    : "
+                f"{overall.get('circuit_breaker_rejections', 0)}"
+            )
+
+            print("\n=== PER-AGENT METRICS ===")
+
+            for agent_name, agent_metrics in sorted(run_metrics["agents"].items()):
+                latency = agent_metrics["latency_ms"]
+
+                print(
+                    f"{agent_name:24} "
+                    f"calls={agent_metrics['calls']:3} "
+                    f"success={agent_metrics['success_rate']:.1%} "
+                    f"tokens={agent_metrics['total_tokens']:6} "
+                    f"cost=${agent_metrics['cost_usd']:.6f} "
+                    f"avg={latency['avg']:.1f}ms "
+                    f"p95={latency['p95']:.1f}ms"
+                )
             return 0
 
 

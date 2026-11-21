@@ -15,8 +15,9 @@ from app.domain.external_data_models import (
 from app.tools.external_data import (
     ExternalDataToolError,
     get_bank_statement_analysis as lookup_bank_statements,
-    get_credit_bureau_report as lookup_credit_bureau,
 )
+
+from app.services.credit_bureau import credit_bureau_service
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +79,7 @@ def get_credit_bureau_report(
             applicant_id=applicant_id,
         )
 
-        result = lookup_credit_bureau(request)
+        result = credit_bureau_service.get_report(request)
 
         return _success(result.model_dump(mode="json"))
 

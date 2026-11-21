@@ -32,7 +32,7 @@ class CreditBureauLookupInput(ExternalDataInput):
 
 
 class CreditBureauReport(BaseModel):
-    """Raw credit-bureau attributes returned by the mock provider."""
+    """Raw credit-bureau attributes and retrieval provenance."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -44,7 +44,14 @@ class CreditBureauReport(BaseModel):
     dpd_90_ever: bool
     written_off_amount_inr: Decimal = Field(ge=0)
     report_pulled_on: date
+
+    # Preserve the existing source field for backward compatibility.
     source: Literal["mock_credit_bureau"] = "mock_credit_bureau"
+
+    # Retrieval provenance.
+    provider_id: str = "primary"
+    fallback_used: bool = False
+    retrieval_attempts: int = Field(default=1, ge=1)
 
 
 class BankStatementLookupInput(ExternalDataInput):

@@ -208,17 +208,22 @@ def _validate_output(model_class, payload: dict):
 
 def get_credit_bureau_report(
     args: CreditBureauLookupInput,
+    *,
+    dataset_path: Path | None = None,
+    provider_id: str = "primary",
 ) -> CreditBureauReport:
     """
-    Retrieve the raw mock credit-bureau report for an applicant.
+    Retrieve raw bureau attributes from a specified mock provider.
 
-    This tool returns reported bureau attributes only. It does not make
-    an approval, rejection, or risk-grade decision.
+    This function performs no retries or failover. Those responsibilities
+    belong to the credit-bureau reliability service.
     """
 
+    report_path = dataset_path or DEFAULT_BUREAU_REPORTS_PATH
+
     rows = _read_csv(
-        DEFAULT_BUREAU_REPORTS_PATH,
-        dataset_name="credit-bureau",
+        report_path,
+        dataset_name=f"credit-bureau-{provider_id}",
         required_columns={
             "applicant_id",
             "bureau_score",
@@ -277,6 +282,7 @@ def get_credit_bureau_report(
             row.get("report_pulled_on"),
             field_name="report_pulled_on",
         ),
+        "provider_id": provider_id,
     }
 
     return _validate_output(CreditBureauReport, payload)
