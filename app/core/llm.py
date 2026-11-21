@@ -14,7 +14,7 @@ from tenacity import (
 )
 
 from app.core.config import LLMConfig
-from app.observability.tracing import start_observation
+from app.observability.tracing import start_observation, _safe_update
 
 logger = logging.getLogger(__name__)
 
@@ -283,11 +283,10 @@ class LLMClient:
                 response = self._call_provider(**kwargs)
 
                 usage = getattr(response, "usage", None)
-
                 prompt_tokens = getattr(usage, "prompt_tokens", None)
                 completion_tokens = getattr(usage, "completion_tokens", None)
-                hidden_params = getattr(response, "_hidden_params", None)
 
+                hidden_params = getattr(response, "_hidden_params", None)
                 cost_usd = (
                     hidden_params.get("response_cost")
                     if isinstance(hidden_params, dict)
@@ -309,22 +308,20 @@ class LLMClient:
                 except (TypeError, ValueError):
                     cost_usd = None
 
-                if generation is not None:
-                    usage_details = {}
+                usage_details = {}
+                if prompt_tokens is not None:
+                    usage_details["input_tokens"] = prompt_tokens
+                if completion_tokens is not None:
+                    usage_details["output_tokens"] = completion_tokens
 
-                    if prompt_tokens is not None:
-                        usage_details["input_tokens"] = prompt_tokens
-
-                    if completion_tokens is not None:
-                        usage_details["output_tokens"] = completion_tokens
-
-                    generation.update(
-                        model=getattr(response, "model", self.config.model),
-                        usage_details=usage_details or None,
-                        cost_details=(
-                            {"total": cost_usd} if cost_usd is not None else None
-                        ),
-                    )
+                _safe_update(
+                    generation,
+                    model=getattr(response, "model", self.config.model),
+                    usage_details=usage_details or None,
+                    cost_details=(
+                        {"total": cost_usd} if cost_usd is not None else None
+                    ),
+                )
 
             choice = response.choices[0]
             message = choice.message
@@ -361,31 +358,14 @@ class LLMClient:
                     f"max_tokens={self.config.max_tokens}",
                     model=self.config.model,
                 )
-            hidden_params = getattr(response, "_hidden_params", None)
-
-
-            if cost_usd is None:
-                try:
-                    cost_usd = litellm.completion_cost(completion_response=response)
-                except Exception as cost_exc:
-                    logger.debug(
-                        "LLM cost unavailable: model=%s error_type=%s",
-                        self.config.model,
-                        type(cost_exc).__name__,
-                    )
-
-            try:
-                cost_usd = float(cost_usd) if cost_usd is not None else None
-            except (TypeError, ValueError):
-                cost_usd = None
 
             return LLMResult(
                 content=content,
                 model=getattr(response, "model", self.config.model),
-                prompt_tokens=getattr(usage, "prompt_tokens", None),
-                completion_tokens=getattr(usage, "completion_tokens", None),
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
                 latency_ms=(time.perf_counter() - start) * 1000,
-                finish_reason=getattr(choice, "finish_reason", None),
+                finish_reason=finish_reason,
                 cost_usd=cost_usd,
                 tool_calls=tool_calls,
                 reasoning_content=reasoning_content,
@@ -398,24 +378,21 @@ class LLMClient:
             attempts = getattr(exc, "_llm_attempts", 1)
             status_code = get_status_code(exc)
             retryable = is_transient_error(exc)
-            provider_message = str(exc)
 
-            logger.exception(
+            logger.error(
                 "LLM request failed: model=%s attempts=%d "
-                "provider_error_type=%s status_code=%s provider_message=%s",
+                "provider_error_type=%s status_code=%s",
                 self.config.model,
                 attempts,
                 type(exc).__name__,
                 status_code,
-                provider_message[:1000],
             )
 
             raise LLMClientError(
                 f"LLM request failed: model={self.config.model}, "
                 f"provider_error={type(exc).__name__}, "
                 f"status_code={status_code}, "
-                f"attempts={attempts}, "
-                f"details={provider_message[:1000]}",
+                f"attempts={attempts}",
                 model=self.config.model,
                 provider_error_type=type(exc).__name__,
                 status_code=status_code,
