@@ -224,6 +224,230 @@ class CommitteeCriticAgent:
 
         return issues
 
+    @staticmethod
+    def _normalized_tokens(value: str) -> set[str]:
+        """Normalize words for conservative, identity-free claim matching."""
+        tokens = re.findall(r"[a-z]+", value.lower().replace("_", " "))
+
+        normalized = set()
+        for token in tokens:
+            if len(token) <= 2:
+                continue
+
+            if token.endswith("ies") and len(token) > 4:
+                token = token[:-3] + "y"
+            elif token.endswith("s") and not token.endswith("ss"):
+                token = token[:-1]
+
+            normalized.add(token)
+
+        return normalized
+
+    @classmethod
+    def _is_already_addressed_omission(
+        cls,
+        *,
+        issue: CommitteeIssue,
+        analyst_assessment: RiskAnalysis,
+    ) -> bool:
+        """Reject omission allegations contradicted by explicit Analyst findings."""
+        if issue.category not in {
+            "risk_inconsistency",
+            "unsupported_claim",
+            "missing_evidence",
+        }:
+            return False
+
+        claim_text = " ".join(
+            part for part in (issue.description, issue.affected_claim or "") if part
+        )
+
+        omission_pattern = re.compile(
+            r"\b(?:omitted|not mentioned|not considered|has not considered|"
+            r"did not consider|failed to address|has not addressed|"
+            r"not addressed|has not assessed|did not assess|"
+            r"failed to assess|not assessed)\b",
+            re.IGNORECASE,
+        )
+
+        if not omission_pattern.search(claim_text):
+            return False
+
+        analyst_text = " ".join(
+            [
+                analyst_assessment.summary,
+                *analyst_assessment.key_risks,
+                *analyst_assessment.mitigants,
+                *analyst_assessment.missing_information,
+                *analyst_assessment.limitations,
+            ]
+        )
+
+        def normalize(text: str) -> str:
+            text = text.lower().replace("_", " ")
+            text = re.sub(r"[^a-z0-9\s]", " ", text)
+            return re.sub(r"\s+", " ", text).strip()
+
+        normalized_claim = normalize(claim_text)
+        normalized_analyst = normalize(analyst_text)
+
+        # Each subject has explicit evidence requirements. Merely mentioning
+        # a subject is insufficient when the issue concerns an unassessed detail.
+        subjects = {
+            "bounced_instruments": {
+                "claim_phrases": (
+                    "bounced instrument",
+                    "bounced instruments",
+                    "instrument bounce",
+                    "instrument bounces",
+                ),
+                "analyst_groups": (("bounced instrument", "instrument bounce"),),
+                "requires_unassessed_status": False,
+            },
+            "export_receivables": {
+                "claim_phrases": (
+                    "export receivable",
+                    "export receivables",
+                ),
+                "analyst_groups": (
+                    ("export receivable",),
+                    ("collectability",),
+                    ("hedging",),
+                ),
+                "requires_unassessed_status": True,
+            },
+        }
+
+        for subject in subjects.values():
+            if not any(
+                phrase in normalized_claim for phrase in subject["claim_phrases"]
+            ):
+                continue
+
+            details_are_present = all(
+                any(phrase in normalized_analyst for phrase in required_group)
+                for required_group in subject["analyst_groups"]
+            )
+
+            if not details_are_present:
+                return False
+
+            if subject["requires_unassessed_status"]:
+                status_phrases = (
+                    "unassessed",
+                    "not assessed",
+                    "not been assessed",
+                    "assessment unavailable",
+                    "status unknown",
+                )
+                if not any(phrase in normalized_analyst for phrase in status_phrases):
+                    return False
+
+            return True
+
+        return False
+
+    @classmethod
+    def _challenges_unable_to_assess(
+        cls,
+        issue: CommitteeIssue,
+        analyst_assessment: RiskAnalysis,
+    ) -> bool:
+        """Identify a Critic issue that disputes the Analyst's inability to assess."""
+        if issue.category not in {"unsupported_claim", "risk_inconsistency"}:
+            return False
+
+        claim_text = " ".join(
+            part for part in (issue.description, issue.affected_claim or "") if part
+        ).lower()
+
+        return bool(
+            re.search(
+                r"unable[_ ]to[_ ]assess|unable to assess",
+                claim_text,
+            )
+        ) or (
+            analyst_assessment.risk_level == "unable_to_assess"
+            and bool(
+                re.search(
+                    r"not justified|unjustified|not warranted|"
+                    r"cannot be justified|should not be unable",
+                    claim_text,
+                )
+            )
+        )
+
+    @classmethod
+    def _adjudicate_reviewer_consistency(
+        cls,
+        *,
+        critique: CommitteeCritique,
+        analyst_assessment: RiskAnalysis,
+    ) -> CommitteeCritique:
+        """
+        Remove reviewer challenges contradicted by explicit Analyst content
+        or by application-generated evidence sufficiency.
+        """
+        evidence_sufficiency = analyst_assessment.evidence_sufficiency
+
+        evidence_is_limited = (
+            evidence_sufficiency is not None
+            and evidence_sufficiency.status in {"limited", "insufficient"}
+        )
+
+        has_not_assessable_policy = any(
+            check.status == "not_assessable"
+            for check in analyst_assessment.policy_checks
+        )
+
+        filtered_issues = []
+
+        for issue in critique.issues:
+            if cls._is_already_addressed_omission(
+                issue=issue,
+                analyst_assessment=analyst_assessment,
+            ):
+                continue
+
+            if (
+                evidence_is_limited or has_not_assessable_policy
+            ) and cls._challenges_unable_to_assess(
+                issue,
+                analyst_assessment,
+            ):
+                continue
+            if cls._is_unsupported_risk_classification_challenge(
+                issue,
+                analyst_assessment,
+            ):
+                continue
+
+            filtered_issues.append(issue)
+
+        if len(filtered_issues) == len(critique.issues):
+            return critique
+
+        verdict = critique.verdict
+
+        # A revision verdict based exclusively on rejected issues is no
+        # longer justified. Preserve escalation because it may have other
+        # grounds not represented by the filtered issue.
+        if verdict == "revise_analyst" and not filtered_issues:
+            verdict = "accept"
+
+        return critique.model_copy(
+            update={
+                "verdict": verdict,
+                "issues": filtered_issues,
+                "reasoning": (
+                    critique.reasoning
+                    + " Application-level consistency checks removed "
+                    "reviewer challenges contradicted by the Analyst's "
+                    "explicit findings or by evidence-sufficiency metadata."
+                ),
+            }
+        )
+
     @classmethod
     def _enforce_evidence_integrity(
         cls,
@@ -234,8 +458,11 @@ class CommitteeCriticAgent:
         compliance_review: ComplianceReview,
         validated_evidence: list[EvidenceItem],
     ) -> CommitteeCritique:
-        """Apply deterministic evidence and compliance guardrails."""
-
+        """Apply deterministic evidence, risk and compliance guardrails."""
+        critique = cls._adjudicate_reviewer_consistency(
+            critique=critique,
+            analyst_assessment=analyst_assessment,
+        )
         deterministic_issues = cls._find_invalid_evidence(
             analyst_assessment=analyst_assessment,
             risk_review=risk_review,
@@ -249,27 +476,76 @@ class CommitteeCriticAgent:
             )
         )
 
-        compliance_requires_escalation = (
-            compliance_review.status != "pass"
-            or bool(compliance_review.policy_concerns)
-            or bool(compliance_review.fair_lending_concerns)
+        compliance_requires_escalation = compliance_review.status != "pass" or bool(
+            compliance_review.fair_lending_concerns
         )
-
         risk_requires_escalation = risk_review.status == "unable_to_assess"
-        risk_requires_revision = risk_review.status == "concern"
 
-        if compliance_requires_escalation:
+        if compliance_review.fair_lending_concerns:
             deterministic_issues.append(
                 CommitteeIssue(
                     category="compliance_concern",
                     description=(
                         "The Compliance Reviewer identified unresolved "
-                        "compliance or fair-lending concerns."
+                        "fair-lending concerns."
                     ),
                     affected_claim=None,
                     expected_correction=(
-                        "Resolve the compliance concerns through the "
+                        "Resolve the fair-lending concerns through the "
                         "appropriate review process before proceeding."
+                    ),
+                )
+            )
+
+        elif compliance_review.status == "concern":
+            if compliance_review.policy_concerns:
+                deterministic_issues.append(
+                    CommitteeIssue(
+                        category="policy_conflict",
+                        description=(
+                            "The Compliance Reviewer identified underwriting "
+                            "policy concerns. These must be reconciled against "
+                            "the authoritative deterministic policy checks; "
+                            "they are not automatically fair-lending violations."
+                        ),
+                        affected_claim=None,
+                        expected_correction=(
+                            "Compare the reported policy concerns with the "
+                            "deterministic policy findings without changing "
+                            "their statuses or thresholds."
+                        ),
+                    )
+                )
+            else:
+                deterministic_issues.append(
+                    CommitteeIssue(
+                        category="compliance_concern",
+                        description=(
+                            "The Compliance Reviewer identified unresolved "
+                            "compliance concerns."
+                        ),
+                        affected_claim=None,
+                        expected_correction=(
+                            "Resolve the compliance concerns through the "
+                            "appropriate review process before proceeding."
+                        ),
+                    )
+                )
+
+        elif compliance_review.status == "unable_to_assess":
+            deterministic_issues.append(
+                CommitteeIssue(
+                    category="missing_evidence",
+                    description=(
+                        "The Compliance Reviewer could not complete an "
+                        "independent compliance assessment with the "
+                        "available evidence."
+                    ),
+                    affected_claim=None,
+                    expected_correction=(
+                        "Resolve the evidence gaps or escalate for "
+                        "human review. Do not classify uncertainty as "
+                        "a confirmed compliance violation."
                     ),
                 )
             )
@@ -280,23 +556,10 @@ class CommitteeCriticAgent:
                     category="missing_evidence",
                     description=(
                         "The Risk Reviewer could not complete an "
-                        "independent assessment."
+                        "independent risk assessment."
                     ),
                     expected_correction=(
                         "Resolve the evidence gaps or escalate for human review."
-                    ),
-                )
-            )
-        if risk_requires_revision:
-            deterministic_issues.append(
-                CommitteeIssue(
-                    category="risk_inconsistency",
-                    description=(
-                        "The Risk Reviewer identified unresolved risk concerns."
-                    ),
-                    expected_correction=(
-                        "Address the challenged findings and obtain a satisfactory "
-                        "independent risk review before proceeding."
                     ),
                 )
             )
@@ -330,8 +593,10 @@ class CommitteeCriticAgent:
             verdict = "escalate"
         elif critique.verdict == "escalate":
             verdict = "escalate"
-        else:
+        elif deterministic_issues:
             verdict = "revise_analyst"
+        else:
+            verdict = critique.verdict
 
         return critique.model_copy(
             update={
@@ -339,7 +604,7 @@ class CommitteeCriticAgent:
                 "issues": merged_issues,
                 "reasoning": (
                     critique.reasoning + " Application-level validation identified "
-                    "conditions requiring revision or escalation."
+                    "conditions requiring review."
                 ),
             }
         )
@@ -442,6 +707,50 @@ class CommitteeCriticAgent:
                 )
 
         return issues
+
+    @staticmethod
+    def _is_unsupported_risk_classification_challenge(
+        issue: CommitteeIssue,
+        analyst_assessment: RiskAnalysis,
+    ) -> bool:
+        """Reject challenges that confuse policy failure with assessability."""
+        if analyst_assessment.risk_level != "unable_to_assess":
+            return False
+
+        sufficiency = analyst_assessment.evidence_sufficiency
+
+        if sufficiency is None or sufficiency.status not in {
+            "limited",
+            "insufficient",
+        }:
+            return False
+
+        if issue.category not in {
+            "unsupported_claim",
+            "risk_inconsistency",
+            "policy_conflict",
+        }:
+            return False
+
+        claim = " ".join(
+            part for part in (issue.description, issue.affected_claim or "") if part
+        ).lower()
+
+        challenges_classification = (
+            "unable_to_assess" in claim or "unable to assess" in claim
+        )
+
+        challenges_because_of_policy_failure = any(
+            check.status == "fail"
+            and (
+                check.rule_id.lower() in claim
+                or "policy failure" in claim
+                or "policy conflict" in claim
+            )
+            for check in analyst_assessment.policy_checks
+        )
+
+        return challenges_classification and challenges_because_of_policy_failure
 
 
 def _committee_critique_response_format() -> dict:

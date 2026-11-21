@@ -16,6 +16,7 @@ from app.domain.underwriting_models import (
     EvidenceItem,
     RiskAnalysis,
 )
+from app.prompts.risk_reviewer import SYSTEM_PROMPT
 
 
 def valid_snapshot():
@@ -439,3 +440,12 @@ def test_risk_reviewer_rejects_unvalidated_source_path():
             financial_snapshot=valid_snapshot(),
             risk_analysis=valid_analysis(),
         )
+
+
+def test_risk_reviewer_prompt_requires_omission_validation():
+    prompt = SYSTEM_PROMPT.lower()
+
+    assert "before reporting a finding as omitted" in prompt
+    assert "do not claim that a risk was omitted" in prompt
+    assert "do not invent an omission" in prompt
+    assert "independent review means independently validating" in prompt

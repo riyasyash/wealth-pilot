@@ -493,10 +493,28 @@ class UnderwritingAgent:
                     "The cited tool name does not match the executed tool."
                 )
 
-            value = cls._resolve_evidence_path(
-                execution["data"],
-                item.source,
-            )
+            try:
+                value = cls._resolve_evidence_path(
+                    execution["data"],
+                    item.source,
+                )
+            except UnderwritingAgentError:
+                data = execution["data"]
+                available_fields = (
+                    sorted(data.keys())
+                    if isinstance(data, dict)
+                    else [type(data).__name__]
+                )
+
+                logger.warning(
+                    "Invalid evidence field citation: "
+                    "tool_name=%s tool_call_id=%s source=%s available_fields=%s",
+                    item.tool_name,
+                    item.tool_call_id,
+                    item.source,
+                    available_fields,
+                )
+                raise
 
             # Never trust the model's free-form description of the value.
             canonical_finding = (

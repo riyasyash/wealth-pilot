@@ -133,7 +133,11 @@ def main() -> int:
                 "committee_evidence_manifest": evidence,
                 "routing_decision": result.get("routing_decision"),
                 "terminal_status": result.get("terminal_status"),
-                "human_review_required": "__interrupt__" in result,
+                "committee_escalated_to_human": any(
+                    event.get("event_type") == "committee_escalated_to_human"
+                    for event in result.get("audit_events", [])
+                ),
+                "human_review_paused": bool(result.get("__interrupt__")),
                 "audit_events": result.get("audit_events", []),
             }
 
@@ -165,7 +169,12 @@ def main() -> int:
             print(f"Committee critique   : {'OK' if critique else 'MISSING'}")
             print(f"Evidence items        : {len(evidence)}")
             print(f"Terminal status       : {result.get('terminal_status')}")
-            print(f"Human review required : {'__interrupt__' in result}")
+            print(
+                "Committee escalated  : "
+                f"{any(event.get('event_type') == 'committee_escalated_to_human' for event in result.get('audit_events', []))}"
+            )
+            print(f"Human review paused  : {bool(result.get('__interrupt__'))}")
+            print(f"Final route          : {result.get('route')}")
             print(f"Transcript            : {output_path}")
 
             if not all((risk_review, compliance_review, critique)):
