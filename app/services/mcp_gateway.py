@@ -4,6 +4,13 @@ from app.domain.external_data_models import (
 )
 from app.mcp.client import MCPClient
 from app.observability.tracing import start_observation
+import logging
+from time import perf_counter
+
+from app.observability.metrics import metrics_collector
+from app.observability.tracing import current_observability_context
+
+logger = logging.getLogger(__name__)
 
 
 class MCPGatewayError(RuntimeError):
@@ -39,27 +46,62 @@ class MCPGateway:
         self,
         applicant_id: str,
     ) -> CreditBureauReport:
+        started_at = perf_counter()
+        success = False
+        provider_id = "primary"
+        attempts = 0
+        fallback_used = False
 
-        with start_observation(
-            name="tool.get_credit_bureau_report",
-            as_type="tool",
-            metadata={
-                "service": "mcp",
-                "tool": "get_credit_bureau_report",
-            },
-        ):
+        context = current_observability_context()
+        run_id = context.get("run_id", "unscoped")
+
+        try:
+            with start_observation(
+                name="tool.get_credit_bureau_report",
+                as_type="tool",
+                metadata={
+                    "service": "mcp",
+                    "tool": "get_credit_bureau_report",
+                },
+            ):
+                try:
+                    payload = self.client.get_credit_bureau_report(applicant_id)
+                    data = self._unwrap(payload)
+                    report = CreditBureauReport.model_validate(data)
+
+                    provider_id = report.provider_id
+                    attempts = report.retrieval_attempts
+                    fallback_used = report.fallback_used
+                    success = True
+
+                    return report
+
+                except MCPGatewayError:
+                    raise
+
+                except Exception as exc:
+                    raise MCPGatewayError(
+                        "Credit bureau evidence could not be retrieved."
+                    ) from exc
+
+        finally:
+            latency_ms = (perf_counter() - started_at) * 1000
+
             try:
-                payload = self.client.get_credit_bureau_report(applicant_id)
-                data = self._unwrap(payload)
-
-                return CreditBureauReport.model_validate(data)
-
-            except MCPGatewayError:
-                raise
+                metrics_collector.record_credit_bureau_call(
+                    run_id=run_id,
+                    provider_id=provider_id,
+                    latency_ms=latency_ms,
+                    success=success,
+                    attempts=attempts,
+                    fallback_used=fallback_used,
+                    circuit_breaker_state="unknown",
+                )
             except Exception as exc:
-                raise MCPGatewayError(
-                    "Credit bureau evidence could not be retrieved."
-                ) from exc
+                logger.warning(
+                    "Credit bureau gateway metrics failed: error_type=%s",
+                    type(exc).__name__,
+                )
 
     def get_bank_statement_analysis(
         self,

@@ -239,3 +239,53 @@ def test_bank_statement_tool_observation_covers_failures(monkeypatch):
 
     assert len(observations) == 1
     assert observations[0]["name"] == "tool.get_bank_statement_analysis"
+
+
+def test_gateway_records_credit_bureau_metrics():
+    from unittest.mock import Mock
+
+    from app.domain.external_data_models import CreditBureauReport
+    from app.observability.metrics import MetricsCollector
+    from app.services import mcp_gateway as gateway_module
+    from app.services.mcp_gateway import MCPGateway
+
+    collector = MetricsCollector()
+    original_collector = gateway_module.metrics_collector
+    gateway_module.metrics_collector = collector
+
+    try:
+        report = CreditBureauReport(
+            applicant_id="ASH-A-00001",
+            bureau_score=750,
+            enquiries_last_6m=1,
+            active_trade_lines=3,
+            dpd_30_last_12m=0,
+            dpd_90_ever=False,
+            written_off_amount_inr=0,
+            report_pulled_on="2026-07-01",
+            provider_id="secondary",
+            fallback_used=True,
+            retrieval_attempts=4,
+        )
+
+        client = Mock()
+        client.get_credit_bureau_report.return_value = {
+            "ok": True,
+            "data": report.model_dump(mode="json"),
+        }
+
+        gateway = MCPGateway(client)
+        result = gateway.get_credit_bureau_report("ASH-A-00001")
+
+        assert result.provider_id == "secondary"
+
+        metrics = collector.snapshot()["credit_bureau"]["overall"]
+
+        assert metrics["calls"] == 1
+        assert metrics["successes"] == 1
+        assert metrics["attempts"] == 4
+        assert metrics["fallback_calls"] == 1
+        assert metrics["providers"] == {"secondary": 1}
+
+    finally:
+        gateway_module.metrics_collector = original_collector

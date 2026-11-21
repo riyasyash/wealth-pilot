@@ -93,6 +93,7 @@ def main() -> int:
                     "agents": {},
                 },
             )
+            bureau_metrics = metrics_snapshot["credit_bureau"]["overall"]
             print("\n=== GRAPH DIAGNOSTICS ===")
             print("Result keys:", sorted(result.keys()))
 
@@ -153,6 +154,7 @@ def main() -> int:
                 "observability": {
                     "run_id": metrics_run_id,
                     "metrics": run_metrics,
+                    "credit_bureau": bureau_metrics,
                 },
             }
 
@@ -221,6 +223,21 @@ def main() -> int:
                 "Circuit rejections    : "
                 f"{overall.get('circuit_breaker_rejections', 0)}"
             )
+            print("\n=== CREDIT BUREAU KPIs ===")
+            print(f"Lookups               : {bureau_metrics['calls']}")
+            print(f"Success rate          : {bureau_metrics['success_rate']:.2%}")
+            print(f"Error rate            : {bureau_metrics['error_rate']:.2%}")
+            print(f"Total attempts        : {bureau_metrics['attempts']}")
+            print(f"Retries               : {bureau_metrics['retries']}")
+            print(f"Fallback calls        : {bureau_metrics['fallback_calls']}")
+            print(f"Fallback rate         : {bureau_metrics['fallback_rate']:.2%}")
+            print(
+                f"Average latency       : " f"{bureau_metrics['latency_ms']['avg']} ms"
+            )
+            print(
+                f"P95 latency           : " f"{bureau_metrics['latency_ms']['p95']} ms"
+            )
+            print(f"Providers             : {bureau_metrics['providers']}")
 
             print("\n=== PER-AGENT METRICS ===")
 
