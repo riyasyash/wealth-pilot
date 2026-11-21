@@ -35,7 +35,7 @@ class MetricsCollector:
             "success": bool(success),
             "input_tokens": input_tokens or 0,
             "output_tokens": output_tokens or 0,
-            "cost_usd": float(cost_usd or 0.0),
+            "cost_usd": (float(cost_usd) if cost_usd is not None else None),
             "attempts": max(0, int(attempts)),
             "retries": max(0, int(attempts) - 1),
             "circuit_breaker_rejected": bool(circuit_breaker_rejected),
@@ -60,7 +60,12 @@ class MetricsCollector:
         successes = sum(record["success"] for record in records)
         failures = total - successes
         latencies = [record["latency_ms"] for record in records]
+        known_costs = [
+            record["cost_usd"] for record in records if record["cost_usd"] is not None
+        ]
 
+        known_cost_calls = len(known_costs)
+        unknown_cost_calls = total - known_cost_calls
         return {
             "calls": total,
             "successes": successes,
@@ -72,7 +77,11 @@ class MetricsCollector:
             "total_tokens": sum(
                 r["input_tokens"] + r["output_tokens"] for r in records
             ),
-            "cost_usd": round(sum(r["cost_usd"] for r in records), 8),
+            "cost_usd": (round(sum(known_costs), 8) if known_costs else None),
+            "cost_known_calls": known_cost_calls,
+            "cost_unknown_calls": unknown_cost_calls,
+            "cost_coverage": (round(known_cost_calls / total, 4) if total else 0.0),
+            "cost_complete": (known_cost_calls == total if total else False),
             "latency_ms": {
                 "avg": round(sum(latencies) / total, 2) if total else 0.0,
                 "p95": cls._percentile(latencies, 0.95),

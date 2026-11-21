@@ -211,7 +211,15 @@ def main() -> int:
             print(f"Input tokens          : {overall.get('input_tokens', 0)}")
             print(f"Output tokens         : {overall.get('output_tokens', 0)}")
             print(f"Total tokens          : {overall.get('total_tokens', 0)}")
-            print(f"Estimated cost (USD)  : ${overall.get('cost_usd', 0):.6f}")
+            known_cost = overall.get("cost_usd")
+
+            print(
+                "Known cost subtotal   : " f"${known_cost:.6f}"
+                if known_cost is not None
+                else "Known cost subtotal   : unavailable"
+            )
+            print(f"Cost coverage         : " f"{overall.get('cost_coverage', 0):.1%}")
+            print(f"Unpriced LLM calls    : " f"{overall.get('cost_unknown_calls', 0)}")
             print(
                 f"Average latency       : {overall.get('latency_ms', {}).get('avg', 0)} ms"
             )
@@ -243,13 +251,18 @@ def main() -> int:
 
             for agent_name, agent_metrics in sorted(run_metrics["agents"].items()):
                 latency = agent_metrics["latency_ms"]
-
+                agent_cost = agent_metrics.get("cost_usd")
+                cost_display = (
+                    f"${agent_cost:.6f}"
+                    if agent_cost is not None
+                    else "unknown"
+                )
                 print(
                     f"{agent_name:24} "
                     f"calls={agent_metrics['calls']:3} "
                     f"success={agent_metrics['success_rate']:.1%} "
                     f"tokens={agent_metrics['total_tokens']:6} "
-                    f"cost=${agent_metrics['cost_usd']:.6f} "
+                    f"cost={cost_display:>12} "
                     f"avg={latency['avg']:.1f}ms "
                     f"p95={latency['p95']:.1f}ms"
                 )

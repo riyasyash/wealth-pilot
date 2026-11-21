@@ -49,6 +49,11 @@ def test_metrics_aggregate_calls_by_run_and_agent():
     assert intake["output_tokens"] == 50
     assert intake["retries"] == 2
     assert intake["cost_usd"] == 0.002
+    assert intake["cost_usd"] == 0.002
+    assert intake["cost_known_calls"] == 1
+    assert intake["cost_unknown_calls"] == 1
+    assert intake["cost_coverage"] == 0.5
+    assert intake["cost_complete"] is False
 
 
 def test_metrics_track_circuit_breaker_and_fallback():
@@ -155,3 +160,46 @@ def test_credit_bureau_metrics_are_isolated_by_run():
 
     assert snapshot["credit_bureau"]["overall"]["calls"] == 1
     assert list(snapshot["credit_bureau"]["runs"]) == ["run-1"]
+
+
+def test_metrics_preserve_unknown_cost():
+    collector = MetricsCollector()
+
+    collector.record_llm_call(
+        run_id="run-1",
+        agent="analyst",
+        model="test-model",
+        latency_ms=100,
+        success=True,
+        cost_usd=None,
+    )
+
+    metrics = collector.snapshot("run-1")["runs"]["run-1"]["agents"]["analyst"]
+
+    assert metrics["cost_usd"] is None
+    assert metrics["cost_known_calls"] == 0
+    assert metrics["cost_unknown_calls"] == 1
+    assert metrics["cost_coverage"] == 0.0
+    assert metrics["cost_complete"] is False
+
+
+def test_metrics_report_complete_cost_when_all_calls_are_priced():
+    collector = MetricsCollector()
+
+    for cost in (0.002, 0.003):
+        collector.record_llm_call(
+            run_id="run-1",
+            agent="analyst",
+            model="test-model",
+            latency_ms=100,
+            success=True,
+            cost_usd=cost,
+        )
+
+    metrics = collector.snapshot("run-1")["runs"]["run-1"]["agents"]["analyst"]
+
+    assert metrics["cost_usd"] == 0.005
+    assert metrics["cost_known_calls"] == 2
+    assert metrics["cost_unknown_calls"] == 0
+    assert metrics["cost_coverage"] == 1.0
+    assert metrics["cost_complete"] is True
