@@ -104,3 +104,54 @@ def test_metrics_reset():
     collector.reset()
 
     assert collector.snapshot()["overall"]["calls"] == 0
+
+
+def test_credit_bureau_metrics_record_fallback_and_latency():
+    collector = MetricsCollector()
+
+    collector.record_credit_bureau_call(
+        run_id="run-1",
+        provider_id="secondary",
+        latency_ms=350,
+        success=True,
+        attempts=4,
+        fallback_used=True,
+        circuit_breaker_state="closed",
+    )
+
+    snapshot = collector.snapshot("run-1")
+    bureau = snapshot["credit_bureau"]["runs"]["run-1"]
+
+    assert bureau["calls"] == 1
+    assert bureau["successes"] == 1
+    assert bureau["attempts"] == 4
+    assert bureau["retries"] == 3
+    assert bureau["fallback_calls"] == 1
+    assert bureau["fallback_rate"] == 1.0
+    assert bureau["providers"] == {"secondary": 1}
+    assert bureau["latency_ms"]["avg"] == 350
+
+
+def test_credit_bureau_metrics_are_isolated_by_run():
+    collector = MetricsCollector()
+
+    collector.record_credit_bureau_call(
+        run_id="run-1",
+        provider_id="primary",
+        latency_ms=100,
+        success=True,
+    )
+
+    collector.record_credit_bureau_call(
+        run_id="run-2",
+        provider_id="secondary",
+        latency_ms=200,
+        success=False,
+        attempts=3,
+        fallback_used=True,
+    )
+
+    snapshot = collector.snapshot("run-1")
+
+    assert snapshot["credit_bureau"]["overall"]["calls"] == 1
+    assert list(snapshot["credit_bureau"]["runs"]) == ["run-1"]

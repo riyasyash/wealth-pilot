@@ -15,6 +15,13 @@ from app.tools.external_data import (
     ExternalDataToolError,
     get_credit_bureau_report,
 )
+import logging
+from time import perf_counter
+
+from app.observability.metrics import metrics_collector
+from app.observability.tracing import current_observability_context
+
+logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 MOCK_API_DIR = PROJECT_ROOT / "data" / "wealthpilot" / "mock_api"
@@ -163,13 +170,12 @@ class CreditBureauService:
 
         raise RuntimeError("Unreachable retry state")
 
-    def get_report(
+    def _get_report(
         self,
         args: CreditBureauLookupInput,
     ) -> CreditBureauReport:
         total_attempts = 0
 
-        # Try primary first.
         try:
             report, attempts = self._fetch_with_retry(
                 self.primary,
@@ -193,10 +199,8 @@ class CreditBureauService:
             if not should_fallback_to_secondary(exc):
                 raise
 
-            # A report-not-found response is one completed provider request.
             total_attempts += 1
 
-        # Primary unavailable or report absent: try secondary.
         try:
             report, attempts = self._fetch_with_retry(
                 self.secondary,
@@ -220,6 +224,59 @@ class CreditBureauService:
                 "BUREAU_PROVIDERS_UNAVAILABLE",
                 "Both credit bureau providers are unavailable.",
             ) from exc.cause
+
+    def get_report(
+        self,
+        args: CreditBureauLookupInput,
+    ) -> CreditBureauReport:
+        context = current_observability_context()
+        run_id = context.get("run_id", "unscoped")
+
+        started_at = perf_counter()
+        success = False
+        fallback_used = False
+        provider_id = "primary"
+        attempts = 0
+
+        try:
+            result = self._get_report(args)
+            success = True
+            fallback_used = result.fallback_used
+            provider_id = result.provider_id
+            attempts = result.retrieval_attempts
+            return result
+
+        except ExternalDataToolError:
+            raise
+
+        finally:
+            latency_ms = (perf_counter() - started_at) * 1000
+
+            breaker_states = {
+                provider: breaker.state.value
+                for provider, breaker in self.breakers.items()
+            }
+
+            # Record the provider that ultimately served the request.
+            # For failed requests, primary is the default unless known otherwise.
+            try:
+                metrics_collector.record_credit_bureau_call(
+                    run_id=run_id,
+                    provider_id=provider_id,
+                    latency_ms=latency_ms,
+                    success=success,
+                    attempts=attempts,
+                    fallback_used=fallback_used,
+                    circuit_breaker_state=breaker_states.get(
+                        provider_id,
+                        "unknown",
+                    ),
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Credit bureau metrics recording failed: error_type=%s",
+                    type(exc).__name__,
+                )
 
 
 # One service instance per MCP server process.

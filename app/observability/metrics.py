@@ -12,6 +12,7 @@ class MetricsCollector:
     def __init__(self):
         self._lock = threading.Lock()
         self._records: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+        self._bureau_records: dict[str, list[dict[str, Any]]] = defaultdict(list)
 
     def record_llm_call(
         self,
@@ -92,7 +93,23 @@ class MetricsCollector:
 
     def snapshot(self, run_id: str | None = None) -> dict[str, Any]:
         """Return aggregate metrics, optionally scoped to one run."""
+        bureau_by_run = {
+            current_run: self._aggregate_bureau(records)
+            for current_run, records in self._bureau_records.items()
+            if run_id is None or current_run == run_id
+        }
 
+        all_bureau_records = [
+            record for records in self._bureau_records.values() for record in records
+        ]
+
+        if run_id is not None:
+            all_bureau_records = [
+                record
+                for current_run, records in self._bureau_records.items()
+                if current_run == run_id
+                for record in records
+            ]
         with self._lock:
             records_by_key = {
                 key: list(records)
@@ -123,12 +140,77 @@ class MetricsCollector:
                 }
                 for current_run, agents in by_run.items()
             },
+            "credit_bureau": {
+                "overall": self._aggregate_bureau(all_bureau_records),
+                "runs": bureau_by_run,
+            },
         }
 
     def reset(self) -> None:
         """Clear collected metrics. Intended for tests and controlled resets."""
         with self._lock:
             self._records.clear()
+            self._bureau_records.clear()
+
+    def record_credit_bureau_call(
+        self,
+        *,
+        run_id: str,
+        provider_id: str,
+        latency_ms: float,
+        success: bool,
+        attempts: int = 1,
+        fallback_used: bool = False,
+        circuit_breaker_state: str = "unknown",
+    ) -> None:
+        record = {
+            "provider_id": provider_id,
+            "latency_ms": max(0.0, float(latency_ms)),
+            "success": bool(success),
+            "attempts": max(0, int(attempts)),
+            "retries": max(0, int(attempts) - 1),
+            "fallback_used": bool(fallback_used),
+            "circuit_breaker_state": circuit_breaker_state,
+        }
+
+        with self._lock:
+            self._bureau_records[run_id].append(record)
+
+    @staticmethod
+    def _aggregate_bureau(records: list[dict[str, Any]]) -> dict[str, Any]:
+        total = len(records)
+        successes = sum(record["success"] for record in records)
+        latencies = [record["latency_ms"] for record in records]
+
+        providers = defaultdict(int)
+        breaker_states = defaultdict(int)
+
+        for record in records:
+            providers[record["provider_id"]] += 1
+            breaker_states[record["circuit_breaker_state"]] += 1
+
+        return {
+            "calls": total,
+            "successes": successes,
+            "failures": total - successes,
+            "success_rate": round(successes / total, 4) if total else 0.0,
+            "error_rate": round((total - successes) / total, 4) if total else 0.0,
+            "attempts": sum(record["attempts"] for record in records),
+            "retries": sum(record["retries"] for record in records),
+            "fallback_calls": sum(record["fallback_used"] for record in records),
+            "fallback_rate": (
+                round(sum(record["fallback_used"] for record in records) / total, 4)
+                if total
+                else 0.0
+            ),
+            "latency_ms": {
+                "avg": round(sum(latencies) / total, 2) if total else 0.0,
+                "p95": MetricsCollector._percentile(latencies, 0.95),
+                "max": round(max(latencies), 2) if latencies else 0.0,
+            },
+            "providers": dict(providers),
+            "circuit_breaker_states": dict(breaker_states),
+        }
 
 
 metrics_collector = MetricsCollector()
