@@ -1,4 +1,3 @@
-
 from datetime import date
 from decimal import Decimal
 
@@ -9,6 +8,7 @@ from app.domain.external_data_models import (
     CreditBureauReport,
 )
 from app.services.mcp_gateway import MCPGateway, MCPGatewayError
+from contextlib import contextmanager
 
 
 class FakeMCPClient:
@@ -30,12 +30,8 @@ class FakeMCPClient:
             raise self.error
         return self.bureau_response
 
-    def get_bank_statement_analysis(
-        self, applicant_id, start_month, end_month
-    ):
-        self.calls.append(
-            ("bank", applicant_id, start_month, end_month)
-        )
+    def get_bank_statement_analysis(self, applicant_id, start_month, end_month):
+        self.calls.append(("bank", applicant_id, start_month, end_month))
         if self.error:
             raise self.error
         return self.bank_response
@@ -81,9 +77,7 @@ def valid_bank_payload():
 
 
 def test_gateway_returns_typed_credit_bureau_report():
-    client = FakeMCPClient(
-        bureau_response=valid_bureau_payload()
-    )
+    client = FakeMCPClient(bureau_response=valid_bureau_payload())
     gateway = MCPGateway(client)
 
     result = gateway.get_credit_bureau_report("ASH-A-00000")
@@ -96,9 +90,7 @@ def test_gateway_returns_typed_credit_bureau_report():
 
 
 def test_gateway_returns_typed_bank_statement_analysis():
-    client = FakeMCPClient(
-        bank_response=valid_bank_payload()
-    )
+    client = FakeMCPClient(bank_response=valid_bank_payload())
     gateway = MCPGateway(client)
 
     result = gateway.get_bank_statement_analysis(
@@ -112,9 +104,7 @@ def test_gateway_returns_typed_bank_statement_analysis():
     assert result.coverage_status == "no_data"
     assert result.requested_month_count == 2
     assert result.missing_months == ["2025-01", "2025-02"]
-    assert client.calls == [
-        ("bank", "ASH-A-00000", "2025-01", "2025-02")
-    ]
+    assert client.calls == [("bank", "ASH-A-00000", "2025-01", "2025-02")]
 
 
 def test_gateway_rejects_failed_mcp_envelope():
@@ -176,9 +166,7 @@ def test_gateway_rejects_invalid_bank_payload():
 
 
 def test_gateway_wraps_mcp_client_failure():
-    client = FakeMCPClient(
-        error=RuntimeError("MCP transport unavailable")
-    )
+    client = FakeMCPClient(error=RuntimeError("MCP transport unavailable"))
     gateway = MCPGateway(client)
 
     with pytest.raises(
@@ -186,3 +174,68 @@ def test_gateway_wraps_mcp_client_failure():
         match="Credit bureau evidence could not be retrieved",
     ):
         gateway.get_credit_bureau_report("ASH-A-00000")
+
+
+def test_bank_statement_tool_creates_observation(monkeypatch):
+    observations = []
+
+    @contextmanager
+    def fake_start_observation(**kwargs):
+        observations.append(kwargs)
+        yield None
+
+    monkeypatch.setattr(
+        "app.services.mcp_gateway.start_observation",
+        fake_start_observation,
+    )
+
+    client = FakeMCPClient(bank_response=valid_bank_payload())
+    gateway = MCPGateway(client)
+
+    result = gateway.get_bank_statement_analysis(
+        "ASH-A-00000",
+        "2025-01",
+        "2025-02",
+    )
+
+    assert isinstance(result, BankStatementAnalysis)
+    assert observations == [
+        {
+            "name": "tool.get_bank_statement_analysis",
+            "as_type": "tool",
+            "metadata": {
+                "service": "mcp",
+                "tool": "get_bank_statement_analysis",
+            },
+        }
+    ]
+
+
+def test_bank_statement_tool_observation_covers_failures(monkeypatch):
+    observations = []
+
+    @contextmanager
+    def fake_start_observation(**kwargs):
+        observations.append(kwargs)
+        yield None
+
+    monkeypatch.setattr(
+        "app.services.mcp_gateway.start_observation",
+        fake_start_observation,
+    )
+
+    client = FakeMCPClient(error=RuntimeError("transport failure"))
+    gateway = MCPGateway(client)
+
+    with pytest.raises(
+        MCPGatewayError,
+        match="Bank statement evidence could not be retrieved",
+    ):
+        gateway.get_bank_statement_analysis(
+            "ASH-A-00000",
+            "2025-01",
+            "2025-02",
+        )
+
+    assert len(observations) == 1
+    assert observations[0]["name"] == "tool.get_bank_statement_analysis"

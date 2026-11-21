@@ -5,6 +5,7 @@ from app.domain.external_data_models import (
 from app.mcp.client import MCPClient
 from app.observability.tracing import start_observation
 
+
 class MCPGatewayError(RuntimeError):
     """Raised when an MCP financial-system operation fails."""
 
@@ -66,22 +67,30 @@ class MCPGateway:
         start_month: str,
         end_month: str,
     ) -> BankStatementAnalysis:
-        try:
-            payload = self.client.get_bank_statement_analysis(
-                applicant_id,
-                start_month,
-                end_month,
-            )
-            data = self._unwrap(payload)
+        with start_observation(
+            name="tool.get_bank_statement_analysis",
+            as_type="tool",
+            metadata={
+                "service": "mcp",
+                "tool": "get_bank_statement_analysis",
+            },
+        ):
+            try:
+                payload = self.client.get_bank_statement_analysis(
+                    applicant_id,
+                    start_month,
+                    end_month,
+                )
+                data = self._unwrap(payload)
 
-            return BankStatementAnalysis.model_validate(data)
+                return BankStatementAnalysis.model_validate(data)
 
-        except MCPGatewayError:
-            raise
-        except Exception as exc:
-            raise MCPGatewayError(
-                "Bank statement evidence could not be retrieved."
-            ) from exc
+            except MCPGatewayError:
+                raise
+            except Exception as exc:
+                raise MCPGatewayError(
+                    "Bank statement evidence could not be retrieved."
+                ) from exc
 
     def get_fair_lending_policy(self) -> str:
         return self.client.read_resource(self.FAIR_LENDING_RESOURCE)
