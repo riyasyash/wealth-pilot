@@ -622,7 +622,23 @@ def resume_underwriting_graph(
         **reviewer_identity,
     }
 
-    return graph.invoke(
-        Command(resume=resume_payload),
-        config=config,
-    )
+    with underwriting_trace(
+        thread_id=thread_id,
+        user_id=state.get("user_id"),
+        name="wealth-pilot-underwriting-resume",
+    ) as root:
+        result = graph.invoke(
+            Command(resume=resume_payload),
+            config=config,
+        )
+
+        if root is not None:
+            root.update(
+                output={
+                    "terminal_status": result.get("terminal_status"),
+                    "route": result.get("route"),
+                    "resumed": True,
+                }
+            )
+
+        return result

@@ -110,6 +110,7 @@ def underwriting_trace(
     *,
     thread_id: str,
     user_id: str | None,
+    name: str = "wealth-pilot-underwriting",
 ):
     """Create or continue the trace associated with an underwriting session."""
 
@@ -126,17 +127,18 @@ def underwriting_trace(
     if user_id:
         attributes["user_id"] = pseudonymize(user_id)
 
-    with start_observation(
-        name="wealth-pilot-underwriting",
-        as_type="span",
-        metadata={
-            "workflow": "underwriting",
-            "component": "wealth-pilot",
-        },
-        trace_context={"trace_id": trace_id},
-    ) as root:
-
-        with propagate_attributes(**attributes):
+    # Propagate identity before creating the root observation so that
+    # the root and all child observations inherit the same attributes.
+    with propagate_attributes(**attributes):
+        with start_observation(
+            name=name,
+            as_type="span",
+            metadata={
+                "workflow": "underwriting",
+                "component": "wealth-pilot",
+            },
+            trace_context={"trace_id": trace_id},
+        ) as root:
             yield root
 
 
