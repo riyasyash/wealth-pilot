@@ -1,3 +1,5 @@
+from threading import Barrier
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -173,3 +175,77 @@ def test_both_providers_unavailable_returns_explicit_error():
         service.get_report(CreditBureauLookupInput(applicant_id="ASH-A-00000"))
 
     assert exc.value.code == "BUREAU_PROVIDERS_UNAVAILABLE"
+
+
+def test_concurrent_requests_do_not_share_applicant_arguments():
+    barrier = Barrier(2)
+    received = []
+
+    def lookup(args, **kwargs):
+        barrier.wait()
+        received.append(args.applicant_id)
+
+        return valid_report(kwargs["provider_id"]).model_copy(
+            update={"applicant_id": args.applicant_id}
+        )
+
+    primary = CreditBureauProvider(
+        provider_id="primary",
+        dataset_path=Path("primary.csv"),
+        lookup=lookup,
+    )
+
+    secondary = CreditBureauProvider(
+        provider_id="secondary",
+        dataset_path=Path("secondary.csv"),
+        lookup=lookup,
+    )
+
+    service = CreditBureauService(primary, secondary)
+
+    applicant_ids = ["ASH-A-00001", "ASH-A-00002"]
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = [
+            executor.submit(
+                service.get_report,
+                CreditBureauLookupInput(applicant_id=applicant_id),
+            )
+            for applicant_id in applicant_ids
+        ]
+        results = [future.result(timeout=10) for future in futures]
+
+    assert {result.applicant_id for result in results} == set(applicant_ids)
+    assert set(received) == set(applicant_ids)
+
+
+def test_permanent_secondary_error_is_preserved():
+    primary = CreditBureauProvider(
+        provider_id="primary",
+        dataset_path=Path("primary.csv"),
+        lookup=lambda *args, **kwargs: unavailable(),
+    )
+
+    def invalid_secondary(*args, **kwargs):
+        raise ExternalDataToolError(
+            "INVALID_DATA_SOURCE",
+            "Secondary provider data is invalid.",
+        )
+
+    secondary = CreditBureauProvider(
+        provider_id="secondary",
+        dataset_path=Path("secondary.csv"),
+        lookup=invalid_secondary,
+    )
+
+    service = CreditBureauService(
+        primary,
+        secondary,
+        sleep=lambda _: None,
+        jitter=lambda low, high: 0,
+    )
+
+    with pytest.raises(ExternalDataToolError) as exc:
+        service.get_report(CreditBureauLookupInput(applicant_id="ASH-A-00000"))
+
+    assert exc.value.code == "INVALID_DATA_SOURCE"

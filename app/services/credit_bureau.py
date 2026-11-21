@@ -1,8 +1,7 @@
-import logging
 import random
 import time
-from pathlib import Path
 from collections.abc import Callable
+from pathlib import Path
 
 from app.core.circuit_breaker import (
     CircuitBreaker,
@@ -17,8 +16,6 @@ from app.tools.external_data import (
     get_credit_bureau_report,
 )
 
-logger = logging.getLogger(__name__)
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 MOCK_API_DIR = PROJECT_ROOT / "data" / "wealthpilot" / "mock_api"
 
@@ -31,11 +28,31 @@ MAX_BACKOFF_SECONDS = 2.0
 
 
 def is_transient_bureau_error(exc: BaseException) -> bool:
-    """Only provider availability failures are retryable."""
-
     return (
         isinstance(exc, ExternalDataToolError) and exc.code == "DATA_SOURCE_UNAVAILABLE"
     )
+
+
+def should_fallback_to_secondary(exc: Exception) -> bool:
+    if isinstance(exc, CircuitBreakerOpenError):
+        return True
+
+    if isinstance(exc, ExternalDataToolError):
+        return exc.code in {
+            "DATA_SOURCE_UNAVAILABLE",
+            "BUREAU_REPORT_NOT_FOUND",
+        }
+
+    return False
+
+
+class _ProviderUnavailable(Exception):
+    """Internal exception retaining the cause and actual attempt count."""
+
+    def __init__(self, cause: Exception, attempts: int):
+        self.cause = cause
+        self.attempts = attempts
+        super().__init__(str(cause))
 
 
 class CreditBureauProvider:
@@ -52,7 +69,7 @@ class CreditBureauProvider:
         self.dataset_path = dataset_path
         self.lookup = lookup
 
-    def fetch(
+    def get_report(
         self,
         args: CreditBureauLookupInput,
     ) -> CreditBureauReport:
@@ -62,30 +79,18 @@ class CreditBureauProvider:
             provider_id=self.provider_id,
         )
 
-    def get_report(self, args: dict) -> CreditBureauReport:
-        return self.lookup(
-            args,
-            dataset_path=self.dataset_path,
-            provider_id=self.provider_id,
-        )
-
 
 class CreditBureauService:
-    """
-    Resilient bureau retrieval with provider-specific retry and breakers.
-
-    Missing reports may be checked against the secondary provider.
-    Invalid or duplicate reports are not silently bypassed.
-    """
+    """Resilient credit-bureau retrieval with provider-specific breakers."""
 
     def __init__(
         self,
         primary: CreditBureauProvider | None = None,
         secondary: CreditBureauProvider | None = None,
         *,
-        max_attempts: int = 3,
-        base_delay: float = 0.25,
-        max_delay: float = 2.0,
+        max_attempts: int = MAX_ATTEMPTS,
+        base_delay: float = BASE_BACKOFF_SECONDS,
+        max_delay: float = MAX_BACKOFF_SECONDS,
         sleep: Callable[[float], None] = time.sleep,
         jitter: Callable[[float, float], float] = random.uniform,
     ):
@@ -123,24 +128,31 @@ class CreditBureauService:
     def _fetch_with_retry(
         self,
         provider: CreditBureauProvider,
+        args: CreditBureauLookupInput,
     ) -> tuple[CreditBureauReport, int]:
-        last_error = None
+        breaker = self.breakers[provider.provider_id]
 
         for attempt in range(1, self.max_attempts + 1):
             try:
-                report = self.breakers[provider.provider_id].call(
-                    lambda: provider.get_report(self.args)
-                )
+                report = breaker.call(lambda: provider.get_report(args))
                 return report, attempt
 
-            except Exception as exc:
-                last_error = exc
+            except CircuitBreakerOpenError as exc:
+                # The breaker rejected this call; it was not a provider attempt.
+                raise _ProviderUnavailable(
+                    exc,
+                    attempts=attempt - 1,
+                ) from exc
 
+            except Exception as exc:
                 if not is_transient_bureau_error(exc):
                     raise
 
                 if attempt == self.max_attempts:
-                    break
+                    raise _ProviderUnavailable(
+                        exc,
+                        attempts=attempt,
+                    ) from exc
 
                 delay = min(
                     self.base_delay * (2 ** (attempt - 1)),
@@ -149,37 +161,47 @@ class CreditBureauService:
                 delay += self.jitter(0, 0.1)
                 self.sleep(delay)
 
-        raise last_error
+        raise RuntimeError("Unreachable retry state")
 
-    def get_report(self, args: dict) -> CreditBureauReport:
-        self.args = args
+    def get_report(
+        self,
+        args: CreditBureauLookupInput,
+    ) -> CreditBureauReport:
         total_attempts = 0
 
+        # Try primary first.
         try:
-            report, attempts = self._fetch_with_retry(self.primary)
-            total_attempts += attempts
-
+            report, attempts = self._fetch_with_retry(
+                self.primary,
+                args,
+            )
             return report.model_copy(
                 update={
                     "provider_id": "primary",
                     "fallback_used": False,
-                    "retrieval_attempts": total_attempts,
+                    "retrieval_attempts": attempts,
                 }
             )
 
-        except (ExternalDataToolError, CircuitBreakerOpenError) as exc:
+        except _ProviderUnavailable as exc:
+            if not should_fallback_to_secondary(exc.cause):
+                raise exc.cause from exc
+
+            total_attempts += exc.attempts
+
+        except ExternalDataToolError as exc:
             if not should_fallback_to_secondary(exc):
                 raise
 
-            if isinstance(exc, CircuitBreakerOpenError):
-                pass
-            elif is_transient_bureau_error(exc):
-                total_attempts += self.max_attempts
-            else:
-                total_attempts += 1
+            # A report-not-found response is one completed provider request.
+            total_attempts += 1
 
+        # Primary unavailable or report absent: try secondary.
         try:
-            report, attempts = self._fetch_with_retry(self.secondary)
+            report, attempts = self._fetch_with_retry(
+                self.secondary,
+                args,
+            )
             total_attempts += attempts
 
             return report.model_copy(
@@ -190,24 +212,14 @@ class CreditBureauService:
                 }
             )
 
-        except Exception as secondary_error:
+        except _ProviderUnavailable as exc:
+            if not should_fallback_to_secondary(exc.cause):
+                raise exc.cause from exc
+
             raise ExternalDataToolError(
                 "BUREAU_PROVIDERS_UNAVAILABLE",
                 "Both credit bureau providers are unavailable.",
-            ) from secondary_error
-
-
-def should_fallback_to_secondary(exc: Exception) -> bool:
-    if isinstance(exc, CircuitBreakerOpenError):
-        return True
-
-    if isinstance(exc, ExternalDataToolError):
-        return exc.code in {
-            "DATA_SOURCE_UNAVAILABLE",
-            "BUREAU_REPORT_NOT_FOUND",
-        }
-
-    return False
+            ) from exc.cause
 
 
 # One service instance per MCP server process.
