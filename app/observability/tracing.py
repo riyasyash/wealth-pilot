@@ -43,6 +43,8 @@ def start_observation(
     as_type: str = "span",
     metadata: dict | None = None,
     trace_context: dict | None = None,
+    model: str | None = None,
+    model_parameters: dict | None = None,
 ):
     """
     Create a Langfuse observation without capturing application payloads.
@@ -62,6 +64,8 @@ def start_observation(
             as_type=as_type,
             metadata=metadata,
             trace_context=trace_context,
+            model=model,
+            model_parameters=model_parameters,
         )
 
         observation = manager.__enter__()

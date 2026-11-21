@@ -14,6 +14,7 @@ from tenacity import (
 )
 
 from app.core.config import LLMConfig
+from app.observability.tracing import start_observation
 
 logger = logging.getLogger(__name__)
 
@@ -265,11 +266,69 @@ class LLMClient:
                 [tool["function"]["name"] for tool in (tools or [])],
                 self.config.max_tokens,
             )
-            response = self._call_provider(**kwargs)
+            with start_observation(
+                name="llm.completion",
+                as_type="generation",
+                model=model,
+                model_parameters={
+                    "temperature": self.config.temperature,
+                    "max_tokens": self.config.max_tokens,
+                    "timeout": self.config.timeout,
+                },
+                metadata={
+                    "provider": "litellm",
+                    "llm_mode": self.config.llm_mode,
+                },
+            ) as generation:
+                response = self._call_provider(**kwargs)
+
+                usage = getattr(response, "usage", None)
+
+                prompt_tokens = getattr(usage, "prompt_tokens", None)
+                completion_tokens = getattr(usage, "completion_tokens", None)
+                hidden_params = getattr(response, "_hidden_params", None)
+
+                cost_usd = (
+                    hidden_params.get("response_cost")
+                    if isinstance(hidden_params, dict)
+                    else None
+                )
+
+                if cost_usd is None:
+                    try:
+                        cost_usd = litellm.completion_cost(completion_response=response)
+                    except Exception as cost_exc:
+                        logger.debug(
+                            "LLM cost unavailable: model=%s error_type=%s",
+                            self.config.model,
+                            type(cost_exc).__name__,
+                        )
+
+                try:
+                    cost_usd = float(cost_usd) if cost_usd is not None else None
+                except (TypeError, ValueError):
+                    cost_usd = None
+
+                if generation is not None:
+                    usage_details = {}
+
+                    if prompt_tokens is not None:
+                        usage_details["input_tokens"] = prompt_tokens
+
+                    if completion_tokens is not None:
+                        usage_details["output_tokens"] = completion_tokens
+
+                    generation.update(
+                        model=getattr(response, "model", self.config.model),
+                        usage_details=usage_details or None,
+                        cost_details=(
+                            {"total": cost_usd} if cost_usd is not None else None
+                        ),
+                    )
 
             choice = response.choices[0]
             message = choice.message
-            
+
             content = message.content
             tool_calls = _parse_tool_calls(message)
             reasoning_content = _read_field(message, "reasoning_content")
@@ -293,7 +352,6 @@ class LLMClient:
                     model=self.config.model,
                 )
 
-            usage = getattr(response, "usage", None)
             choice = response.choices[0]
             finish_reason = _read_field(choice, "finish_reason")
 
@@ -305,11 +363,6 @@ class LLMClient:
                 )
             hidden_params = getattr(response, "_hidden_params", None)
 
-            cost_usd = (
-                hidden_params.get("response_cost")
-                if isinstance(hidden_params, dict)
-                else None
-            )
 
             if cost_usd is None:
                 try:
