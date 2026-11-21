@@ -1,3 +1,4 @@
+from scripts.fault_injection.report import build_report
 from scripts.fault_injection.runner import run_all_scenarios
 
 
@@ -30,7 +31,6 @@ def test_persistent_outage_is_contained_by_circuit_breaker():
     assert hardened["circuit_breaker_rejections"] == 2
     assert hardened["final_circuit_state"] == "open"
 
-    # The breaker prevents requests 4 and 5 from reaching the provider.
     assert hardened["provider_attempts"] == 9
     assert hardened["failures"] == 5
 
@@ -74,6 +74,45 @@ def test_permanent_errors_are_not_retried():
 def test_no_fallback_is_claimed():
     report = run_all_scenarios()
 
+    assert report["harness"]["fallback_implemented"] is False
+
     for scenario in report["scenarios"]:
         assert scenario["hardened"]["fallback_calls"] == 0
         assert scenario["hardened"]["fallback_rate"] == 0.0
+
+
+def test_latency_is_deterministic_and_explicitly_modeled():
+    report = run_all_scenarios()
+    scenario = get_scenario(report, "transient_recovery")
+
+    assert report["harness"]["latency_model"]["type"] == ("deterministic_simulation")
+    assert (
+        report["harness"]["latency_model"]["includes_live_provider_measurements"]
+        is False
+    )
+
+    # Baseline: one 100ms provider call.
+    assert scenario["baseline"]["modeled_latency_ms"]["avg"] == 100.0
+
+    # Hardened: 3 provider calls + 2s + 4s retry backoff.
+    assert scenario["hardened"]["modeled_latency_ms"]["avg"] == 6300.0
+
+
+def test_circuit_rejections_add_no_provider_latency():
+    report = run_all_scenarios()
+    scenario = get_scenario(report, "persistent_outage")
+
+    hardened = scenario["hardened"]
+
+    assert hardened["circuit_breaker_rejections"] == 2
+    assert hardened["modeled_latency_ms"]["avg"] == 3780.0
+
+
+def test_report_includes_latency_comparison():
+    report = build_report()
+    scenario = get_scenario(report, "transient_recovery")
+
+    comparison = scenario["comparison"]
+
+    assert comparison["modeled_avg_latency_delta_ms"] == 6200.0
+    assert comparison["modeled_p95_latency_delta_ms"] == 6200.0

@@ -4,6 +4,16 @@
     "failure_threshold": 3,
     "recovery_timeout_seconds": 30.0,
     "fallback_implemented": false,
+    "latency_model": {
+      "type": "deterministic_simulation",
+      "provider_call_ms": 100.0,
+      "retry_backoff_ms": [
+        2000.0,
+        4000.0
+      ],
+      "includes_live_provider_measurements": false,
+      "description": "Modeled latency = provider call time + retry backoff. Circuit-breaker rejections add no provider latency. Values are assumptions, not production measurements."
+    },
     "note": "Fault injection uses deterministic synthetic provider errors. No live LLM provider is called."
   },
   "scenarios": [
@@ -21,10 +31,10 @@
         "circuit_breaker_rejections": 0,
         "fallback_calls": 0,
         "fallback_rate": 0.0,
-        "latency_ms": {
-          "avg": 0.0,
-          "p95": 0.0,
-          "max": 0.0
+        "modeled_latency_ms": {
+          "avg": 100.0,
+          "p95": 100.0,
+          "max": 100.0
         },
         "provider_calls": 1,
         "final_circuit_state": "disabled"
@@ -40,10 +50,10 @@
         "circuit_breaker_rejections": 0,
         "fallback_calls": 0,
         "fallback_rate": 0.0,
-        "latency_ms": {
-          "avg": 0.01,
-          "p95": 0.01,
-          "max": 0.01
+        "modeled_latency_ms": {
+          "avg": 6300.0,
+          "p95": 6300.0,
+          "max": 6300.0
         },
         "provider_calls": 3,
         "final_circuit_state": "closed"
@@ -53,7 +63,9 @@
         "error_rate_delta": -1.0,
         "provider_attempts_delta": 2,
         "retry_count_delta": 2,
-        "circuit_breaker_rejections": 0
+        "circuit_breaker_rejections": 0,
+        "modeled_avg_latency_delta_ms": 6200.0,
+        "modeled_p95_latency_delta_ms": 6200.0
       }
     },
     {
@@ -70,10 +82,10 @@
         "circuit_breaker_rejections": 0,
         "fallback_calls": 0,
         "fallback_rate": 0.0,
-        "latency_ms": {
-          "avg": 0.0,
-          "p95": 0.0,
-          "max": 0.0
+        "modeled_latency_ms": {
+          "avg": 100.0,
+          "p95": 100.0,
+          "max": 100.0
         },
         "provider_calls": 5,
         "final_circuit_state": "disabled"
@@ -89,10 +101,10 @@
         "circuit_breaker_rejections": 2,
         "fallback_calls": 0,
         "fallback_rate": 0.0,
-        "latency_ms": {
-          "avg": 0.0,
-          "p95": 0.01,
-          "max": 0.01
+        "modeled_latency_ms": {
+          "avg": 3780.0,
+          "p95": 6300.0,
+          "max": 6300.0
         },
         "provider_calls": 9,
         "final_circuit_state": "open"
@@ -102,7 +114,9 @@
         "error_rate_delta": 0.0,
         "provider_attempts_delta": 4,
         "retry_count_delta": 6,
-        "circuit_breaker_rejections": 2
+        "circuit_breaker_rejections": 2,
+        "modeled_avg_latency_delta_ms": 3680.0,
+        "modeled_p95_latency_delta_ms": 6200.0
       }
     },
     {
@@ -119,10 +133,10 @@
         "circuit_breaker_rejections": 0,
         "fallback_calls": 0,
         "fallback_rate": 0.0,
-        "latency_ms": {
-          "avg": 0.0,
-          "p95": 0.0,
-          "max": 0.0
+        "modeled_latency_ms": {
+          "avg": 100.0,
+          "p95": 100.0,
+          "max": 100.0
         },
         "provider_calls": 1,
         "final_circuit_state": "disabled"
@@ -138,10 +152,10 @@
         "circuit_breaker_rejections": 0,
         "fallback_calls": 0,
         "fallback_rate": 0.0,
-        "latency_ms": {
-          "avg": 0.0,
-          "p95": 0.0,
-          "max": 0.0
+        "modeled_latency_ms": {
+          "avg": 6300.0,
+          "p95": 6300.0,
+          "max": 6300.0
         },
         "provider_calls": 3,
         "final_circuit_state": "closed"
@@ -151,7 +165,9 @@
         "error_rate_delta": -1.0,
         "provider_attempts_delta": 2,
         "retry_count_delta": 2,
-        "circuit_breaker_rejections": 0
+        "circuit_breaker_rejections": 0,
+        "modeled_avg_latency_delta_ms": 6200.0,
+        "modeled_p95_latency_delta_ms": 6200.0
       }
     },
     {
@@ -168,10 +184,10 @@
         "circuit_breaker_rejections": 0,
         "fallback_calls": 0,
         "fallback_rate": 0.0,
-        "latency_ms": {
-          "avg": 0.0,
-          "p95": 0.0,
-          "max": 0.0
+        "modeled_latency_ms": {
+          "avg": 100.0,
+          "p95": 100.0,
+          "max": 100.0
         },
         "provider_calls": 1,
         "final_circuit_state": "disabled"
@@ -187,10 +203,10 @@
         "circuit_breaker_rejections": 0,
         "fallback_calls": 0,
         "fallback_rate": 0.0,
-        "latency_ms": {
-          "avg": 0.0,
-          "p95": 0.0,
-          "max": 0.0
+        "modeled_latency_ms": {
+          "avg": 6300.0,
+          "p95": 6300.0,
+          "max": 6300.0
         },
         "provider_calls": 3,
         "final_circuit_state": "closed"
@@ -200,7 +216,9 @@
         "error_rate_delta": -1.0,
         "provider_attempts_delta": 2,
         "retry_count_delta": 2,
-        "circuit_breaker_rejections": 0
+        "circuit_breaker_rejections": 0,
+        "modeled_avg_latency_delta_ms": 6200.0,
+        "modeled_p95_latency_delta_ms": 6200.0
       }
     },
     {
@@ -217,10 +235,10 @@
         "circuit_breaker_rejections": 0,
         "fallback_calls": 0,
         "fallback_rate": 0.0,
-        "latency_ms": {
-          "avg": 0.0,
-          "p95": 0.0,
-          "max": 0.0
+        "modeled_latency_ms": {
+          "avg": 100.0,
+          "p95": 100.0,
+          "max": 100.0
         },
         "provider_calls": 5,
         "final_circuit_state": "disabled"
@@ -236,10 +254,10 @@
         "circuit_breaker_rejections": 0,
         "fallback_calls": 0,
         "fallback_rate": 0.0,
-        "latency_ms": {
-          "avg": 0.0,
-          "p95": 0.0,
-          "max": 0.0
+        "modeled_latency_ms": {
+          "avg": 3820.0,
+          "p95": 6300.0,
+          "max": 6300.0
         },
         "provider_calls": 11,
         "final_circuit_state": "closed"
@@ -249,7 +267,9 @@
         "error_rate_delta": 0.0,
         "provider_attempts_delta": 6,
         "retry_count_delta": 6,
-        "circuit_breaker_rejections": 0
+        "circuit_breaker_rejections": 0,
+        "modeled_avg_latency_delta_ms": 3720.0,
+        "modeled_p95_latency_delta_ms": 6200.0
       }
     },
     {
@@ -266,10 +286,10 @@
         "circuit_breaker_rejections": 0,
         "fallback_calls": 0,
         "fallback_rate": 0.0,
-        "latency_ms": {
-          "avg": 0.0,
-          "p95": 0.0,
-          "max": 0.0
+        "modeled_latency_ms": {
+          "avg": 100.0,
+          "p95": 100.0,
+          "max": 100.0
         },
         "provider_calls": 1,
         "final_circuit_state": "disabled"
@@ -285,10 +305,10 @@
         "circuit_breaker_rejections": 0,
         "fallback_calls": 0,
         "fallback_rate": 0.0,
-        "latency_ms": {
-          "avg": 0.0,
-          "p95": 0.0,
-          "max": 0.0
+        "modeled_latency_ms": {
+          "avg": 100.0,
+          "p95": 100.0,
+          "max": 100.0
         },
         "provider_calls": 1,
         "final_circuit_state": "closed"
@@ -298,7 +318,9 @@
         "error_rate_delta": 0.0,
         "provider_attempts_delta": 0,
         "retry_count_delta": 0,
-        "circuit_breaker_rejections": 0
+        "circuit_breaker_rejections": 0,
+        "modeled_avg_latency_delta_ms": 0.0,
+        "modeled_p95_latency_delta_ms": 0.0
       }
     }
   ]

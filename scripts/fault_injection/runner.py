@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import math
-import time
 from dataclasses import dataclass
 from typing import Any
 
@@ -20,6 +19,11 @@ MAX_ATTEMPTS = 3
 FAILURE_THRESHOLD = 3
 RECOVERY_TIMEOUT_SECONDS = 30.0
 
+# Deterministic latency model. These are assumptions for simulation,
+# not measurements from a live provider.
+SIMULATED_PROVIDER_LATENCY_MS = 100.0
+RETRY_BACKOFF_MS = (2_000.0, 4_000.0)
+
 
 class FakeClock:
     def __init__(self):
@@ -36,7 +40,7 @@ class FakeClock:
 class RequestResult:
     success: bool
     attempts: int
-    latency_ms: float
+    modeled_latency_ms: float
     error_type: str | None = None
     circuit_rejected: bool = False
 
@@ -83,8 +87,7 @@ def summarize(results: list[RequestResult]) -> dict[str, Any]:
     total = len(results)
     successes = sum(result.success for result in results)
     failures = total - successes
-
-    latencies = [result.latency_ms for result in results]
+    latencies = [result.modeled_latency_ms for result in results]
 
     return {
         "logical_requests": total,
@@ -99,8 +102,8 @@ def summarize(results: list[RequestResult]) -> dict[str, Any]:
         ),
         "fallback_calls": 0,
         "fallback_rate": 0.0,
-        "latency_ms": {
-            "avg": (round(sum(latencies) / total, 2) if total else 0.0),
+        "modeled_latency_ms": {
+            "avg": round(sum(latencies) / total, 2) if total else 0.0,
             "p95": percentile(latencies, 0.95),
             "max": round(max(latencies), 2) if latencies else 0.0,
         },
@@ -114,7 +117,6 @@ def execute_request(
     breaker: CircuitBreaker | None,
 ) -> RequestResult:
     injector.begin_request()
-    start = time.perf_counter()
     attempts = 0
 
     def invoke_with_retries() -> str:
@@ -138,28 +140,34 @@ def execute_request(
             # Matches production: retries execute inside breaker.call().
             breaker.call(invoke_with_retries)
 
-        return RequestResult(
-            success=True,
-            attempts=attempts,
-            latency_ms=(time.perf_counter() - start) * 1000,
-        )
+        success = True
+        error_type = None
+        circuit_rejected = False
 
     except CircuitBreakerOpenError as exc:
-        return RequestResult(
-            success=False,
-            attempts=0,
-            latency_ms=(time.perf_counter() - start) * 1000,
-            error_type=type(exc).__name__,
-            circuit_rejected=True,
-        )
+        success = False
+        error_type = type(exc).__name__
+        circuit_rejected = True
+        attempts = 0
 
     except Exception as exc:
-        return RequestResult(
-            success=False,
-            attempts=attempts,
-            latency_ms=(time.perf_counter() - start) * 1000,
-            error_type=type(exc).__name__,
-        )
+        success = False
+        error_type = type(exc).__name__
+        circuit_rejected = False
+
+    # Model provider time and retry backoff without sleeping.
+    provider_time = attempts * SIMULATED_PROVIDER_LATENCY_MS
+    retry_count = max(0, attempts - 1)
+    backoff_time = sum(RETRY_BACKOFF_MS[:retry_count])
+    modeled_latency = provider_time + backoff_time
+
+    return RequestResult(
+        success=success,
+        attempts=attempts,
+        modeled_latency_ms=modeled_latency,
+        error_type=error_type,
+        circuit_rejected=circuit_rejected,
+    )
 
 
 def run_policy(
@@ -169,7 +177,6 @@ def run_policy(
 ) -> dict[str, Any]:
     injector = FaultInjector(scenario)
     clock = FakeClock()
-
     breaker = None
 
     if hardened:
@@ -184,9 +191,8 @@ def run_policy(
 
     results: list[RequestResult] = []
 
-    for request_index in range(scenario.logical_requests):
-        # For the recovery scenario, simulate provider recovery after
-        # the circuit has opened and its recovery interval has elapsed.
+    for _ in range(scenario.logical_requests):
+        # Simulate provider recovery after the breaker cooldown.
         if (
             hardened
             and scenario.recovery_after_open
@@ -200,11 +206,9 @@ def run_policy(
             max_attempts=MAX_ATTEMPTS if hardened else 1,
             breaker=breaker,
         )
-
         results.append(result)
 
     summary = summarize(results)
-
     summary["provider_calls"] = injector.provider_calls
     summary["final_circuit_state"] = (
         breaker.state.value if breaker is not None else "disabled"
@@ -229,6 +233,17 @@ def run_all_scenarios() -> dict[str, Any]:
             "failure_threshold": FAILURE_THRESHOLD,
             "recovery_timeout_seconds": RECOVERY_TIMEOUT_SECONDS,
             "fallback_implemented": False,
+            "latency_model": {
+                "type": "deterministic_simulation",
+                "provider_call_ms": SIMULATED_PROVIDER_LATENCY_MS,
+                "retry_backoff_ms": list(RETRY_BACKOFF_MS),
+                "includes_live_provider_measurements": False,
+                "description": (
+                    "Modeled latency = provider call time + retry backoff. "
+                    "Circuit-breaker rejections add no provider latency. "
+                    "Values are assumptions, not production measurements."
+                ),
+            },
             "note": (
                 "Fault injection uses deterministic synthetic provider "
                 "errors. No live LLM provider is called."

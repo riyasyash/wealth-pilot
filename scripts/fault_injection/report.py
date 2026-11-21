@@ -15,7 +15,7 @@ def build_report() -> dict[str, Any]:
         baseline = scenario["baseline"]
         hardened = scenario["hardened"]
 
-        scenario["comparison"] = {
+        report_comparison = {
             "success_rate_delta": round(
                 hardened["success_rate"] - baseline["success_rate"], 4
             ),
@@ -25,9 +25,21 @@ def build_report() -> dict[str, Any]:
             "provider_attempts_delta": (
                 hardened["provider_attempts"] - baseline["provider_attempts"]
             ),
-            "retry_count_delta": (hardened["retries"] - baseline["retries"]),
+            "retry_count_delta": hardened["retries"] - baseline["retries"],
             "circuit_breaker_rejections": (hardened["circuit_breaker_rejections"]),
+            "modeled_avg_latency_delta_ms": round(
+                hardened["modeled_latency_ms"]["avg"]
+                - baseline["modeled_latency_ms"]["avg"],
+                2,
+            ),
+            "modeled_p95_latency_delta_ms": round(
+                hardened["modeled_latency_ms"]["p95"]
+                - baseline["modeled_latency_ms"]["p95"],
+                2,
+            ),
         }
+
+        scenario["comparison"] = report_comparison
 
     return report
 
@@ -49,6 +61,7 @@ def main() -> None:
     output_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
 
     print(f"Fault-injection report written to: {output_path}")
+    print("Latency figures are modeled, not measured from a live provider.")
     print()
 
     for scenario in report["scenarios"]:
@@ -59,14 +72,16 @@ def main() -> None:
         print(
             f"  Baseline:  success={baseline['success_rate']:.0%}, "
             f"attempts={baseline['provider_attempts']}, "
-            f"errors={baseline['failures']}"
+            f"errors={baseline['failures']}, "
+            f"modeled_avg={baseline['modeled_latency_ms']['avg']:.0f}ms"
         )
         print(
             f"  Hardened:  success={hardened['success_rate']:.0%}, "
             f"attempts={hardened['provider_attempts']}, "
             f"errors={hardened['failures']}, "
             f"breaker_rejections="
-            f"{hardened['circuit_breaker_rejections']}"
+            f"{hardened['circuit_breaker_rejections']}, "
+            f"modeled_avg={hardened['modeled_latency_ms']['avg']:.0f}ms"
         )
         print()
 
