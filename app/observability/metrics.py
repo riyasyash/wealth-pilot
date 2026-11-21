@@ -92,29 +92,21 @@ class MetricsCollector:
         }
 
     def snapshot(self, run_id: str | None = None) -> dict[str, Any]:
-        """Return aggregate metrics, optionally scoped to one run."""
-        bureau_by_run = {
-            current_run: self._aggregate_bureau(records)
-            for current_run, records in self._bureau_records.items()
-            if run_id is None or current_run == run_id
-        }
+        """Return a consistent metrics snapshot, optionally scoped to one run."""
 
-        all_bureau_records = [
-            record for records in self._bureau_records.values() for record in records
-        ]
-
-        if run_id is not None:
-            all_bureau_records = [
-                record
-                for current_run, records in self._bureau_records.items()
-                if current_run == run_id
-                for record in records
-            ]
+        # Copy both metric stores under the same lock so the snapshot
+        # represents a consistent view of the collector.
         with self._lock:
             records_by_key = {
                 key: list(records)
                 for key, records in self._records.items()
                 if run_id is None or key[0] == run_id
+            }
+
+            bureau_records_by_run = {
+                current_run: list(records)
+                for current_run, records in self._bureau_records.items()
+                if run_id is None or current_run == run_id
             }
 
         by_run: dict[str, dict[str, Any]] = defaultdict(dict)
@@ -123,6 +115,10 @@ class MetricsCollector:
         for (record_run_id, agent), records in records_by_key.items():
             by_run[record_run_id][agent] = self._aggregate(records)
             all_records.extend(records)
+
+        all_bureau_records = [
+            record for records in bureau_records_by_run.values() for record in records
+        ]
 
         return {
             "overall": self._aggregate(all_records),
@@ -142,7 +138,10 @@ class MetricsCollector:
             },
             "credit_bureau": {
                 "overall": self._aggregate_bureau(all_bureau_records),
-                "runs": bureau_by_run,
+                "runs": {
+                    current_run: self._aggregate_bureau(records)
+                    for current_run, records in bureau_records_by_run.items()
+                },
             },
         }
 
