@@ -1,0 +1,305 @@
+{
+  "harness": {
+    "max_attempts": 3,
+    "failure_threshold": 3,
+    "recovery_timeout_seconds": 30.0,
+    "fallback_implemented": false,
+    "note": "Fault injection uses deterministic synthetic provider errors. No live LLM provider is called."
+  },
+  "scenarios": [
+    {
+      "scenario": "transient_recovery",
+      "description": "Provider fails twice, then recovers",
+      "baseline": {
+        "logical_requests": 1,
+        "successes": 0,
+        "failures": 1,
+        "success_rate": 0.0,
+        "error_rate": 1.0,
+        "provider_attempts": 1,
+        "retries": 0,
+        "circuit_breaker_rejections": 0,
+        "fallback_calls": 0,
+        "fallback_rate": 0.0,
+        "latency_ms": {
+          "avg": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "provider_calls": 1,
+        "final_circuit_state": "disabled"
+      },
+      "hardened": {
+        "logical_requests": 1,
+        "successes": 1,
+        "failures": 0,
+        "success_rate": 1.0,
+        "error_rate": 0.0,
+        "provider_attempts": 3,
+        "retries": 2,
+        "circuit_breaker_rejections": 0,
+        "fallback_calls": 0,
+        "fallback_rate": 0.0,
+        "latency_ms": {
+          "avg": 0.01,
+          "p95": 0.01,
+          "max": 0.01
+        },
+        "provider_calls": 3,
+        "final_circuit_state": "closed"
+      },
+      "comparison": {
+        "success_rate_delta": 1.0,
+        "error_rate_delta": -1.0,
+        "provider_attempts_delta": 2,
+        "retry_count_delta": 2,
+        "circuit_breaker_rejections": 0
+      }
+    },
+    {
+      "scenario": "persistent_outage",
+      "description": "Provider remains unavailable",
+      "baseline": {
+        "logical_requests": 5,
+        "successes": 0,
+        "failures": 5,
+        "success_rate": 0.0,
+        "error_rate": 1.0,
+        "provider_attempts": 5,
+        "retries": 0,
+        "circuit_breaker_rejections": 0,
+        "fallback_calls": 0,
+        "fallback_rate": 0.0,
+        "latency_ms": {
+          "avg": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "provider_calls": 5,
+        "final_circuit_state": "disabled"
+      },
+      "hardened": {
+        "logical_requests": 5,
+        "successes": 0,
+        "failures": 5,
+        "success_rate": 0.0,
+        "error_rate": 1.0,
+        "provider_attempts": 9,
+        "retries": 6,
+        "circuit_breaker_rejections": 2,
+        "fallback_calls": 0,
+        "fallback_rate": 0.0,
+        "latency_ms": {
+          "avg": 0.0,
+          "p95": 0.01,
+          "max": 0.01
+        },
+        "provider_calls": 9,
+        "final_circuit_state": "open"
+      },
+      "comparison": {
+        "success_rate_delta": 0.0,
+        "error_rate_delta": 0.0,
+        "provider_attempts_delta": 4,
+        "retry_count_delta": 6,
+        "circuit_breaker_rejections": 2
+      }
+    },
+    {
+      "scenario": "rate_limit",
+      "description": "Provider returns transient rate-limit errors",
+      "baseline": {
+        "logical_requests": 1,
+        "successes": 0,
+        "failures": 1,
+        "success_rate": 0.0,
+        "error_rate": 1.0,
+        "provider_attempts": 1,
+        "retries": 0,
+        "circuit_breaker_rejections": 0,
+        "fallback_calls": 0,
+        "fallback_rate": 0.0,
+        "latency_ms": {
+          "avg": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "provider_calls": 1,
+        "final_circuit_state": "disabled"
+      },
+      "hardened": {
+        "logical_requests": 1,
+        "successes": 1,
+        "failures": 0,
+        "success_rate": 1.0,
+        "error_rate": 0.0,
+        "provider_attempts": 3,
+        "retries": 2,
+        "circuit_breaker_rejections": 0,
+        "fallback_calls": 0,
+        "fallback_rate": 0.0,
+        "latency_ms": {
+          "avg": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "provider_calls": 3,
+        "final_circuit_state": "closed"
+      },
+      "comparison": {
+        "success_rate_delta": 1.0,
+        "error_rate_delta": -1.0,
+        "provider_attempts_delta": 2,
+        "retry_count_delta": 2,
+        "circuit_breaker_rejections": 0
+      }
+    },
+    {
+      "scenario": "timeout",
+      "description": "Provider times out before recovering",
+      "baseline": {
+        "logical_requests": 1,
+        "successes": 0,
+        "failures": 1,
+        "success_rate": 0.0,
+        "error_rate": 1.0,
+        "provider_attempts": 1,
+        "retries": 0,
+        "circuit_breaker_rejections": 0,
+        "fallback_calls": 0,
+        "fallback_rate": 0.0,
+        "latency_ms": {
+          "avg": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "provider_calls": 1,
+        "final_circuit_state": "disabled"
+      },
+      "hardened": {
+        "logical_requests": 1,
+        "successes": 1,
+        "failures": 0,
+        "success_rate": 1.0,
+        "error_rate": 0.0,
+        "provider_attempts": 3,
+        "retries": 2,
+        "circuit_breaker_rejections": 0,
+        "fallback_calls": 0,
+        "fallback_rate": 0.0,
+        "latency_ms": {
+          "avg": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "provider_calls": 3,
+        "final_circuit_state": "closed"
+      },
+      "comparison": {
+        "success_rate_delta": 1.0,
+        "error_rate_delta": -1.0,
+        "provider_attempts_delta": 2,
+        "retry_count_delta": 2,
+        "circuit_breaker_rejections": 0
+      }
+    },
+    {
+      "scenario": "circuit_recovery",
+      "description": "Provider outage triggers the breaker, then recovers",
+      "baseline": {
+        "logical_requests": 5,
+        "successes": 2,
+        "failures": 3,
+        "success_rate": 0.4,
+        "error_rate": 0.6,
+        "provider_attempts": 5,
+        "retries": 0,
+        "circuit_breaker_rejections": 0,
+        "fallback_calls": 0,
+        "fallback_rate": 0.0,
+        "latency_ms": {
+          "avg": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "provider_calls": 5,
+        "final_circuit_state": "disabled"
+      },
+      "hardened": {
+        "logical_requests": 5,
+        "successes": 2,
+        "failures": 3,
+        "success_rate": 0.4,
+        "error_rate": 0.6,
+        "provider_attempts": 11,
+        "retries": 6,
+        "circuit_breaker_rejections": 0,
+        "fallback_calls": 0,
+        "fallback_rate": 0.0,
+        "latency_ms": {
+          "avg": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "provider_calls": 11,
+        "final_circuit_state": "closed"
+      },
+      "comparison": {
+        "success_rate_delta": 0.0,
+        "error_rate_delta": 0.0,
+        "provider_attempts_delta": 6,
+        "retry_count_delta": 6,
+        "circuit_breaker_rejections": 0
+      }
+    },
+    {
+      "scenario": "permanent_error",
+      "description": "Provider returns a non-transient error",
+      "baseline": {
+        "logical_requests": 1,
+        "successes": 0,
+        "failures": 1,
+        "success_rate": 0.0,
+        "error_rate": 1.0,
+        "provider_attempts": 1,
+        "retries": 0,
+        "circuit_breaker_rejections": 0,
+        "fallback_calls": 0,
+        "fallback_rate": 0.0,
+        "latency_ms": {
+          "avg": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "provider_calls": 1,
+        "final_circuit_state": "disabled"
+      },
+      "hardened": {
+        "logical_requests": 1,
+        "successes": 0,
+        "failures": 1,
+        "success_rate": 0.0,
+        "error_rate": 1.0,
+        "provider_attempts": 1,
+        "retries": 0,
+        "circuit_breaker_rejections": 0,
+        "fallback_calls": 0,
+        "fallback_rate": 0.0,
+        "latency_ms": {
+          "avg": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "provider_calls": 1,
+        "final_circuit_state": "closed"
+      },
+      "comparison": {
+        "success_rate_delta": 0.0,
+        "error_rate_delta": 0.0,
+        "provider_attempts_delta": 0,
+        "retry_count_delta": 0,
+        "circuit_breaker_rejections": 0
+      }
+    }
+  ]
+}
