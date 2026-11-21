@@ -1,5 +1,7 @@
+from decimal import Decimal, InvalidOperation
 import json
 import logging
+import re
 
 from app.core.llm import LLMClient, LLMClientError
 from app.domain.committee_models import (
@@ -239,6 +241,13 @@ class CommitteeCriticAgent:
             risk_review=risk_review,
             validated_evidence=validated_evidence,
         )
+        deterministic_issues.extend(
+            cls._find_incorrect_bureau_scores(
+                analyst_assessment=analyst_assessment,
+                risk_review=risk_review,
+                validated_evidence=validated_evidence,
+            )
+        )
 
         compliance_requires_escalation = (
             compliance_review.status != "pass"
@@ -334,6 +343,105 @@ class CommitteeCriticAgent:
                 ),
             }
         )
+
+    @staticmethod
+    def _canonical_bureau_score(
+        validated_evidence: list[EvidenceItem],
+    ) -> Decimal | None:
+        """Read the authoritative bureau score from validated tool evidence."""
+
+        for item in validated_evidence:
+            if item.source.rsplit(".", 1)[-1] != "bureau_score":
+                continue
+
+            _, separator, raw_value = item.finding.partition("=")
+
+            if not separator:
+                continue
+
+            try:
+                value = json.loads(raw_value.strip())
+                score = Decimal(str(value))
+            except (json.JSONDecodeError, InvalidOperation, ValueError):
+                continue
+
+            if score.is_finite():
+                return score
+
+        return None
+
+    @classmethod
+    def _find_incorrect_bureau_scores(
+        cls,
+        *,
+        analyst_assessment: RiskAnalysis,
+        risk_review: RiskReview,
+        validated_evidence: list[EvidenceItem],
+    ) -> list[CommitteeIssue]:
+        """Compare explicitly labelled bureau-score claims with tool evidence."""
+
+        canonical_score = cls._canonical_bureau_score(validated_evidence)
+
+        if canonical_score is None:
+            return []
+
+        score_pattern = re.compile(
+            r"\bbureau\s+score" r"(?:\s+of)?\s*[:=]?\s*([\d,]+)\b",
+            re.IGNORECASE,
+        )
+
+        claims = [
+            ("analyst", analyst_assessment.summary),
+            *[
+                ("analyst", claim)
+                for claim in (
+                    analyst_assessment.key_risks
+                    + analyst_assessment.mitigants
+                    + analyst_assessment.missing_information
+                    + analyst_assessment.limitations
+                )
+            ],
+            ("risk_reviewer", risk_review.assessment),
+            *[
+                ("risk_reviewer", claim)
+                for claim in (
+                    risk_review.challenged_findings
+                    + risk_review.additional_risks
+                    + risk_review.unsupported_claims
+                )
+            ],
+        ]
+
+        issues = []
+
+        for source_name, text in claims:
+            for match in score_pattern.finditer(text):
+                raw_claim = match.group(1).replace(",", "")
+
+                try:
+                    claimed_score = Decimal(raw_claim)
+                except InvalidOperation:
+                    continue
+
+                if claimed_score == canonical_score:
+                    continue
+
+                issues.append(
+                    CommitteeIssue(
+                        category="incorrect_figure",
+                        description=(
+                            f"The {source_name} stated a bureau score of "
+                            f"{claimed_score}, but validated tool evidence "
+                            f"reports {canonical_score}."
+                        ),
+                        affected_claim=(f"bureau score = {claimed_score}"),
+                        expected_correction=(
+                            f"Use the validated bureau score " f"{canonical_score}."
+                        ),
+                    )
+                )
+
+        return issues
 
 
 def _committee_critique_response_format() -> dict:

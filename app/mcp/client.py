@@ -151,7 +151,11 @@ class MCPClient:
                         if not future.done():
                             future.set_result(result)
 
-        except BaseException as exc:
+        except asyncio.CancelledError:
+            if not self._closed:
+                raise
+
+        except Exception as exc:
             if not self._ready.is_set():
                 self._startup_error = exc
                 self._ready.set()
@@ -160,10 +164,7 @@ class MCPClient:
                     "MCP session terminated: error_type=%s",
                     type(exc).__name__,
                 )
-        except asyncio.CancelledError:
-            if not self._closing:
-                raise
-            # Expected cancellation while closing the MCP session.
+
         finally:
             self._session = None
             self._requests = None

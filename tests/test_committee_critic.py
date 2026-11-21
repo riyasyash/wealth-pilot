@@ -1,5 +1,4 @@
 import json
-
 import pytest
 
 from app.agents.committee_critic import (
@@ -218,32 +217,6 @@ def test_critic_receives_no_raw_applicant_identity():
         assert forbidden not in prompt
 
 
-def test_critic_preserves_incorrect_figure_finding():
-    issue = {
-        "category": "incorrect_figure",
-        "description": (
-            "The analyst cited a bureau score of 820, "
-            "but the validated evidence reports 720."
-        ),
-        "affected_claim": "bureau score = 820",
-        "expected_correction": "Correct the bureau score to 720.",
-    }
-
-    response = valid_critique(
-        verdict="revise_analyst",
-        issues=[issue],
-        reasoning="The analyst reported an incorrect bureau score.",
-    )
-
-    agent, _ = make_agent(llm_result(json.dumps(response)))
-
-    result = run_review(agent)
-
-    assert result.verdict == "revise_analyst"
-    assert result.issues[0].category == "incorrect_figure"
-    assert "720" in result.issues[0].expected_correction
-
-
 def test_critic_deterministically_rejects_fabricated_analyst_evidence():
     fabricated = valid_evidence().model_copy(
         update={
@@ -444,3 +417,41 @@ def test_critic_cannot_accept_unresolved_risk_concern():
 
     assert result.verdict == "revise_analyst"
     assert any(issue.category == "risk_inconsistency" for issue in result.issues)
+
+
+def test_critic_deterministically_rejects_incorrect_bureau_score():
+    analysis = valid_analysis(
+        summary=(
+            "The applicant has a bureau score of 820, "
+            "indicating a strong credit profile."
+        )
+    )
+
+    # The LLM incorrectly accepts the assessment.
+    agent, _ = make_agent(llm_result(json.dumps(valid_critique())))
+
+    result = run_review(
+        agent,
+        analyst_assessment=analysis,
+    )
+
+    assert result.verdict == "revise_analyst"
+
+    issue = next(
+        issue for issue in result.issues if issue.category == "incorrect_figure"
+    )
+
+    assert "820" in issue.description
+    assert "720" in issue.description
+    assert "720" in issue.expected_correction
+
+
+def test_critic_accepts_correct_bureau_score():
+    analysis = valid_analysis(summary="The applicant has a bureau score of 720.")
+
+    agent, _ = make_agent(llm_result(json.dumps(valid_critique())))
+
+    result = run_review(agent, analyst_assessment=analysis)
+
+    assert result.verdict == "accept"
+    assert not any(issue.category == "incorrect_figure" for issue in result.issues)
