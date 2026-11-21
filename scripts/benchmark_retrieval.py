@@ -17,7 +17,6 @@ from scripts.evaluate_retrieval import (
     load_benchmark,
     retrieve_candidate_results,
     select_case_context,
-    unique_document_ids,
 )
 from app.services.context_selector import (
     DEFAULT_CONTEXT_TOKEN_BUDGET,

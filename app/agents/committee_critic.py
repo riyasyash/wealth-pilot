@@ -27,8 +27,23 @@ class CommitteeCriticAgent:
     manifest before the critic's verdict is accepted.
     """
 
-    def __init__(self, llm: LLMClient):
+    def __init__(
+        self,
+        llm: LLMClient,
+        *,
+        committee_prompt: str | None = None,
+    ):
+        if committee_prompt is not None:
+            if not isinstance(committee_prompt, str) or not committee_prompt.strip():
+                raise ValueError("committee_prompt must be a non-empty string")
         self.llm = llm
+        self.system_prompt = (
+            f"{SYSTEM_PROMPT.strip()}\n\n"
+            "ADDITIONAL MCP COMMITTEE GUIDANCE\n"
+            f"{committee_prompt.strip()}"
+            if committee_prompt is not None
+            else SYSTEM_PROMPT
+        )
 
     def review(
         self,
@@ -69,7 +84,7 @@ class CommitteeCriticAgent:
         messages = [
             {
                 "role": "system",
-                "content": SYSTEM_PROMPT,
+                "content": self.system_prompt,
             },
             {
                 "role": "user",

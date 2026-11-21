@@ -66,17 +66,26 @@ class FakeRequest:
 
 
 class FakeAnalysis:
+    def __init__(self):
+        self.risk_level = "medium"
+        self.summary = "Analysis completed"
+        self.key_risks = []
+        self.mitigants = []
+        self.missing_information = []
+        self.limitations = []
+
     def model_dump(self, mode="python"):
         return {
-            "risk_level": "medium",
-            "summary": "Analysis completed",
-            "key_risks": [],
-            "mitigants": [],
-            "missing_information": [],
+            "risk_level": self.risk_level,
+            "summary": self.summary,
+            "key_risks": self.key_risks,
+            "mitigants": self.mitigants,
+            "missing_information": self.missing_information,
+            "limitations": self.limitations,
         }
 
     def model_dump_json(self):
-        return json.dumps(self.model_dump())
+        return json.dumps(self.model_dump(), ensure_ascii=False)
 
 
 class RecordingAgent:

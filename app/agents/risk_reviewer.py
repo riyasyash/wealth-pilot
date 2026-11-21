@@ -172,43 +172,54 @@ class RiskReviewerAgent:
                 f"Risk reviewer returned an invalid RiskReview: {type(exc).__name__}"
             ) from exc
 
-        self._validate_evidence_references(
+        return self._canonicalize_evidence_references(
             review=review,
             analyst_evidence=risk_analysis.evidence,
         )
 
-        return review
-
     @staticmethod
-    def _validate_evidence_references(
+    def _canonicalize_evidence_references(
         review: RiskReview,
         *,
         analyst_evidence: list[EvidenceItem],
-    ) -> None:
+    ) -> RiskReview:
+        """
+        Validate evidence identity and restore application-validated findings.
+
+        The model may reproduce or reformat a finding, but it cannot introduce
+        a new tool execution, tool name, or source field path.
+        """
+
         allowed = {
             (
                 item.tool_name,
                 item.tool_call_id,
                 item.source,
-                item.finding,
-            )
+            ): item
             for item in analyst_evidence
         }
+
+        canonical_evidence = []
 
         for item in review.evidence:
             reference = (
                 item.tool_name,
                 item.tool_call_id,
                 item.source,
-                item.finding,
             )
 
-            if reference not in allowed:
+            canonical = allowed.get(reference)
+
+            if canonical is None:
                 raise RiskReviewerError(
-                    "Evidence reference does not exactly match the validated "
-                    "analyst evidence manifest and is not present in the "
-                    "validated analyst evidence manifest"
+                    "Evidence reference does not match the validated "
+                    "analyst evidence manifest."
                 )
+
+            # Never accept model-generated finding text as authoritative.
+            canonical_evidence.append(canonical)
+
+        return review.model_copy(update={"evidence": canonical_evidence})
 
     @staticmethod
     def _build_reviewer_context(

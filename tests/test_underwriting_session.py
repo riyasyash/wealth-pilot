@@ -1,3 +1,4 @@
+import json
 from app.domain.committee_models import CommitteeCritique, CommitteeIssue
 from app.domain.rag_models import DocumentCitation, FinancialDocumentAnswer
 from app.services.underwriting_session import UnderwritingSessionService
@@ -22,6 +23,7 @@ class FakeAnalysis:
         self.key_risks = ["Existing debt obligations"]
         self.mitigants = ["Stable operating history"]
         self.missing_information = ["Updated bank statement"]
+        self.limitations = []
 
     def model_dump(self, mode="python"):
         return {
@@ -30,11 +32,10 @@ class FakeAnalysis:
             "key_risks": self.key_risks,
             "mitigants": self.mitigants,
             "missing_information": self.missing_information,
+            "limitations": self.limitations,
         }
 
     def model_dump_json(self):
-        import json
-
         return json.dumps(self.model_dump(), ensure_ascii=False)
 
 
@@ -585,3 +586,21 @@ def test_session_without_revision_feedback_has_no_revision_context(tmp_path):
     assert all(
         "COMMITTEE REVISION FEEDBACK" not in message["content"] for message in history
     )
+
+
+def test_working_memory_analysis_summary_is_bounded():
+    oversized_analysis = FakeAnalysis(summary="Detailed underwriting analysis. " * 1000)
+
+    oversized_analysis.key_risks = ["Risk finding. " * 100 for _ in range(20)]
+    oversized_analysis.mitigants = ["Mitigating factor. " * 100 for _ in range(20)]
+    oversized_analysis.missing_information = [
+        "Missing information. " * 100 for _ in range(20)
+    ]
+
+    summary = UnderwritingSessionService._format_working_memory_analysis(
+        oversized_analysis
+    )
+
+    assert "PREVIOUS UNDERWRITING ANALYSIS SUMMARY" in summary
+    assert "Detailed underwriting analysis." in summary
+    assert len(summary) < 5000

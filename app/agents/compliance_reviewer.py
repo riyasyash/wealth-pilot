@@ -111,12 +111,11 @@ class ComplianceReviewerAgent:
                 f"{type(exc).__name__}"
             ) from exc
 
-        self._validate_document_citations(
+        return self._canonicalize_document_citations(
             review=review,
             retrieved_policy_context=retrieved_policy_context,
         )
 
-        return review
 
     def _build_compliance_context(
         self,
@@ -166,44 +165,45 @@ class ComplianceReviewerAgent:
                 "retrieved_policy_context": retrieved_policy,
             },
             indent=2,
-            default=str
-        )
-
-    @staticmethod
-    def _citation_key(
-        citation: DocumentCitation,
-    ) -> tuple:
-        return (
-            citation.chunk_id,
-            citation.source_id,
-            citation.document_id,
-            citation.document_title,
-            citation.chunk_index,
-            citation.source_path,
-            citation.page_number,
+            default=str,
         )
 
     @classmethod
-    def _validate_document_citations(
+    def _canonicalize_document_citations(
         cls,
         *,
         review: ComplianceReview,
         retrieved_policy_context: FinancialDocumentAnswer | None,
-    ) -> None:
-        allowed = set()
+    ) -> ComplianceReview:
+        manifest = (
+            retrieved_policy_context.citations
+            if retrieved_policy_context is not None
+            else []
+        )
 
-        if retrieved_policy_context is not None:
-            allowed = {
-                cls._citation_key(citation)
-                for citation in retrieved_policy_context.citations
-            }
+        canonical_by_chunk_id: dict[str, DocumentCitation] = {}
+
+        for citation in manifest:
+            if citation.chunk_id in canonical_by_chunk_id:
+                raise ComplianceReviewerError(
+                    "Retrieved-policy citation manifest contains duplicate chunk IDs"
+                )
+
+            canonical_by_chunk_id[citation.chunk_id] = citation
+
+        canonical_citations: list[DocumentCitation] = []
 
         for citation in review.document_citations:
-            if cls._citation_key(citation) not in allowed:
+            canonical = canonical_by_chunk_id.get(citation.chunk_id)
+
+            if canonical is None:
                 raise ComplianceReviewerError(
-                    "Document citation does not exactly match an entry "
-                    "in the validated retrieved-policy citation manifest"
+                    "Document citation references an unknown retrieved-policy chunk"
                 )
+
+            canonical_citations.append(canonical)
+
+        return review.model_copy(update={"document_citations": canonical_citations})
 
 
 def _compliance_review_response_format() -> dict:

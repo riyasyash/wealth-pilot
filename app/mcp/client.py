@@ -32,9 +32,11 @@ class MCPClient:
 
         self._loop: asyncio.AbstractEventLoop | None = None
         self._thread: threading.Thread | None = None
-        self._stack: AsyncExitStack | None = None
+        self._requests: asyncio.Queue | None = None
         self._session: ClientSession | None = None
+
         self._ready = threading.Event()
+        self._startup_error: BaseException | None = None
         self._closed = False
 
     def __enter__(self) -> "MCPClient":
@@ -52,11 +54,16 @@ class MCPClient:
         )
         self._thread.start()
 
-        try:
-            self._submit(self._connect())
-        except Exception:
-            self._cleanup_after_failed_connect()
-            raise
+        if not self._ready.wait(timeout=self.timeout_seconds):
+            self._stop_loop()
+            raise MCPClientError("Timed out while starting the MCP client")
+
+        if self._startup_error is not None:
+            self._closed = True
+            self._stop_loop()
+            raise MCPClientError(
+                "The MCP session could not be initialized"
+            ) from self._startup_error
 
         return self
 
@@ -67,24 +74,30 @@ class MCPClient:
         self._closed = True
 
         try:
-            self._submit(self._disconnect())
+            if self._loop is not None and self._requests is not None:
+                future: Future = Future()
+
+                self._loop.call_soon_threadsafe(
+                    self._requests.put_nowait,
+                    (None, future),
+                )
+
+                try:
+                    future.result(timeout=self.timeout_seconds)
+                except Exception:
+                    logger.exception("MCP client shutdown failed")
         finally:
-            if self._loop is not None:
-                self._loop.call_soon_threadsafe(self._loop.stop)
-
-            if self._thread is not None:
-                self._thread.join(timeout=self.timeout_seconds)
-
-            self._loop = None
-            self._thread = None
+            self._stop_loop()
 
     def _run_loop(self) -> None:
         assert self._loop is not None
 
         asyncio.set_event_loop(self._loop)
+        self._loop.create_task(self._serve())
         self._loop.run_forever()
 
         pending = asyncio.all_tasks(self._loop)
+
         for task in pending:
             task.cancel()
 
@@ -95,13 +108,91 @@ class MCPClient:
 
         self._loop.close()
 
+    async def _serve(self) -> None:
+        """
+        Own the MCP session lifecycle in one asyncio task.
+
+        AnyIO requires async context managers such as stdio_client()
+        to be exited by the task that entered them.
+        """
+        self._requests = asyncio.Queue()
+
+        try:
+            async with AsyncExitStack() as stack:
+                params = StdioServerParameters(
+                    command=self.command,
+                    args=list(self.args),
+                )
+
+                read_stream, write_stream = await stack.enter_async_context(
+                    stdio_client(params)
+                )
+
+                self._session = await stack.enter_async_context(
+                    ClientSession(read_stream, write_stream)
+                )
+
+                await self._session.initialize()
+                self._ready.set()
+
+                while True:
+                    coroutine, future = await self._requests.get()
+
+                    if coroutine is None:
+                        future.set_result(None)
+                        break
+
+                    try:
+                        result = await coroutine
+                    except BaseException as exc:
+                        if not future.done():
+                            future.set_exception(exc)
+                    else:
+                        if not future.done():
+                            future.set_result(result)
+
+        except BaseException as exc:
+            if not self._ready.is_set():
+                self._startup_error = exc
+                self._ready.set()
+            else:
+                logger.exception(
+                    "MCP session terminated: error_type=%s",
+                    type(exc).__name__,
+                )
+        except asyncio.CancelledError:
+            if not self._closing:
+                raise
+            # Expected cancellation while closing the MCP session.
+        finally:
+            self._session = None
+            self._requests = None
+
+            if self._loop is not None:
+                self._loop.call_soon(self._loop.stop)
+
+    def _stop_loop(self) -> None:
+        if self._loop is not None and self._loop.is_running():
+            self._loop.call_soon_threadsafe(self._loop.stop)
+
+        if self._thread is not None:
+            self._thread.join(timeout=self.timeout_seconds)
+
+        self._loop = None
+        self._thread = None
+        self._requests = None
+        self._session = None
+
     def _submit(self, coroutine) -> Any:
-        if self._loop is None:
+        if self._loop is None or self._requests is None:
+            coroutine.close()
             raise MCPClientError("MCP client is not running")
 
-        future: Future = asyncio.run_coroutine_threadsafe(
-            coroutine,
-            self._loop,
+        future: Future = Future()
+
+        self._loop.call_soon_threadsafe(
+            self._requests.put_nowait,
+            (coroutine, future),
         )
 
         try:
@@ -110,32 +201,6 @@ class MCPClient:
             future.cancel()
             raise MCPClientError("The MCP operation could not be completed.") from exc
 
-    async def _connect(self) -> None:
-        self._stack = AsyncExitStack()
-
-        params = StdioServerParameters(
-            command=self.command,
-            args=list(self.args),
-        )
-
-        read_stream, write_stream = await self._stack.enter_async_context(
-            stdio_client(params)
-        )
-
-        self._session = await self._stack.enter_async_context(
-            ClientSession(read_stream, write_stream)
-        )
-
-        await self._session.initialize()
-        self._ready.set()
-
-    async def _disconnect(self) -> None:
-        if self._stack is not None:
-            await self._stack.aclose()
-
-        self._session = None
-        self._stack = None
-
     def _require_session(self) -> ClientSession:
         if self._session is None:
             raise MCPClientError("MCP session is not initialized")
@@ -143,10 +208,7 @@ class MCPClient:
         return self._session
 
     async def _call_tool(self, name: str, arguments: dict) -> dict:
-        result = await self._require_session().call_tool(
-            name,
-            arguments,
-        )
+        result = await self._require_session().call_tool(name, arguments)
 
         if result.is_error:
             raise MCPClientError(f"MCP tool execution failed: {name}")
@@ -155,12 +217,6 @@ class MCPClient:
 
     @staticmethod
     def _extract_result(result) -> dict:
-        """
-        Normalize MCP structured output and text output.
-
-        Supports structured content when supplied by the server and
-        JSON text content as a fallback.
-        """
         structured = getattr(result, "structuredContent", None)
 
         if structured is None:
@@ -227,7 +283,11 @@ class MCPClient:
     def read_resource(self, uri: str) -> str:
         return self._submit(self._read_resource(uri))
 
-    async def _get_prompt(self, name: str, arguments: dict | None = None) -> str:
+    async def _get_prompt(
+        self,
+        name: str,
+        arguments: dict | None = None,
+    ) -> str:
         result = await self._require_session().get_prompt(
             name,
             arguments=arguments or {},
@@ -239,34 +299,9 @@ class MCPClient:
             if hasattr(message.content, "text")
         )
 
-    def get_prompt(self, name: str, arguments: dict | None = None) -> str:
+    def get_prompt(
+        self,
+        name: str,
+        arguments: dict | None = None,
+    ) -> str:
         return self._submit(self._get_prompt(name, arguments))
-
-    def _cleanup_after_failed_connect(self) -> None:
-        """Release partially initialized MCP resources and stop the loop."""
-        try:
-            if (
-                self._loop is not None
-                and self._thread is not None
-                and self._thread.is_alive()
-            ):
-                try:
-                    self._submit(self._disconnect())
-                except Exception:
-                    logger.exception(
-                        "Failed to disconnect MCP session after startup failure"
-                    )
-        finally:
-            self._closed = True
-
-            if self._loop is not None and self._loop.is_running():
-                self._loop.call_soon_threadsafe(self._loop.stop)
-
-            if self._thread is not None:
-                self._thread.join(timeout=self.timeout_seconds)
-
-            self._session = None
-            self._stack = None
-            self._ready.clear()
-            self._loop = None
-            self._thread = None

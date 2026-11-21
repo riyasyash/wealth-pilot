@@ -251,7 +251,7 @@ class UnderwritingSessionService:
             entity_id=entity_id,
             thread_id=thread_id,
             role="assistant",
-            content=result.model_dump_json(),
+            content=self._format_working_memory_analysis(result),
         )
 
         # Persist an episodic event only after a successful analysis.
@@ -343,5 +343,30 @@ class UnderwritingSessionService:
                 feedback.model_dump(mode="json"),
                 ensure_ascii=False,
                 indent=2,
+            )
+        )
+
+    @staticmethod
+    def _format_working_memory_analysis(result: RiskAnalysis) -> str:
+        """Create a bounded summary for conversational working memory."""
+
+        payload = {
+            "risk_level": result.risk_level,
+            "summary": result.summary[:500],
+            "key_risks": [item[:300] for item in result.key_risks[:3]],
+            "mitigants": [item[:300] for item in result.mitigants[:3]],
+            "missing_information": [
+                item[:300] for item in result.missing_information[:3]
+            ],
+            "limitations": [item[:300] for item in result.limitations[:3]],
+        }
+
+        return (
+            "PREVIOUS UNDERWRITING ANALYSIS SUMMARY — "
+            "REFERENCE ONLY, NOT AUTHORITATIVE EVIDENCE\n"
+            + json.dumps(
+                payload,
+                ensure_ascii=False,
+                separators=(",", ":"),
             )
         )

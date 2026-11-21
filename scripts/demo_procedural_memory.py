@@ -12,7 +12,6 @@ from app.agents.underwriting import UnderwritingAgent
 from app.core.config import LLMConfig
 from app.core.llm import LLMClient
 from app.domain.external_data_models import CreditBureauLookupInput
-from app.services.procedural_memory import ProceduralMemoryStore
 from app.services.underwriting_session import UnderwritingSessionService
 from app.services.working_memory import (
     WorkingMemoryConfig,

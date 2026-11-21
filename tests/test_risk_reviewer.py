@@ -268,7 +268,7 @@ def test_risk_reviewer_rejects_fabricated_evidence_reference():
 
     with pytest.raises(
         RiskReviewerError,
-        match="not present in the validated analyst evidence manifest",
+        match="does not match the validated analyst evidence manifest",
     ):
         agent.review(
             financial_snapshot=valid_snapshot(),
@@ -350,24 +350,21 @@ def test_risk_reviewer_does_not_mutate_analyst_assessment():
 
 
 def test_risk_reviewer_cannot_change_canonical_evidence_finding():
-    evidence = valid_evidence().model_copy(
-        update={
-            "finding": 'bureau_score = "900"',
-        }
-    )
+    evidence = valid_evidence()
 
-    response = valid_review(evidence=[evidence.model_dump(mode="json")])
+    altered = evidence.model_copy(update={"finding": 'bureau_score = "900"'})
+
+    response = valid_review(evidence=[altered.model_dump(mode="json")])
 
     agent, _ = make_agent(llm_result(json.dumps(response)))
 
-    with pytest.raises(
-        RiskReviewerError,
-        match="does not exactly match",
-    ):
-        agent.review(
-            financial_snapshot=valid_snapshot(),
-            risk_analysis=valid_analysis(),
-        )
+    result = agent.review(
+        financial_snapshot=valid_snapshot(),
+        risk_analysis=valid_analysis(evidence=[evidence]),
+    )
+
+    assert result.evidence == [evidence]
+    assert result.evidence[0].finding == evidence.finding
 
 
 def test_risk_reviewer_wraps_unexpected_llm_errors():
@@ -425,3 +422,20 @@ def test_risk_reviewer_context_excludes_free_text_narrative():
     assert context["analyst_assessment"]["policy_checks"]
     assert context["analyst_assessment"]["evidence"]
     assert context["financial_snapshot"]["annual_revenue_inr"] == "9000000"
+
+
+def test_risk_reviewer_rejects_unvalidated_source_path():
+    evidence = valid_evidence().model_copy(update={"source": "internal_score"})
+
+    response = valid_review(evidence=[evidence.model_dump(mode="json")])
+
+    agent, _ = make_agent(llm_result(json.dumps(response)))
+
+    with pytest.raises(
+        RiskReviewerError,
+        match="validated analyst evidence manifest",
+    ):
+        agent.review(
+            financial_snapshot=valid_snapshot(),
+            risk_analysis=valid_analysis(),
+        )
