@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 from copy import deepcopy
 
+from app.core.circuit_breaker import CircuitBreaker, CircuitBreakerOpenError
 import litellm
 from tenacity import (
     retry,
@@ -197,6 +198,11 @@ def _parse_tool_calls(message: Any) -> tuple[LLMToolCall, ...]:
 class LLMClient:
     def __init__(self, config: LLMConfig):
         self.config = config
+        self.circuit_breaker = CircuitBreaker(
+            failure_threshold=3,
+            recovery_timeout=30.0,
+            is_failure=is_transient_error,
+        )
 
     @retry(
         retry=retry_if_exception(is_transient_error),
@@ -281,7 +287,9 @@ class LLMClient:
                     "llm_mode": self.config.llm_mode,
                 },
             ) as generation:
-                response = self._call_provider(**kwargs)
+                response = self.circuit_breaker.call(
+                    lambda: self._call_provider(**kwargs)
+                )
 
                 usage = getattr(response, "usage", None)
                 prompt_tokens = getattr(usage, "prompt_tokens", None)
@@ -374,7 +382,20 @@ class LLMClient:
 
         except LLMClientError:
             raise
+        except CircuitBreakerOpenError as exc:
+            logger.warning(
+                "LLM circuit breaker open: model=%s retry_after_seconds=%.2f",
+                self.config.model,
+                exc.retry_after_seconds,
+            )
 
+            raise LLMClientError(
+                f"LLM circuit breaker open: model={self.config.model}",
+                model=self.config.model,
+                provider_error_type="CircuitBreakerOpenError",
+                attempts=0,
+                retryable=False,
+            ) from exc
         except Exception as exc:
             attempts = getattr(exc, "_llm_attempts", 1)
             status_code = get_status_code(exc)
