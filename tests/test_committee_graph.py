@@ -1,5 +1,9 @@
 from datetime import datetime, timezone
 from decimal import Decimal
+import json
+from pathlib import Path
+import subprocess
+import sys
 
 from app.services.reviewer_authorization import ReviewerAuthorizationService
 import pytest
@@ -624,3 +628,79 @@ def credit_officer():
         reviewer_id="credit-reviewer-001",
         authority="Credit Officer",
     )
+
+
+def test_committee_human_review_survives_cross_process_restart(
+    tmp_path,
+):
+    database = tmp_path / "cross-process-committee.sqlite3"
+    thread_id = "cross-process-committee-thread-001"
+
+    worker = (
+        Path(__file__).parent / "helpers" / "committee_checkpoint_process_worker.py"
+    )
+
+    def run_worker(action: str) -> dict:
+        completed = subprocess.run(
+            [
+                sys.executable,
+                str(worker),
+                action,
+                str(database),
+                thread_id,
+            ],
+            cwd=Path(__file__).resolve().parents[1],
+            capture_output=True,
+            text=True,
+        )
+
+        assert completed.returncode == 0, (
+            f"Worker action '{action}' failed.\n"
+            f"Exit code: {completed.returncode}\n"
+            f"STDOUT:\n{completed.stdout}\n"
+            f"STDERR:\n{completed.stderr}"
+        )
+
+        return json.loads(completed.stdout)
+
+    # Process A: execute the full committee and pause at human review.
+    started = run_worker("start")
+
+    assert started["paused"] is True
+    assert started["next"] == ["human_review"]
+    assert started["application_id"] == "ASH-TEST-001"
+    assert started["committee_verdict"] == "escalate"
+
+    assert started["intake_calls"] == 1
+    assert started["rag_calls"] == 1
+    assert started["analyst_calls"] == 1
+    assert started["risk_reviewer_calls"] == 1
+    assert started["compliance_reviewer_calls"] == 1
+    assert started["critic_calls"] == 1
+
+    # Process A has exited. Process B reopens SQLite and resumes
+    # with entirely fresh dependencies.
+    resumed = run_worker("resume")
+
+    assert resumed["terminal_status"] == "approved_by_human"
+    assert resumed["application_id"] == "ASH-TEST-001"
+    assert resumed["next"] == []
+
+    decision = resumed["human_review_decision"]
+
+    assert decision["decision"] == "approve"
+    assert decision["reviewer_id"] == ("committee-cross-process-reviewer-001")
+    assert decision["authority"] == "Credit Officer"
+    assert decision["reason"]
+    assert decision["decided_at"]
+
+    assert "human_review_decision_recorded" in (resumed["audit_event_types"])
+
+    # No upstream node or committee agent may execute again during
+    # recovery. The saved execution resumes at the interrupted node.
+    assert resumed["intake_calls"] == 0
+    assert resumed["rag_calls"] == 0
+    assert resumed["analyst_calls"] == 0
+    assert resumed["risk_reviewer_calls"] == 0
+    assert resumed["compliance_reviewer_calls"] == 0
+    assert resumed["critic_calls"] == 0

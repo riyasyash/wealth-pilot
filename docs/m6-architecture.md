@@ -296,7 +296,7 @@ The implementation is covered by focused tests:
 | MCP gateway | MCP responses are converted into typed domain results and failures are surfaced |
 | Checkpointing | Existing underwriting workflow tests exercise SQLite persistence and cross-process human-review resume |
 
-The committee graph tests exercise the committee pause/resume path. The existing underwriting graph tests separately exercise SQLite checkpoint persistence and cross-process resume. A committee-specific cross-process restart test is maintained as an additional verification target.
+The committee graph tests exercise both in-process pause/resume and SQLite-backed cross-process pause/resume. The cross-process test restarts the Python process, reconstructs the committee graph with fresh dependencies, resumes the persisted execution and verifies that completed upstream and committee nodes are not re-executed.
 
 ## 10. Limitations and authority boundaries
 
