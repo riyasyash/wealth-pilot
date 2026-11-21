@@ -200,9 +200,10 @@ class LLMClient:
 
     @retry(
         retry=retry_if_exception(is_transient_error),
-        stop=stop_after_attempt(3),
+        stop=stop_after_attempt(MAX_ATTEMPTS),
         wait=wait_exponential(multiplier=1, min=2, max=8),
         before_sleep=log_retry,
+        after=record_attempt,
         reraise=True,
     )
     def _call_provider(self, **kwargs):
