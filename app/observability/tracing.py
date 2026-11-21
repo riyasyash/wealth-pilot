@@ -8,8 +8,35 @@ from functools import wraps
 from typing import Callable
 
 from langfuse import Langfuse, get_client, propagate_attributes
+from contextvars import ContextVar
 
 logger = logging.getLogger(__name__)
+_observability_context: ContextVar[dict] = ContextVar(
+    "wealth_pilot_observability_context",
+    default={},
+)
+
+
+def current_observability_context() -> dict:
+    return _observability_context.get()
+
+
+@contextmanager
+def metric_context(*, run_id: str | None, agent: str):
+    """Set safe run/agent context for metrics generated inside a graph node."""
+    safe_run_id = pseudonymize(run_id) if run_id else "unscoped"
+
+    token = _observability_context.set(
+        {
+            "run_id": safe_run_id,
+            "agent": agent,
+        }
+    )
+
+    try:
+        yield
+    finally:
+        _observability_context.reset(token)
 
 
 def tracing_enabled() -> bool:
@@ -147,18 +174,21 @@ def underwriting_trace(
 
 
 def traced_node(name: str, node: Callable) -> Callable:
-    """Wrap a LangGraph node in a metadata-only span."""
+    """Wrap a LangGraph node in a trace span and metrics context."""
 
     @wraps(node)
     def wrapper(state, *args, **kwargs):
-        with start_observation(
-            name=f"node.{name}",
-            as_type="span",
-            metadata={
-                "component": "langgraph_node",
-                "node": name,
-            },
-        ):
-            return node(state, *args, **kwargs)
+        run_id = state.get("thread_id") if isinstance(state, dict) else None
+
+        with metric_context(run_id=run_id, agent=name):
+            with start_observation(
+                name=f"node.{name}",
+                as_type="span",
+                metadata={
+                    "component": "langgraph_node",
+                    "node": name,
+                },
+            ):
+                return node(state, *args, **kwargs)
 
     return wrapper

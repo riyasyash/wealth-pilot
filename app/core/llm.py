@@ -15,11 +15,59 @@ from tenacity import (
 )
 
 from app.core.config import LLMConfig
-from app.observability.tracing import start_observation, _safe_update
+from app.observability.tracing import (
+    current_observability_context,
+    start_observation,
+    _safe_update,
+)
+from app.observability.metrics import metrics_collector
+from contextvars import ContextVar
+
+_attempt_count = ContextVar("llm_attempt_count", default=1)
+
+
+def record_attempt_start(retry_state) -> None:
+    _attempt_count.set(retry_state.attempt_number)
+
 
 logger = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 3
+
+
+def record_llm_metric(
+    *,
+    model: str,
+    latency_ms: float,
+    success: bool,
+    attempts: int,
+    input_tokens: int | None = None,
+    output_tokens: int | None = None,
+    cost_usd: float | None = None,
+    circuit_breaker_rejected: bool = False,
+) -> None:
+    """Record safe, aggregated LLM metrics without affecting the request."""
+    try:
+        context = current_observability_context()
+
+        metrics_collector.record_llm_call(
+            run_id=context.get("run_id", "unscoped"),
+            agent=context.get("agent", "unknown"),
+            model=model,
+            latency_ms=latency_ms,
+            success=success,
+            attempts=attempts,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cost_usd=cost_usd,
+            circuit_breaker_rejected=circuit_breaker_rejected,
+            fallback_used=False,
+        )
+    except Exception as exc:
+        logger.warning(
+            "Metrics recording failed: error_type=%s",
+            type(exc).__name__,
+        )
 
 
 def is_daily_quota_exceeded(exc: BaseException) -> bool:
@@ -222,7 +270,11 @@ class LLMClient:
         tools: list[dict] | None = None,
         tool_choice: str | dict | None = None,
     ) -> LLMResult:
+        _attempt_count.set(1)
         start = time.perf_counter()
+        prompt_tokens = None
+        completion_tokens = None
+        cost_usd = None
         if response_format and response_format.get("type") == "json_schema":
             response_format = deepcopy(response_format)
 
@@ -368,7 +420,7 @@ class LLMClient:
                     model=self.config.model,
                 )
 
-            return LLMResult(
+            result = LLMResult(
                 content=content,
                 model=getattr(response, "model", self.config.model),
                 prompt_tokens=prompt_tokens,
@@ -380,13 +432,44 @@ class LLMClient:
                 reasoning_content=reasoning_content,
             )
 
-        except LLMClientError:
+            attempts = getattr(response, "_llm_attempts", 1)
+
+            record_llm_metric(
+                model=result.model,
+                latency_ms=result.latency_ms,
+                success=True,
+                attempts=_attempt_count.get(),
+                input_tokens=prompt_tokens,
+                output_tokens=completion_tokens,
+                cost_usd=cost_usd,
+            )
+
+            return result
+
+        except LLMClientError as exc:
+            record_llm_metric(
+                model=self.config.model,
+                latency_ms=(time.perf_counter() - start) * 1000,
+                success=False,
+                attempts=exc.attempts,
+                input_tokens=prompt_tokens,
+                output_tokens=completion_tokens,
+                cost_usd=cost_usd,
+            )
             raise
         except CircuitBreakerOpenError as exc:
             logger.warning(
                 "LLM circuit breaker open: model=%s retry_after_seconds=%.2f",
                 self.config.model,
                 exc.retry_after_seconds,
+            )
+
+            record_llm_metric(
+                model=self.config.model,
+                latency_ms=(time.perf_counter() - start) * 1000,
+                success=False,
+                attempts=0,
+                circuit_breaker_rejected=True,
             )
 
             raise LLMClientError(
@@ -408,6 +491,16 @@ class LLMClient:
                 attempts,
                 type(exc).__name__,
                 status_code,
+            )
+
+            record_llm_metric(
+                model=self.config.model,
+                latency_ms=(time.perf_counter() - start) * 1000,
+                success=False,
+                attempts=attempts,
+                input_tokens=prompt_tokens,
+                output_tokens=completion_tokens,
+                cost_usd=cost_usd,
             )
 
             raise LLMClientError(

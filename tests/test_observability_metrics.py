@@ -1,0 +1,106 @@
+from app.observability.metrics import MetricsCollector
+
+
+def test_metrics_aggregate_calls_by_run_and_agent():
+    collector = MetricsCollector()
+
+    collector.record_llm_call(
+        run_id="run-1",
+        agent="intake",
+        model="test-model",
+        latency_ms=100,
+        success=True,
+        input_tokens=100,
+        output_tokens=50,
+        cost_usd=0.002,
+        attempts=1,
+    )
+
+    collector.record_llm_call(
+        run_id="run-1",
+        agent="intake",
+        model="test-model",
+        latency_ms=300,
+        success=False,
+        attempts=3,
+    )
+
+    collector.record_llm_call(
+        run_id="run-1",
+        agent="risk_reviewer",
+        model="test-model",
+        latency_ms=200,
+        success=True,
+        input_tokens=200,
+        output_tokens=100,
+        cost_usd=0.004,
+        attempts=2,
+    )
+
+    snapshot = collector.snapshot("run-1")
+
+    intake = snapshot["runs"]["run-1"]["agents"]["intake"]
+
+    assert intake["calls"] == 2
+    assert intake["successes"] == 1
+    assert intake["failures"] == 1
+    assert intake["success_rate"] == 0.5
+    assert intake["input_tokens"] == 100
+    assert intake["output_tokens"] == 50
+    assert intake["retries"] == 2
+    assert intake["cost_usd"] == 0.002
+
+
+def test_metrics_track_circuit_breaker_and_fallback():
+    collector = MetricsCollector()
+
+    collector.record_llm_call(
+        run_id="run-1",
+        agent="analyst",
+        model="test-model",
+        latency_ms=1,
+        success=False,
+        attempts=0,
+        circuit_breaker_rejected=True,
+    )
+
+    snapshot = collector.snapshot("run-1")
+    analyst = snapshot["runs"]["run-1"]["agents"]["analyst"]
+
+    assert analyst["circuit_breaker_rejections"] == 1
+    assert analyst["fallback_calls"] == 0
+    assert analyst["fallback_rate"] == 0.0
+
+
+def test_metrics_are_isolated_by_run():
+    collector = MetricsCollector()
+
+    for run_id in ("run-1", "run-2"):
+        collector.record_llm_call(
+            run_id=run_id,
+            agent="intake",
+            model="test-model",
+            latency_ms=10,
+            success=True,
+        )
+
+    snapshot = collector.snapshot("run-1")
+
+    assert list(snapshot["runs"]) == ["run-1"]
+    assert snapshot["overall"]["calls"] == 1
+
+
+def test_metrics_reset():
+    collector = MetricsCollector()
+
+    collector.record_llm_call(
+        run_id="run-1",
+        agent="intake",
+        model="test-model",
+        latency_ms=10,
+        success=True,
+    )
+
+    collector.reset()
+
+    assert collector.snapshot()["overall"]["calls"] == 0
