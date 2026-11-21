@@ -26,6 +26,10 @@ from app.domain.underwriting_models import (
 )
 from app.graphs.routing import decide_underwriting_route
 from app.graphs.state import UnderwritingGraphState
+from app.observability.tracing import (
+    traced_node,
+    underwriting_trace,
+)
 
 MAX_GRAPH_STEPS = 20
 
@@ -394,70 +398,97 @@ def build_underwriting_graph(
 
     builder.add_node(
         "intake",
-        lambda state: intake_node(state, intake_agent=intake_agent),
+        traced_node(
+            "intake",
+            lambda state: intake_node(state, intake_agent=intake_agent),
+        ),
     )
     builder.add_node(
         "document_evidence",
-        lambda state: document_evidence_node(
-            state,
-            document_rag=document_rag,
+        traced_node(
+            "document_evidence",
+            lambda state: document_evidence_node(
+                state,
+                document_rag=document_rag,
+            ),
         ),
     )
     builder.add_node(
         "risk_scoring",
-        lambda state: risk_scoring_node(
-            state,
-            underwriting_session=underwriting_session,
+        traced_node(
+            "risk_scoring",
+            lambda state: risk_scoring_node(
+                state,
+                underwriting_session=underwriting_session,
+            ),
         ),
     )
     builder.add_node(
         "route",
-        lambda state: route_node(state, policies=policies),
+        traced_node(
+            "route",
+            lambda state: route_node(state, policies=policies),
+        ),
     )
 
     builder.add_node("declined", declined_node)
     builder.add_node("human_review", human_review_node)
     builder.add_node(
         "auto_approval_candidate",
-        auto_approval_candidate_node,
+        traced_node("auto_approval_candidate", auto_approval_candidate_node),
     )
     if committee_enabled:
         builder.add_node(
             "risk_reviewer",
-            lambda state: risk_reviewer_node(
-                state,
-                risk_reviewer=risk_reviewer,
+            traced_node(
+                "risk_reviewer",
+                lambda state: risk_reviewer_node(
+                    state,
+                    risk_reviewer=risk_reviewer,
+                ),
             ),
         )
 
         builder.add_node(
             "compliance_reviewer",
-            lambda state: compliance_reviewer_node(
-                state,
-                compliance_reviewer=compliance_reviewer,
+            traced_node(
+                "compliance_reviewer",
+                lambda state: compliance_reviewer_node(
+                    state,
+                    compliance_reviewer=compliance_reviewer,
+                ),
             ),
         )
 
         builder.add_node(
             "committee_critic",
-            lambda state: committee_critic_node(
-                state,
-                committee_critic=committee_critic,
-                max_revisions=max_committee_revisions,
+            traced_node(
+                "committee_critic",
+                lambda state: committee_critic_node(
+                    state,
+                    committee_critic=committee_critic,
+                    max_revisions=max_committee_revisions,
+                ),
             ),
         )
 
         builder.add_node(
             "analyst_revision",
-            lambda state: analyst_revision_node(
-                state,
-                underwriting_session=underwriting_session,
+            traced_node(
+                "analyst_revision",
+                lambda state: analyst_revision_node(
+                    state,
+                    underwriting_session=underwriting_session,
+                ),
             ),
         )
 
         builder.add_node(
             "committee_escalation",
-            committee_escalation_node,
+            traced_node(
+                "committee_escalation",
+                committee_escalation_node,
+            ),
         )
 
     builder.add_edge(START, "intake")
@@ -521,15 +552,31 @@ def invoke_underwriting_graph(
     if not thread_id:
         raise ValueError("thread_id is required for underwriting graph execution")
 
-    return graph.invoke(
-        state,
-        config={
-            "configurable": {
-                "thread_id": thread_id,
+    with underwriting_trace(
+        thread_id=thread_id,
+        user_id=state.get("user_id"),
+    ) as root:
+
+        result = graph.invoke(
+            state,
+            config={
+                "configurable": {
+                    "thread_id": thread_id,
+                },
+                "recursion_limit": MAX_GRAPH_STEPS,
             },
-            "recursion_limit": MAX_GRAPH_STEPS,
-        },
-    )
+        )
+
+        if root is not None:
+            root.update(
+                output={
+                    "terminal_status": result.get("terminal_status"),
+                    "route": result.get("route"),
+                    "paused_for_human_review": bool(result.get("__interrupt__")),
+                }
+            )
+
+        return result
 
 
 def resume_underwriting_graph(

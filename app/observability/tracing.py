@@ -1,0 +1,158 @@
+from __future__ import annotations
+
+import hashlib
+import logging
+import os
+from contextlib import contextmanager
+from functools import wraps
+from typing import Callable
+
+from langfuse import Langfuse, get_client, propagate_attributes
+
+logger = logging.getLogger(__name__)
+
+
+def tracing_enabled() -> bool:
+    return bool(os.getenv("LANGFUSE_PUBLIC_KEY") and os.getenv("LANGFUSE_SECRET_KEY"))
+
+
+def pseudonymize(value: str | None) -> str | None:
+    if not value:
+        return None
+
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()[:24]
+
+
+def _safe_update(observation, **kwargs) -> None:
+    if observation is None:
+        return
+
+    try:
+        observation.update(**kwargs)
+    except Exception as exc:
+        logger.warning(
+            "Observability update failed: error_type=%s",
+            type(exc).__name__,
+        )
+
+
+@contextmanager
+def start_observation(
+    *,
+    name: str,
+    as_type: str = "span",
+    metadata: dict | None = None,
+    trace_context: dict | None = None,
+):
+    """
+    Create a Langfuse observation without capturing application payloads.
+
+    Telemetry failures must never interrupt the business workflow.
+    """
+
+    if not tracing_enabled():
+        yield None
+        return
+
+    try:
+        client = get_client()
+
+        manager = client.start_as_current_observation(
+            name=name,
+            as_type=as_type,
+            metadata=metadata,
+            trace_context=trace_context,
+        )
+
+        observation = manager.__enter__()
+
+    except Exception as exc:
+        logger.warning(
+            "Observability initialization failed: name=%s error_type=%s",
+            name,
+            type(exc).__name__,
+        )
+        yield None
+        return
+
+    try:
+        yield observation
+
+    except BaseException as exc:
+        _safe_update(
+            observation,
+            level="ERROR",
+            status_message=type(exc).__name__,
+        )
+
+        try:
+            manager.__exit__(type(exc), exc, exc.__traceback__)
+        except Exception as telemetry_exc:
+            logger.warning(
+                "Observability finalization failed: error_type=%s",
+                type(telemetry_exc).__name__,
+            )
+
+        raise
+
+    else:
+        try:
+            manager.__exit__(None, None, None)
+        except Exception as exc:
+            logger.warning(
+                "Observability finalization failed: error_type=%s",
+                type(exc).__name__,
+            )
+
+
+@contextmanager
+def underwriting_trace(
+    *,
+    thread_id: str,
+    user_id: str | None,
+):
+    """Create or continue the trace associated with an underwriting session."""
+
+    if not tracing_enabled():
+        yield None
+        return
+
+    trace_id = Langfuse.create_trace_id(seed=thread_id)
+
+    attributes = {
+        "session_id": pseudonymize(thread_id),
+    }
+
+    if user_id:
+        attributes["user_id"] = pseudonymize(user_id)
+
+    with start_observation(
+        name="wealth-pilot-underwriting",
+        as_type="span",
+        metadata={
+            "workflow": "underwriting",
+            "component": "wealth-pilot",
+        },
+        trace_context={"trace_id": trace_id},
+    ) as root:
+
+        with propagate_attributes(**attributes):
+            yield root
+
+
+def traced_node(name: str, node: Callable) -> Callable:
+    """Wrap a LangGraph node in a metadata-only span."""
+
+    @wraps(node)
+    def wrapper(state, *args, **kwargs):
+        with start_observation(
+            name=f"node.{name}",
+            as_type="span",
+            metadata={
+                "component": "langgraph_node",
+                "node": name,
+            },
+        ):
+            return node(state, *args, **kwargs)
+
+    return wrapper

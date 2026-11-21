@@ -42,7 +42,9 @@ azure-identity==1.27.0
 azure-storage-blob==12.31.1
     # via litellm
 backoff==2.2.1
-    # via litellm
+    # via
+    #   langfuse
+    #   litellm
 boto3==1.43.126
     # via litellm
 botocore==1.43.126
@@ -110,6 +112,8 @@ frozenlist==1.8.0
     #   aiosignal
 fsspec==2026.9.0
     # via huggingface-hub
+googleapis-common-protos==1.76.0
+    # via opentelemetry-exporter-otlp-proto-http
 granian==2.8.8
     # via litellm
 grpcio==1.85.1
@@ -138,6 +142,7 @@ httpx[http2]==0.28.1
     #   fastapi-sso
     #   huggingface-hub
     #   langchain-core
+    #   langfuse
     #   langgraph-sdk
     #   litellm
     #   qdrant-client
@@ -196,6 +201,8 @@ langchain-protocol==0.0.21
     # via
     #   langchain-core
     #   langgraph-sdk
+langfuse==5.2.0
+    # via -r requirements.in
 langgraph==1.2.22
     # via -r requirements.in
 langgraph-checkpoint==4.3.2
@@ -259,7 +266,31 @@ openai==3.46.0
 opentelemetry-api==1.45.2
     # via
     #   fastapi
+    #   langfuse
     #   mcp
+    #   opentelemetry-exporter-http-transport
+    #   opentelemetry-exporter-otlp-proto-http
+    #   opentelemetry-sdk
+    #   opentelemetry-semantic-conventions
+opentelemetry-exporter-http-transport[requests]==0.66b2
+    # via opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-otlp-common==0.66b2
+    # via opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-otlp-proto-common==1.45.2
+    # via opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-otlp-proto-http==1.45.2
+    # via langfuse
+opentelemetry-proto==1.45.2
+    # via
+    #   opentelemetry-exporter-otlp-proto-common
+    #   opentelemetry-exporter-otlp-proto-http
+opentelemetry-sdk==1.45.2
+    # via
+    #   langfuse
+    #   opentelemetry-exporter-otlp-common
+    #   opentelemetry-exporter-otlp-proto-http
+opentelemetry-semantic-conventions==0.66b2
+    # via opentelemetry-sdk
 orjson==3.13.0
     # via
     #   langgraph-sdk
@@ -272,6 +303,7 @@ packaging==26.3
     #   gunicorn
     #   huggingface-hub
     #   langchain-core
+    #   langfuse
     #   langsmith
     #   litellm
     #   onnxruntime
@@ -293,7 +325,9 @@ propcache==0.5.4
     #   yarl
 protobuf==7.36.2
     # via
+    #   googleapis-common-protos
     #   onnxruntime
+    #   opentelemetry-proto
     #   qdrant-client
 psycopg==3.3.9
     # via litellm-proxy-extras
@@ -309,6 +343,7 @@ pydantic[email]==2.14.3
     #   fastapi
     #   fastapi-sso
     #   langchain-core
+    #   langfuse
     #   langgraph
     #   langsmith
     #   litellm
@@ -371,6 +406,8 @@ requests==2.34.2
     #   fastembed
     #   langsmith
     #   msal
+    #   opentelemetry-exporter-http-transport
+    #   opentelemetry-exporter-otlp-proto-http
     #   requests-toolbelt
     #   tiktoken
 requests-toolbelt==1.0.0
@@ -425,6 +462,7 @@ tqdm==4.70.1
     #   huggingface-hub
 truststore==0.10.5
     # via
+    #   -r requirements.in
     #   httpcore2
     #   httpx2
 typing-extensions==4.16.0
@@ -442,12 +480,16 @@ typing-extensions==4.16.0
     #   huggingface-hub
     #   langchain-core
     #   langchain-protocol
+    #   langfuse
     #   langsmith
     #   litellm
     #   mcp
     #   mcp-types
     #   openai
     #   opentelemetry-api
+    #   opentelemetry-exporter-otlp-proto-http
+    #   opentelemetry-sdk
+    #   opentelemetry-semantic-conventions
     #   psycopg
     #   pydantic
     #   pydantic-core
@@ -486,6 +528,8 @@ websockets==15.0.1
     #   langgraph-sdk
     #   langsmith
     #   litellm
+wrapt==2.5.2
+    # via langfuse
 xxhash==4.1.0
     # via
     #   langgraph

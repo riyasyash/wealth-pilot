@@ -33,6 +33,7 @@ class UnderwritingGraphState(TypedDict, total=False):
     channel: IntakeChannel
     owner_id: str
     thread_id: str
+    user_id: str
 
     # Explicit underwriting metadata.
     # Do not infer these from narrative text.

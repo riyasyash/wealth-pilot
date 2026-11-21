@@ -3,7 +3,7 @@ from app.domain.external_data_models import (
     CreditBureauReport,
 )
 from app.mcp.client import MCPClient
-
+from app.observability.tracing import start_observation
 
 class MCPGatewayError(RuntimeError):
     """Raised when an MCP financial-system operation fails."""
@@ -38,18 +38,27 @@ class MCPGateway:
         self,
         applicant_id: str,
     ) -> CreditBureauReport:
-        try:
-            payload = self.client.get_credit_bureau_report(applicant_id)
-            data = self._unwrap(payload)
 
-            return CreditBureauReport.model_validate(data)
+        with start_observation(
+            name="tool.get_credit_bureau_report",
+            as_type="tool",
+            metadata={
+                "service": "mcp",
+                "tool": "get_credit_bureau_report",
+            },
+        ):
+            try:
+                payload = self.client.get_credit_bureau_report(applicant_id)
+                data = self._unwrap(payload)
 
-        except MCPGatewayError:
-            raise
-        except Exception as exc:
-            raise MCPGatewayError(
-                "Credit bureau evidence could not be retrieved."
-            ) from exc
+                return CreditBureauReport.model_validate(data)
+
+            except MCPGatewayError:
+                raise
+            except Exception as exc:
+                raise MCPGatewayError(
+                    "Credit bureau evidence could not be retrieved."
+                ) from exc
 
     def get_bank_statement_analysis(
         self,

@@ -1,5 +1,6 @@
 from __future__ import annotations
-
+import truststore
+truststore.inject_into_ssl()
 import json
 from datetime import datetime, timezone
 from pathlib import Path
