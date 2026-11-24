@@ -280,6 +280,7 @@ class LLMClient:
         completion_tokens = None
         cost_usd = None
         cost_source = "unavailable"
+        generation = None
         if response_format and response_format.get("type") == "json_schema":
             response_format = deepcopy(response_format)
 
@@ -342,6 +343,9 @@ class LLMClient:
                 metadata={
                     "provider": "litellm",
                     "llm_mode": self.config.llm_mode,
+                    "retry_count": 0,
+                    "fallback_used": False,
+                    "circuit_breaker_state": "closed",
                 },
             ) as generation:
                 response = self.circuit_breaker.call(
@@ -397,11 +401,19 @@ class LLMClient:
 
                 _safe_update(
                     generation,
-                    model=getattr(response, "model", self.config.model),
-                    usage_details=usage_details or None,
-                    cost_details=(
-                        {"total": cost_usd} if cost_usd is not None else None
-                    ),
+                    model=model,
+                    usage_details={
+                        "input_tokens": prompt_tokens,
+                        "output_tokens": completion_tokens,
+                    },
+                    cost_details={"total": cost_usd} if cost_usd is not None else None,
+                    metadata={
+                        "provider": "litellm",
+                        "llm_mode": self.config.llm_mode,
+                        "retry_count": max(0, _attempt_count.get() - 1),
+                        "fallback_used": False,
+                        "circuit_breaker_state": self.circuit_breaker.state.value,
+                    },
                 )
 
             choice = response.choices[0]
@@ -468,6 +480,14 @@ class LLMClient:
             return result
 
         except LLMClientError as exc:
+            _safe_update(
+                generation,
+                metadata={
+                    "retry_count": max(0, _attempt_count.get() - 1),
+                    "fallback_used": False,
+                    "circuit_breaker_state": self.circuit_breaker.state.value,
+                },
+            )
             record_llm_metric(
                 model=self.config.model,
                 latency_ms=(time.perf_counter() - start) * 1000,
@@ -485,7 +505,14 @@ class LLMClient:
                 self.config.model,
                 exc.retry_after_seconds,
             )
-
+            _safe_update(
+                generation,
+                metadata={
+                    "retry_count": max(0, _attempt_count.get() - 1),
+                    "fallback_used": False,
+                    "circuit_breaker_state": "open",
+                },
+            )
             record_llm_metric(
                 model=self.config.model,
                 latency_ms=(time.perf_counter() - start) * 1000,
@@ -514,7 +541,14 @@ class LLMClient:
                 type(exc).__name__,
                 status_code,
             )
-
+            _safe_update(
+                generation,
+                metadata={
+                    "retry_count": max(0, _attempt_count.get() - 1),
+                    "fallback_used": False,
+                    "circuit_breaker_state": self.circuit_breaker.state.value,
+                },
+            )
             record_llm_metric(
                 model=self.config.model,
                 latency_ms=(time.perf_counter() - start) * 1000,

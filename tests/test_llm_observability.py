@@ -94,6 +94,13 @@ def test_llm_generation_records_model_usage_and_cost(monkeypatch):
                 "output_tokens": 45,
             },
             "cost_details": {"total": 0.0025},
+            "metadata": {
+                "provider": "litellm",
+                "llm_mode": client.config.llm_mode,
+                "retry_count": 0,
+                "fallback_used": False,
+                "circuit_breaker_state": "closed",
+            },
         }
     ]
 
@@ -160,6 +167,8 @@ def test_missing_usage_and_cost_do_not_fail_llm_call(monkeypatch):
     assert result.prompt_tokens is None
     assert result.completion_tokens is None
     assert result.cost_usd is None
+
+
 def test_failed_llm_response_preserves_cost_source(monkeypatch):
     client = make_client()
     response = make_response()
@@ -211,3 +220,39 @@ def test_provider_error_preserves_cost_source_when_available(monkeypatch):
     assert recorded[0]["success"] is False
     assert recorded[0]["cost_usd"] == pytest.approx(0.0025)
     assert recorded[0]["cost_source"] == "litellm_reported"
+
+
+def test_generation_records_degradation_metadata(monkeypatch):
+    client = make_client()
+    response = make_response()
+    observation = FakeObservation()
+
+    @contextmanager
+    def fake_start_observation(**kwargs):
+        yield observation
+
+    monkeypatch.setattr(
+        "app.core.llm.start_observation",
+        fake_start_observation,
+    )
+    monkeypatch.setattr(
+        client,
+        "_call_provider",
+        lambda **kwargs: response,
+    )
+
+    client.complete(messages=[{"role": "user", "content": "test"}])
+
+    metadata_updates = [
+        update["metadata"] for update in observation.updates if "metadata" in update
+    ]
+
+    assert metadata_updates == [
+        {
+            "provider": "litellm",
+            "llm_mode": "direct",
+            "retry_count": 0,
+            "fallback_used": False,
+            "circuit_breaker_state": "closed",
+        }
+    ]
