@@ -6,6 +6,7 @@ from typing import Any
 from copy import deepcopy
 
 from app.core.circuit_breaker import CircuitBreaker, CircuitBreakerOpenError
+from app.core.pricing import estimate_cost
 import litellm
 from tenacity import (
     retry,
@@ -44,6 +45,7 @@ def record_llm_metric(
     input_tokens: int | None = None,
     output_tokens: int | None = None,
     cost_usd: float | None = None,
+    cost_source: str = "unavailable",
     circuit_breaker_rejected: bool = False,
 ) -> None:
     """Record safe, aggregated LLM metrics without affecting the request."""
@@ -62,6 +64,7 @@ def record_llm_metric(
             cost_usd=cost_usd,
             circuit_breaker_rejected=circuit_breaker_rejected,
             fallback_used=False,
+            cost_source=cost_source,
         )
     except Exception as exc:
         logger.warning(
@@ -276,6 +279,7 @@ class LLMClient:
         prompt_tokens = None
         completion_tokens = None
         cost_usd = None
+        cost_source = "unavailable"
         if response_format and response_format.get("type") == "json_schema":
             response_format = deepcopy(response_format)
 
@@ -349,15 +353,18 @@ class LLMClient:
                 completion_tokens = getattr(usage, "completion_tokens", None)
 
                 hidden_params = getattr(response, "_hidden_params", None)
-                cost_usd = (
+
+                reported_cost = (
                     hidden_params.get("response_cost")
                     if isinstance(hidden_params, dict)
                     else None
                 )
 
-                if cost_usd is None:
+                if reported_cost is None:
                     try:
-                        cost_usd = litellm.completion_cost(completion_response=response)
+                        reported_cost = litellm.completion_cost(
+                            completion_response=response
+                        )
                     except Exception as cost_exc:
                         logger.debug(
                             "LLM cost unavailable: model=%s error_type=%s",
@@ -366,9 +373,21 @@ class LLMClient:
                         )
 
                 try:
-                    cost_usd = float(cost_usd) if cost_usd is not None else None
+                    reported_cost = (
+                        float(reported_cost) if reported_cost is not None else None
+                    )
                 except (TypeError, ValueError):
-                    cost_usd = None
+                    reported_cost = None
+
+                if reported_cost is not None and reported_cost > 0:
+                    cost_usd = reported_cost
+                    cost_source = "litellm_reported"
+                else:
+                    cost_usd, cost_source = estimate_cost(
+                        model=self.config.model,
+                        input_tokens=prompt_tokens,
+                        output_tokens=completion_tokens,
+                    )
 
                 usage_details = {}
                 if prompt_tokens is not None:
@@ -443,6 +462,7 @@ class LLMClient:
                 input_tokens=prompt_tokens,
                 output_tokens=completion_tokens,
                 cost_usd=cost_usd,
+                cost_source=cost_source,
             )
 
             return result
@@ -456,6 +476,7 @@ class LLMClient:
                 input_tokens=prompt_tokens,
                 output_tokens=completion_tokens,
                 cost_usd=cost_usd,
+                cost_source=cost_source,
             )
             raise
         except CircuitBreakerOpenError as exc:
@@ -502,6 +523,7 @@ class LLMClient:
                 input_tokens=prompt_tokens,
                 output_tokens=completion_tokens,
                 cost_usd=cost_usd,
+                cost_source=cost_source,
             )
 
             raise LLMClientError(

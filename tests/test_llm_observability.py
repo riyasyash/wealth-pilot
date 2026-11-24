@@ -160,3 +160,54 @@ def test_missing_usage_and_cost_do_not_fail_llm_call(monkeypatch):
     assert result.prompt_tokens is None
     assert result.completion_tokens is None
     assert result.cost_usd is None
+def test_failed_llm_response_preserves_cost_source(monkeypatch):
+    client = make_client()
+    response = make_response()
+    response.choices[0].message.content = ""
+
+    recorded = []
+    monkeypatch.setattr(
+        "app.core.llm.record_llm_metric",
+        lambda **kwargs: recorded.append(kwargs),
+    )
+    monkeypatch.setattr(
+        client,
+        "_call_provider",
+        lambda **kwargs: response,
+    )
+
+    with pytest.raises(Exception):
+        client.complete(messages=[{"role": "user", "content": "test"}])
+
+    assert len(recorded) == 1
+    assert recorded[0]["success"] is False
+    assert recorded[0]["cost_usd"] == pytest.approx(0.0025)
+    assert recorded[0]["cost_source"] == "litellm_reported"
+
+
+def test_provider_error_preserves_cost_source_when_available(monkeypatch):
+    client = make_client()
+    response = make_response()
+
+    recorded = []
+    monkeypatch.setattr(
+        "app.core.llm.record_llm_metric",
+        lambda **kwargs: recorded.append(kwargs),
+    )
+    monkeypatch.setattr(
+        client,
+        "_call_provider",
+        lambda **kwargs: response,
+    )
+    monkeypatch.setattr(
+        "app.core.llm._parse_tool_calls",
+        lambda message: (_ for _ in ()).throw(RuntimeError("parse failure")),
+    )
+
+    with pytest.raises(Exception):
+        client.complete(messages=[{"role": "user", "content": "test"}])
+
+    assert len(recorded) == 1
+    assert recorded[0]["success"] is False
+    assert recorded[0]["cost_usd"] == pytest.approx(0.0025)
+    assert recorded[0]["cost_source"] == "litellm_reported"

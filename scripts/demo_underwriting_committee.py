@@ -27,6 +27,7 @@ def build_demo_input() -> dict:
         "statement_start_month": "2025-02",
         "statement_end_month": "2026-07",
         "export_receivables_usd": 310000,
+        "user_id": "wealth-pilot-demo-user",
         "application_text": """
         Business: Ashoka Auto Components Pvt Ltd
 Sector: Auto Components
@@ -219,6 +220,7 @@ def main() -> int:
                 else "Known cost subtotal   : unavailable"
             )
             print(f"Cost coverage         : " f"{overall.get('cost_coverage', 0):.1%}")
+            print(f"Cost sources          : {overall.get('cost_sources', {})}")
             print(f"Unpriced LLM calls    : " f"{overall.get('cost_unknown_calls', 0)}")
             print(
                 f"Average latency       : {overall.get('latency_ms', {}).get('avg', 0)} ms"
@@ -263,6 +265,7 @@ def main() -> int:
                     f"success={agent_metrics['success_rate']:.1%} "
                     f"tokens={agent_metrics['total_tokens']:6} "
                     f"cost={cost_display:>12} "
+                    f"sources={agent_metrics.get('cost_sources', {})} "
                     f"avg={latency['avg']:.1f}ms "
                     f"p95={latency['p95']:.1f}ms"
                 )

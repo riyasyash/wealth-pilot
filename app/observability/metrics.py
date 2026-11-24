@@ -28,6 +28,7 @@ class MetricsCollector:
         attempts: int = 1,
         circuit_breaker_rejected: bool = False,
         fallback_used: bool = False,
+        cost_source: str = "unavailable",
     ) -> None:
         record = {
             "model": model,
@@ -36,6 +37,7 @@ class MetricsCollector:
             "input_tokens": input_tokens or 0,
             "output_tokens": output_tokens or 0,
             "cost_usd": (float(cost_usd) if cost_usd is not None else None),
+            "cost_source": cost_source,
             "attempts": max(0, int(attempts)),
             "retries": max(0, int(attempts) - 1),
             "circuit_breaker_rejected": bool(circuit_breaker_rejected),
@@ -66,6 +68,9 @@ class MetricsCollector:
 
         known_cost_calls = len(known_costs)
         unknown_cost_calls = total - known_cost_calls
+        cost_sources = defaultdict(int)
+        for record in records:
+            cost_sources[record["cost_source"]] += 1
         return {
             "calls": total,
             "successes": successes,
@@ -78,6 +83,7 @@ class MetricsCollector:
                 r["input_tokens"] + r["output_tokens"] for r in records
             ),
             "cost_usd": (round(sum(known_costs), 8) if known_costs else None),
+            "cost_sources": dict(cost_sources),
             "cost_known_calls": known_cost_calls,
             "cost_unknown_calls": unknown_cost_calls,
             "cost_coverage": (round(known_cost_calls / total, 4) if total else 0.0),
