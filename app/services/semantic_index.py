@@ -792,8 +792,12 @@ class SemanticIndexStore:
         rrf_k: int = 60,
     ) -> list[SearchResult]:
         """
-        Retrieve each query using hybrid search and cross-encoder reranking,
-        then fuse the chunk rankings using reciprocal-rank fusion.
+        Retrieve candidates from multiple queries, deduplicate logical chunks,
+        and rerank the combined candidate pool against the original query.
+
+        The first query is treated as the original user question. Expansion
+        queries improve candidate recall but do not independently determine
+        the final ranking.
         """
         normalized_queries = list(
             dict.fromkeys(
@@ -815,11 +819,12 @@ class SemanticIndexStore:
         if rrf_k < 1:
             raise ValueError("rrf_k must be positive")
 
-        fused_scores: dict[tuple[str, str], float] = {}
-        result_by_key: dict[tuple[str, str], SearchResult] = {}
+        original_query = normalized_queries[0]
+
+        candidates_by_key: dict[tuple[str, str], SearchResult] = {}
 
         for query in normalized_queries:
-            ranking = self.search_hybrid_reranked(
+            ranking = self.search_hybrid(
                 query,
                 limit=candidate_limit,
                 candidate_limit=candidate_limit,
@@ -827,36 +832,19 @@ class SemanticIndexStore:
                 rrf_k=rrf_k,
             )
 
-            seen_in_ranking: set[tuple[str, str]] = set()
-            logical_rank = 0
-
             for result in ranking:
                 key = self._logical_chunk_key(result)
 
-                # Duplicate representations must not consume another rank.
-                if key in seen_in_ranking:
-                    continue
+                # Preserve the original-query representation when a logical
+                # chunk appears in multiple query rankings.
+                candidates_by_key.setdefault(key, result)
 
-                seen_in_ranking.add(key)
-                logical_rank += 1
+        candidates = list(candidates_by_key.values())
 
-                fused_scores[key] = fused_scores.get(key, 0.0) + (
-                    1.0 / (rrf_k + logical_rank)
-                )
-
-                # Keep the first encountered source representation.
-                result_by_key.setdefault(key, result)
-
-        ranked_keys = sorted(
-            fused_scores,
-            key=lambda key: (-fused_scores[key], key[0], key[1]),
+        # Crucially, every candidate is evaluated against the original
+        # question, not against its individual expansion query.
+        return self.rerank_results(
+            original_query,
+            candidates,
+            limit=limit,
         )
-
-        return [
-            SearchResult(
-                point_id=result_by_key[key].point_id,
-                score=fused_scores[key],
-                payload=result_by_key[key].payload,
-            )
-            for key in ranked_keys[:limit]
-        ]

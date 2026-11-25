@@ -27,6 +27,7 @@ from evals.policy_qa.scorers import (
     score_case,
     summarize_results,
 )
+from app.services.query_expander import RetrievalQueryExpander
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -63,6 +64,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Run deterministic checks without the LLM judge.",
     )
+    parser.add_argument(
+        "--enable-query-expansion",
+        action="store_true",
+        help="Enable LLM-based query expansion for policy retrieval.",
+    )
 
     return parser
 
@@ -72,6 +78,7 @@ def run_evaluation(
     dataset_path: Path,
     qdrant_path: Path,
     skip_judge: bool = False,
+    enable_query_expansion: bool = False,
 ) -> dict:
     """Run the policy QA golden dataset against the existing index."""
 
@@ -80,7 +87,7 @@ def run_evaluation(
     llm = LLMClient(LLMConfig.from_env())
 
     judge = None if skip_judge else PolicyQAJudge(llm)
-
+    query_expander = RetrievalQueryExpander(llm) if enable_query_expansion else None
     store_config = SemanticIndexConfig(
         storage_path=qdrant_path,
     )
@@ -93,6 +100,7 @@ def run_evaluation(
         rag = FinancialDocumentRAG(
             llm,
             store,
+            query_expander=query_expander,
         )
 
         for index, case in enumerate(cases, start=1):
@@ -212,6 +220,7 @@ def run_evaluation(
         },
         "results": case_reports,
         "execution_errors": execution_errors,
+        "query_expansion_enabled": enable_query_expansion,
     }
 
 
@@ -230,6 +239,7 @@ def main() -> int:
             dataset_path=args.dataset,
             qdrant_path=args.qdrant_path,
             skip_judge=args.skip_judge,
+            enable_query_expansion=args.enable_query_expansion,
         )
 
         args.output.parent.mkdir(
@@ -263,6 +273,10 @@ def main() -> int:
             for dimension, score in summary["llm_judge"]["average_scores"].items():
                 print(f"  {dimension}: {score:.2f}/5")
 
+        print(
+            f"Query expansion:   "
+            f"{'enabled' if report['query_expansion_enabled'] else 'disabled'}"
+        )
         print(f"\nReport written to: {args.output}")
 
         return 1 if summary["execution_errors"] else 0

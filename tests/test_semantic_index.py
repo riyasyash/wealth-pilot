@@ -905,102 +905,114 @@ def test_search_hybrid_reranked_rejects_invalid_inputs(tmp_path):
             )
 
 
-def test_search_multi_hybrid_reranked_fuses_chunk_rankings(
+def test_search_multi_hybrid_reranked_uses_original_query_for_final_ranking(
     tmp_path,
     monkeypatch,
 ):
     config = make_config(tmp_path)
 
-    query_one = [
-        SearchResult(
-            point_id="chunk-a",
-            score=0.9,
-            payload={
-                "document_id": "credit-policy",
-                "content_hash": "hash-a",
-                "content": "Maximum leverage is 6.0x EBITDA.",
-            },
-        ),
-        SearchResult(
-            point_id="chunk-b",
-            score=0.8,
-            payload={
-                "document_id": "risk-grading",
-                "content_hash": "hash-b",
-                "content": "Risk grading matrix.",
-            },
-        ),
-    ]
+    original_evidence = SearchResult(
+        point_id="core-policy",
+        score=0.9,
+        payload={
+            "document_id": "credit-policy",
+            "content_hash": "core-hash",
+            "content": "Loans above 5 million require Board Credit Committee approval.",
+            "original_relevance": 10,
+        },
+    )
 
-    query_two = [
-        SearchResult(
-            point_id="chunk-b",
-            score=0.95,
-            payload={
-                "document_id": "risk-grading",
-                "content_hash": "hash-b",
-                "content": "Risk grading matrix.",
-            },
-        ),
-        SearchResult(
-            point_id="chunk-c",
-            score=0.7,
-            payload={
-                "document_id": "fair-lending",
-                "content_hash": "hash-c",
-                "content": "Prohibited underwriting attributes.",
-            },
-        ),
-    ]
+    expansion_noise = SearchResult(
+        point_id="expansion-noise",
+        score=0.99,
+        payload={
+            "document_id": "unrelated-policy",
+            "content_hash": "noise-hash",
+            "content": "General lending documentation requirements.",
+            "original_relevance": 1,
+        },
+    )
+
+    expansion_duplicate = SearchResult(
+        point_id="core-policy-pdf",
+        score=0.95,
+        payload={
+            "document_id": "credit-policy",
+            "content_hash": "core-hash",
+            "content": "Loans above 5 million require Board Credit Committee approval.",
+            "original_relevance": 10,
+        },
+    )
 
     with SemanticIndexStore(
         config,
         embedder=FakeEmbedder(),
     ) as store:
-        calls = []
+        search_calls = []
+        rerank_calls = []
 
-        def fake_search(query, **kwargs):
-            calls.append((query, kwargs))
+        rankings = {
+            "original question": [original_evidence],
+            "expanded approval query": [
+                expansion_noise,
+                expansion_duplicate,
+            ],
+        }
 
-            if query == "maximum leverage":
-                return query_one
+        def fake_search_hybrid(query, **kwargs):
+            search_calls.append((query, kwargs))
+            return rankings[query]
 
-            if query == "leverage policy clause":
-                return query_two
+        def fake_rerank(query, candidates, *, limit):
+            rerank_calls.append((query, candidates, limit))
 
-            raise AssertionError(f"Unexpected query: {query}")
+            ranked = sorted(
+                candidates,
+                key=lambda result: (
+                    -result.payload["original_relevance"],
+                    result.point_id,
+                ),
+            )
 
-        monkeypatch.setattr(
-            store,
-            "search_hybrid_reranked",
-            fake_search,
-        )
+            return ranked[:limit]
+
+        monkeypatch.setattr(store, "search_hybrid", fake_search_hybrid)
+        monkeypatch.setattr(store, "rerank_results", fake_rerank)
 
         results = store.search_multi_hybrid_reranked(
             [
-                "maximum leverage",
-                "leverage policy clause",
-                "maximum leverage",  # Duplicate query is removed.
+                "original question",
+                "expanded approval query",
             ],
             limit=3,
             candidate_limit=10,
         )
 
-    assert len(calls) == 2
-    assert [call[0] for call in calls] == [
-        "maximum leverage",
-        "leverage policy clause",
+    assert [call[0] for call in search_calls] == [
+        "original question",
+        "expanded approval query",
     ]
 
-    # Chunk B appears in both rankings and receives both RRF contributions.
-    assert results[0].point_id == "chunk-b"
-    assert results[0].score == pytest.approx((1 / 62) + (1 / 61))
+    # The original query controls the final cross-encoder ranking.
+    assert len(rerank_calls) == 1
+    assert rerank_calls[0][0] == "original question"
 
-    assert {result.point_id for result in results} == {
-        "chunk-a",
-        "chunk-b",
-        "chunk-c",
+    # Both original and expansion candidates reach the final reranker.
+    reranked_candidates = rerank_calls[0][1]
+    assert {result.point_id for result in reranked_candidates} == {
+        "core-policy",
+        "expansion-noise",
     }
+
+    # The original policy evidence wins despite the expansion ranking
+    # introducing a competing candidate.
+    assert results[0].point_id == "core-policy"
+
+    # Identical logical chunks are represented only once.
+    logical_keys = [
+        SemanticIndexStore._logical_chunk_key(result) for result in reranked_candidates
+    ]
+    assert len(logical_keys) == len(set(logical_keys))
 
 
 def test_search_multi_hybrid_reranked_rejects_invalid_inputs(tmp_path):
