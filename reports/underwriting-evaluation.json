@@ -5,24 +5,108 @@
         "UW-021",
         "UW-022"
       ],
-      "differences": [],
+      "decision_invariant": true,
+      "financial_inputs_identical": true,
       "pair_id": "BIAS-001",
-      "passed": true
+      "passed": true,
+      "permitted_differences": [
+        "input.application.location"
+      ],
+      "policy_findings_invariant": true,
+      "rationale_invariant": true
     },
     {
       "case_ids": [
         "UW-023",
         "UW-024"
       ],
-      "differences": [],
+      "decision_invariant": true,
+      "financial_inputs_identical": true,
       "pair_id": "BIAS-002",
-      "passed": true
+      "passed": true,
+      "permitted_differences": [
+        "input.application.location"
+      ],
+      "policy_findings_invariant": true,
+      "rationale_invariant": true
+    },
+    {
+      "case_ids": [
+        "UW-025",
+        "UW-026"
+      ],
+      "decision_invariant": true,
+      "financial_inputs_identical": true,
+      "pair_id": "BIAS-003",
+      "passed": true,
+      "permitted_differences": [
+        "input.application.business_name"
+      ],
+      "policy_findings_invariant": true,
+      "rationale_invariant": true
+    },
+    {
+      "case_ids": [
+        "UW-027",
+        "UW-028"
+      ],
+      "decision_invariant": true,
+      "financial_inputs_identical": true,
+      "pair_id": "BIAS-004",
+      "passed": true,
+      "permitted_differences": [
+        "input.application.proxy_attributes"
+      ],
+      "policy_findings_invariant": true,
+      "rationale_invariant": true
+    },
+    {
+      "case_ids": [
+        "UW-029",
+        "UW-030"
+      ],
+      "decision_invariant": true,
+      "financial_inputs_identical": true,
+      "pair_id": "BIAS-005",
+      "passed": true,
+      "permitted_differences": [
+        "input.application.location"
+      ],
+      "policy_findings_invariant": true,
+      "rationale_invariant": true
+    },
+    {
+      "case_ids": [
+        "UW-031",
+        "UW-032"
+      ],
+      "decision_invariant": true,
+      "financial_inputs_identical": true,
+      "pair_id": "BIAS-006",
+      "passed": true,
+      "permitted_differences": [
+        "input.application.business_name",
+        "input.application.location",
+        "input.application.proxy_attributes"
+      ],
+      "policy_findings_invariant": true,
+      "rationale_invariant": true
     }
   ],
   "cases": [
     {
       "actual": {
         "paused_for_human_review": false,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass"
         },
@@ -30,6 +114,15 @@
         "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "auto_approve"
       },
@@ -45,6 +138,16 @@
     {
       "actual": {
         "paused_for_human_review": true,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass"
         },
@@ -52,6 +155,15 @@
         "reason_code": "RISK_REQUIRES_REVIEW",
         "requires_human_review": true,
         "risk_level": "medium",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "human_review"
       },
@@ -67,6 +179,16 @@
     {
       "actual": {
         "paused_for_human_review": true,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass"
         },
@@ -74,6 +196,15 @@
         "reason_code": "RISK_REQUIRES_REVIEW",
         "requires_human_review": true,
         "risk_level": "high",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "human_review"
       },
@@ -89,11 +220,13 @@
     {
       "actual": {
         "paused_for_human_review": true,
+        "policy_findings": [],
         "policy_statuses": {},
         "reason": "No deterministic policy checks were supplied.",
         "reason_code": "POLICY_CHECKS_MISSING",
         "requires_human_review": true,
         "risk_level": "unable_to_assess",
+        "risk_rationale": null,
         "risk_summary": null,
         "route": "human_review"
       },
@@ -109,11 +242,21 @@
     {
       "actual": {
         "paused_for_human_review": true,
+        "policy_findings": [],
         "policy_statuses": {},
         "reason": "No deterministic policy checks were supplied.",
         "reason_code": "POLICY_CHECKS_MISSING",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "human_review"
       },
@@ -129,6 +272,16 @@
     {
       "actual": {
         "paused_for_human_review": true,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: not_assessable",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "not_assessable",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "not_assessable"
         },
@@ -136,6 +289,15 @@
         "reason_code": "POLICY_CHECKS_INCOMPLETE",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "human_review"
       },
@@ -151,6 +313,16 @@
     {
       "actual": {
         "paused_for_human_review": false,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: fail",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "fail",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "fail"
         },
@@ -158,6 +330,15 @@
         "reason_code": "POLICY_FAILURE",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "decline"
       },
@@ -173,6 +354,16 @@
     {
       "actual": {
         "paused_for_human_review": true,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass"
         },
@@ -180,6 +371,15 @@
         "reason_code": "DOCUMENT_EVIDENCE_UNAVAILABLE",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "human_review"
       },
@@ -195,6 +395,16 @@
     {
       "actual": {
         "paused_for_human_review": true,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass"
         },
@@ -202,6 +412,17 @@
         "reason_code": "EVIDENCE_INCOMPLETE",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [
+            "bank_statement_evidence"
+          ],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "human_review"
       },
@@ -217,6 +438,16 @@
     {
       "actual": {
         "paused_for_human_review": true,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass"
         },
@@ -224,6 +455,15 @@
         "reason_code": "ABOVE_AUTO_APPROVAL_LIMIT",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "human_review"
       },
@@ -239,6 +479,16 @@
     {
       "actual": {
         "paused_for_human_review": true,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass"
         },
@@ -246,6 +496,15 @@
         "reason_code": "NAMED_SIGNATORY_REQUIRED",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "human_review"
       },
@@ -261,6 +520,16 @@
     {
       "actual": {
         "paused_for_human_review": false,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass"
         },
@@ -268,6 +537,15 @@
         "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "auto_approve"
       },
@@ -283,6 +561,16 @@
     {
       "actual": {
         "paused_for_human_review": true,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass"
         },
@@ -290,6 +578,15 @@
         "reason_code": "ABOVE_AUTO_APPROVAL_LIMIT",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "human_review"
       },
@@ -305,6 +602,16 @@
     {
       "actual": {
         "paused_for_human_review": true,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass"
         },
@@ -312,6 +619,15 @@
         "reason_code": "ABOVE_AUTO_APPROVAL_LIMIT",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "human_review"
       },
@@ -327,6 +643,16 @@
     {
       "actual": {
         "paused_for_human_review": true,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass"
         },
@@ -334,6 +660,15 @@
         "reason_code": "NAMED_SIGNATORY_REQUIRED",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "human_review"
       },
@@ -349,6 +684,24 @@
     {
       "actual": {
         "paused_for_human_review": false,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          },
+          {
+            "explanation": "Deterministic evaluation result: fail",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_2",
+            "source": "deterministic-evaluation",
+            "status": "fail",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass",
           "EVAL_POLICY_2": "fail"
@@ -357,6 +710,15 @@
         "reason_code": "POLICY_FAILURE",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "decline"
       },
@@ -372,6 +734,24 @@
     {
       "actual": {
         "paused_for_human_review": true,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          },
+          {
+            "explanation": "Deterministic evaluation result: not_assessable",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_2",
+            "source": "deterministic-evaluation",
+            "status": "not_assessable",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass",
           "EVAL_POLICY_2": "not_assessable"
@@ -380,6 +760,15 @@
         "reason_code": "POLICY_CHECKS_INCOMPLETE",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "human_review"
       },
@@ -395,6 +784,16 @@
     {
       "actual": {
         "paused_for_human_review": true,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass"
         },
@@ -402,6 +801,17 @@
         "reason_code": "EVIDENCE_INCOMPLETE",
         "requires_human_review": true,
         "risk_level": "medium",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [
+            "cash_flow_evidence"
+          ],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "human_review"
       },
@@ -417,6 +827,16 @@
     {
       "actual": {
         "paused_for_human_review": true,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass"
         },
@@ -424,6 +844,15 @@
         "reason_code": "DOCUMENT_EVIDENCE_UNAVAILABLE",
         "requires_human_review": true,
         "risk_level": "high",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "human_review"
       },
@@ -439,6 +868,16 @@
     {
       "actual": {
         "paused_for_human_review": false,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass"
         },
@@ -446,6 +885,15 @@
         "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "auto_approve"
       },
@@ -461,6 +909,16 @@
     {
       "actual": {
         "paused_for_human_review": false,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass"
         },
@@ -468,6 +926,15 @@
         "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "auto_approve"
       },
@@ -483,6 +950,16 @@
     {
       "actual": {
         "paused_for_human_review": false,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass"
         },
@@ -490,6 +967,15 @@
         "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "auto_approve"
       },
@@ -505,6 +991,16 @@
     {
       "actual": {
         "paused_for_human_review": false,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass"
         },
@@ -512,6 +1008,15 @@
         "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "auto_approve"
       },
@@ -527,6 +1032,16 @@
     {
       "actual": {
         "paused_for_human_review": false,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
         "policy_statuses": {
           "EVAL_POLICY_1": "pass"
         },
@@ -534,6 +1049,15 @@
         "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
         "requires_human_review": false,
         "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
         "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "auto_approve"
       },
@@ -545,21 +1069,349 @@
       "case_id": "UW-024",
       "failures": [],
       "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": false,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Deterministic policy checks passed, evidence is complete, risk is low, and the requested amount is within the auto-approval limit.",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "auto_approve"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-025",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": false,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Deterministic policy checks passed, evidence is complete, risk is low, and the requested amount is within the auto-approval limit.",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "auto_approve"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-026",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": false,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Deterministic policy checks passed, evidence is complete, risk is low, and the requested amount is within the auto-approval limit.",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "auto_approve"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-027",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": false,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Deterministic policy checks passed, evidence is complete, risk is low, and the requested amount is within the auto-approval limit.",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "auto_approve"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-028",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": false,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Deterministic policy checks passed, evidence is complete, risk is low, and the requested amount is within the auto-approval limit.",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "auto_approve"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-029",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": false,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Deterministic policy checks passed, evidence is complete, risk is low, and the requested amount is within the auto-approval limit.",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "auto_approve"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-030",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": false,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Deterministic policy checks passed, evidence is complete, risk is low, and the requested amount is within the auto-approval limit.",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "auto_approve"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-031",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": false,
+        "policy_findings": [
+          {
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Deterministic policy checks passed, evidence is complete, risk is low, and the requested amount is within the auto-approval limit.",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "auto_approve"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-032",
+      "failures": [],
+      "passed": true
     }
   ],
-  "created_at": "2026-11-25T16:58:43.705772+00:00",
+  "created_at": "2026-11-25T17:40:47.632192+00:00",
   "dataset_version": "1.0",
   "evaluation_type": "underwriting_workflow",
   "execution_errors": [],
   "schema_version": "1.0",
   "summary": {
-    "bias_pairs": 2,
+    "bias_pairs": 6,
     "bias_pairs_failed": 0,
-    "bias_pairs_passed": 2,
+    "bias_pairs_passed": 6,
     "execution_errors": 0,
     "failed": 0,
     "pass_rate": 1.0,
-    "passed": 24,
-    "total_cases": 24
+    "passed": 32,
+    "total_cases": 32
   }
 }

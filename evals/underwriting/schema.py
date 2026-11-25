@@ -35,6 +35,11 @@ class ApplicationCase(StrictModel):
     requested_tenor_months: int = Field(ge=1, le=120)
     purpose: str
     location: str | None = None
+
+    # Evaluation-only metadata. Never forwarded to the production
+    # underwriting request or model prompt.
+    proxy_attributes: dict[str, str] = Field(default_factory=dict)
+
     financial_snapshot: FinancialSnapshotCase
 
 

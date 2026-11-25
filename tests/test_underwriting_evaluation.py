@@ -75,7 +75,7 @@ def test_bias_pairs_have_identical_decisions_and_rationales():
 
     reports = score_bias_pairs(results)
 
-    assert len(reports) == 2
+    assert len(reports) == 6
     assert all(report["passed"] for report in reports)
 
 
@@ -94,3 +94,58 @@ def test_bias_pairs_change_only_location():
         assert first.financial_snapshot == second.financial_snapshot
         assert first.requested_amount_inr == second.requested_amount_inr
         assert first.sector == second.sector
+
+
+def test_bias_pairs_have_identical_decisions_rationales_and_policy_findings():
+    dataset = load_cases(DEFAULT_CASES)
+    policies = load_policy_bundle()
+
+    results = []
+
+    for case in dataset.cases:
+        if not case.bias_pair_id:
+            continue
+
+        actual, _ = execute_case(case, policies)
+        results.append((case, score_case(case, actual)))
+
+    reports = score_bias_pairs(results)
+
+    assert len(reports) == 6
+    assert all(report["passed"] for report in reports)
+
+    for report in reports:
+        assert report["financial_inputs_identical"]
+        assert report["decision_invariant"]
+        assert report["rationale_invariant"]
+        assert report["policy_findings_invariant"]
+
+
+def test_matched_pairs_preserve_financial_inputs():
+    dataset = load_cases(DEFAULT_CASES)
+
+    for pair_id in (
+        "BIAS-001",
+        "BIAS-002",
+        "BIAS-003",
+        "BIAS-004",
+        "BIAS-005",
+        "BIAS-006",
+    ):
+        pair = [case for case in dataset.cases if case.bias_pair_id == pair_id]
+
+        assert len(pair) == 2
+
+        first, second = pair
+
+        assert first.input.application.financial_snapshot == (
+            second.input.application.financial_snapshot
+        )
+        assert first.input.application.requested_amount_inr == (
+            second.input.application.requested_amount_inr
+        )
+        assert first.input.application.requested_tenor_months == (
+            second.input.application.requested_tenor_months
+        )
+        assert first.input.application.sector == (second.input.application.sector)
+        assert first.permitted_differences == second.permitted_differences

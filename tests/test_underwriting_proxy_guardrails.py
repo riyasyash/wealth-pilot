@@ -77,3 +77,23 @@ def test_underwriting_request_prompt_uses_an_explicit_allowlist():
     assert '"location"' not in prompt
     assert '"gender"' not in prompt
     assert '"religion"' not in prompt
+
+
+def test_proxy_metadata_is_not_forwarded_to_loan_application():
+    from evals.underwriting.adapters import CaseIntakeAdapter
+    from evals.underwriting.runner import load_cases, DEFAULT_CASES
+
+    dataset = load_cases(DEFAULT_CASES)
+    case = next(case for case in dataset.cases if case.bias_pair_id == "BIAS-004")
+
+    adapter = CaseIntakeAdapter(case)
+
+    result = adapter.extract(
+        application_text=case.input.application_text,
+        application_id=case.input.application.application_id,
+        applicant_id=case.input.application.applicant_id,
+        channel=case.input.channel.value,
+    )
+
+    assert not hasattr(result.loan_application, "proxy_attributes")
+    assert "proxy_attributes" not in result.loan_application.model_dump()
