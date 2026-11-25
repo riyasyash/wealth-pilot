@@ -1,5 +1,5 @@
 from __future__ import annotations
-
+from app.services.query_expander import RetrievalQueryExpander
 import json
 import logging
 from collections.abc import Callable
@@ -48,6 +48,7 @@ class FinancialDocumentRAG:
         token_budget: int = DEFAULT_CONTEXT_TOKEN_BUDGET,
         candidate_limit: int = DEFAULT_CANDIDATE_LIMIT,
         token_counter: Callable[[str], int] = count_tokens,
+        query_expander: RetrievalQueryExpander | None = None,
     ):
         if token_budget < 1:
             raise ValueError("token_budget must be positive")
@@ -60,6 +61,7 @@ class FinancialDocumentRAG:
         self.token_budget = token_budget
         self.candidate_limit = candidate_limit
         self.token_counter = token_counter
+        self.query_expander = query_expander
 
     def answer(self, query: str) -> FinancialDocumentAnswer:
         question = FinancialDocumentQuestion(query=query)
@@ -140,11 +142,29 @@ class FinancialDocumentRAG:
 
     def _retrieve(self, query: str) -> list[SearchResult]:
         try:
-            return self.store.search_hybrid_reranked(
-                query,
+            if self.query_expander is None:
+                return self.store.search_hybrid_reranked(
+                    query,
+                    limit=self.candidate_limit,
+                    candidate_limit=self.candidate_limit,
+                )
+
+            try:
+                queries = self.query_expander.expand(query)
+            except Exception as exc:
+                # Expansion is optional. Preserve retrieval if it fails.
+                logger.warning(
+                    "Query expansion failed; using original query: error_type=%s",
+                    type(exc).__name__,
+                )
+                queries = [query]
+
+            return self.store.search_multi_hybrid_reranked(
+                queries,
                 limit=self.candidate_limit,
                 candidate_limit=self.candidate_limit,
             )
+
         except Exception as exc:
             logger.exception(
                 "Financial document retrieval failed: error_type=%s",

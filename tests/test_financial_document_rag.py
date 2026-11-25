@@ -44,9 +44,14 @@ class FakeStore:
     def __init__(self, results):
         self.results = results
         self.calls = []
+        self.multi_calls = []
 
     def search_hybrid_reranked(self, query, **kwargs):
         self.calls.append((query, kwargs))
+        return self.results
+
+    def search_multi_hybrid_reranked(self, queries, **kwargs):
+        self.multi_calls.append((queries, kwargs))
         return self.results
 
 
@@ -60,7 +65,22 @@ class FakeLLM:
         return self.response
 
 
-def make_service(results, response):
+class FakeQueryExpander:
+    def __init__(self, queries=None, error=None):
+        self.queries = queries or []
+        self.error = error
+        self.calls = []
+
+    def expand(self, query):
+        self.calls.append(query)
+
+        if self.error:
+            raise self.error
+
+        return self.queries
+
+
+def make_service(results, response, query_expander=None):
     store = FakeStore(results)
     llm = FakeLLM(response)
 
@@ -69,6 +89,7 @@ def make_service(results, response):
         store,
         token_budget=1200,
         token_counter=lambda text: len(text.split()),
+        query_expander=query_expander,
     )
 
     return service, store, llm
@@ -221,3 +242,81 @@ def test_context_budget_can_cause_abstention():
     answer = service.answer("What is the textile DSCR?")
 
     assert answer.abstained is True
+
+
+def test_query_expansion_uses_multi_query_retrieval():
+    expander = FakeQueryExpander(
+        queries=[
+            "What is the minimum textile DSCR?",
+            "Textile sector minimum debt service coverage ratio",
+            "DSCR threshold for textile borrowers",
+        ]
+    )
+
+    service, store, _ = make_service(
+        [make_result()],
+        llm_result(
+            {
+                "answer": "The minimum DSCR is 1.30x.",
+                "abstained": False,
+                "citations": ["chunk-1"],
+            }
+        ),
+        query_expander=expander,
+    )
+
+    service.answer("What is the minimum textile DSCR?")
+
+    assert expander.calls == ["What is the minimum textile DSCR?"]
+    assert store.calls == []
+    assert len(store.multi_calls) == 1
+
+    queries, kwargs = store.multi_calls[0]
+
+    assert len(queries) == 3
+    assert queries[0] == "What is the minimum textile DSCR?"
+    assert kwargs["limit"] == 30
+    assert kwargs["candidate_limit"] == 30
+
+
+def test_query_expansion_failure_falls_back_to_original_query():
+    original_query = "What is the minimum textile DSCR?"
+    expander = FakeQueryExpander(error=RuntimeError("Expansion service unavailable"))
+
+    service, store, _ = make_service(
+        [make_result()],
+        llm_result(
+            {
+                "answer": "The minimum DSCR is 1.30x.",
+                "abstained": False,
+                "citations": ["chunk-1"],
+            }
+        ),
+        query_expander=expander,
+    )
+
+    answer = service.answer(original_query)
+
+    assert answer.abstained is False
+    assert store.calls == []
+    assert len(store.multi_calls) == 1
+    assert store.multi_calls[0][0] == [original_query]
+
+
+def test_query_expansion_disabled_uses_existing_single_query_retrieval():
+    service, store, _ = make_service(
+        [make_result()],
+        llm_result(
+            {
+                "answer": "The minimum DSCR is 1.30x.",
+                "abstained": False,
+                "citations": ["chunk-1"],
+            }
+        ),
+    )
+
+    service.answer("What is the minimum textile DSCR?")
+
+    assert len(store.calls) == 1
+    assert store.multi_calls == []
+    assert store.calls[0][0] == "What is the minimum textile DSCR?"
