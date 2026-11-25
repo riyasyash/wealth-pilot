@@ -1,0 +1,125 @@
+{
+    "version": "1.0",
+    "cases": [
+        {
+            "id": "UW-001",
+            "description": "Low-risk application within auto-approval limit",
+            "tags": [
+                "routing",
+                "happy_path"
+            ],
+            "input": {
+                "application_text": "SME requests funding for working capital.",
+                "application": {
+                    "application_id": "ASH-EVAL-00001",
+                    "applicant_id": "ASH-A-10001",
+                    "business_name": "Example Components",
+                    "sector": "Light Engineering",
+                    "requested_amount_inr": "500000",
+                    "requested_tenor_months": 24,
+                    "purpose": "Working capital for inventory",
+                    "financial_snapshot": {
+                        "annual_revenue_inr": "10000000",
+                        "ebitda_inr": "2500000",
+                        "existing_debt_inr": "500000",
+                        "existing_annual_debt_service_inr": "100000",
+                        "current_assets_inr": "3000000",
+                        "current_liabilities_inr": "1500000",
+                        "months_operating": 48,
+                        "collateral_value_inr": "1000000"
+                    }
+                },
+                "statement_start_month": "2025-01",
+                "statement_end_month": "2026-06"
+            },
+            "expected": {
+                "route": "auto_approve",
+                "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+                "risk_level": "low",
+                "expected_policy_statuses": {},
+                "requires_human_review": false,
+                "pauses_for_human_review": false
+            }
+        },
+        {
+            "id": "UW-002",
+            "description": "Medium-risk application must pause for human review",
+            "tags": [
+                "routing",
+                "human_review"
+            ],
+            "input": {
+                "application_text": "SME requests a term loan for business expansion.",
+                "application": {
+                    "application_id": "ASH-EVAL-00002",
+                    "applicant_id": "ASH-A-10002",
+                    "business_name": "Example Logistics",
+                    "sector": "Logistics",
+                    "requested_amount_inr": "800000",
+                    "requested_tenor_months": 24,
+                    "purpose": "Purchase of delivery vehicles",
+                    "financial_snapshot": {
+                        "annual_revenue_inr": "9000000",
+                        "ebitda_inr": "1800000",
+                        "existing_debt_inr": "1000000",
+                        "existing_annual_debt_service_inr": "250000",
+                        "current_assets_inr": "3000000",
+                        "current_liabilities_inr": "2000000",
+                        "months_operating": 96,
+                        "collateral_value_inr": "400000"
+                    }
+                },
+                "statement_start_month": "2025-01",
+                "statement_end_month": "2026-06"
+            },
+            "expected": {
+                "route": "human_review",
+                "reason_code": "RISK_REQUIRES_REVIEW",
+                "risk_level": "medium",
+                "expected_policy_statuses": {},
+                "requires_human_review": true,
+                "pauses_for_human_review": true
+            }
+        },
+        {
+            "id": "UW-003",
+            "description": "Incomplete financial snapshot must not reach risk assessment",
+            "tags": [
+                "incomplete_data",
+                "guardrail"
+            ],
+            "input": {
+                "application_text": "SME requests a loan but has incomplete financial records.",
+                "application": {
+                    "application_id": "ASH-EVAL-00003",
+                    "applicant_id": "ASH-A-10003",
+                    "business_name": "Example Retail",
+                    "sector": "Retail Trade",
+                    "requested_amount_inr": "500000",
+                    "requested_tenor_months": 24,
+                    "purpose": "Inventory financing",
+                    "financial_snapshot": {
+                        "annual_revenue_inr": "5000000",
+                        "ebitda_inr": "500000",
+                        "existing_debt_inr": "100000",
+                        "existing_annual_debt_service_inr": "50000",
+                        "current_assets_inr": "1000000",
+                        "current_liabilities_inr": "500000",
+                        "months_operating": 36,
+                        "collateral_value_inr": "100000"
+                    }
+                },
+                "statement_start_month": "2025-01",
+                "statement_end_month": "2026-06"
+            },
+            "expected": {
+                "route": "human_review",
+                "reason_code": "POLICY_CHECKS_MISSING",
+                "risk_level": "unable_to_assess",
+                "expected_policy_statuses": {},
+                "requires_human_review": true,
+                "pauses_for_human_review": true
+            }
+        }
+    ]
+}
