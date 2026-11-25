@@ -781,3 +781,82 @@ class SemanticIndexStore:
         )
 
         return self.rerank_results(query, candidates, limit=limit)
+
+    def search_multi_hybrid_reranked(
+        self,
+        queries: list[str],
+        *,
+        limit: int = 5,
+        candidate_limit: int = 30,
+        section: str | None = None,
+        rrf_k: int = 60,
+    ) -> list[SearchResult]:
+        """
+        Retrieve each query using hybrid search and cross-encoder reranking,
+        then fuse the chunk rankings using reciprocal-rank fusion.
+        """
+        normalized_queries = list(
+            dict.fromkeys(
+                query.strip()
+                for query in queries
+                if isinstance(query, str) and query.strip()
+            )
+        )
+
+        if not normalized_queries:
+            raise ValueError("queries cannot be empty")
+
+        if limit < 1:
+            raise ValueError("limit must be positive")
+
+        if candidate_limit < limit:
+            raise ValueError("candidate_limit must be greater than or equal to limit")
+
+        if rrf_k < 1:
+            raise ValueError("rrf_k must be positive")
+
+        fused_scores: dict[tuple[str, str], float] = {}
+        result_by_key: dict[tuple[str, str], SearchResult] = {}
+
+        for query in normalized_queries:
+            ranking = self.search_hybrid_reranked(
+                query,
+                limit=candidate_limit,
+                candidate_limit=candidate_limit,
+                section=section,
+                rrf_k=rrf_k,
+            )
+
+            seen_in_ranking: set[tuple[str, str]] = set()
+            logical_rank = 0
+
+            for result in ranking:
+                key = self._logical_chunk_key(result)
+
+                # Duplicate representations must not consume another rank.
+                if key in seen_in_ranking:
+                    continue
+
+                seen_in_ranking.add(key)
+                logical_rank += 1
+
+                fused_scores[key] = fused_scores.get(key, 0.0) + (
+                    1.0 / (rrf_k + logical_rank)
+                )
+
+                # Keep the first encountered source representation.
+                result_by_key.setdefault(key, result)
+
+        ranked_keys = sorted(
+            fused_scores,
+            key=lambda key: (-fused_scores[key], key[0], key[1]),
+        )
+
+        return [
+            SearchResult(
+                point_id=result_by_key[key].point_id,
+                score=fused_scores[key],
+                payload=result_by_key[key].payload,
+            )
+            for key in ranked_keys[:limit]
+        ]

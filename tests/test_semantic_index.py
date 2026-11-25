@@ -903,3 +903,131 @@ def test_search_hybrid_reranked_rejects_invalid_inputs(tmp_path):
                 limit=5,
                 candidate_limit=2,
             )
+
+
+def test_search_multi_hybrid_reranked_fuses_chunk_rankings(
+    tmp_path,
+    monkeypatch,
+):
+    config = make_config(tmp_path)
+
+    query_one = [
+        SearchResult(
+            point_id="chunk-a",
+            score=0.9,
+            payload={
+                "document_id": "credit-policy",
+                "content_hash": "hash-a",
+                "content": "Maximum leverage is 6.0x EBITDA.",
+            },
+        ),
+        SearchResult(
+            point_id="chunk-b",
+            score=0.8,
+            payload={
+                "document_id": "risk-grading",
+                "content_hash": "hash-b",
+                "content": "Risk grading matrix.",
+            },
+        ),
+    ]
+
+    query_two = [
+        SearchResult(
+            point_id="chunk-b",
+            score=0.95,
+            payload={
+                "document_id": "risk-grading",
+                "content_hash": "hash-b",
+                "content": "Risk grading matrix.",
+            },
+        ),
+        SearchResult(
+            point_id="chunk-c",
+            score=0.7,
+            payload={
+                "document_id": "fair-lending",
+                "content_hash": "hash-c",
+                "content": "Prohibited underwriting attributes.",
+            },
+        ),
+    ]
+
+    with SemanticIndexStore(
+        config,
+        embedder=FakeEmbedder(),
+    ) as store:
+        calls = []
+
+        def fake_search(query, **kwargs):
+            calls.append((query, kwargs))
+
+            if query == "maximum leverage":
+                return query_one
+
+            if query == "leverage policy clause":
+                return query_two
+
+            raise AssertionError(f"Unexpected query: {query}")
+
+        monkeypatch.setattr(
+            store,
+            "search_hybrid_reranked",
+            fake_search,
+        )
+
+        results = store.search_multi_hybrid_reranked(
+            [
+                "maximum leverage",
+                "leverage policy clause",
+                "maximum leverage",  # Duplicate query is removed.
+            ],
+            limit=3,
+            candidate_limit=10,
+        )
+
+    assert len(calls) == 2
+    assert [call[0] for call in calls] == [
+        "maximum leverage",
+        "leverage policy clause",
+    ]
+
+    # Chunk B appears in both rankings and receives both RRF contributions.
+    assert results[0].point_id == "chunk-b"
+    assert results[0].score == pytest.approx((1 / 62) + (1 / 61))
+
+    assert {result.point_id for result in results} == {
+        "chunk-a",
+        "chunk-b",
+        "chunk-c",
+    }
+
+
+def test_search_multi_hybrid_reranked_rejects_invalid_inputs(tmp_path):
+    config = make_config(tmp_path)
+
+    with SemanticIndexStore(
+        config,
+        embedder=FakeEmbedder(),
+    ) as store:
+        with pytest.raises(ValueError, match="queries"):
+            store.search_multi_hybrid_reranked([])
+
+        with pytest.raises(ValueError, match="limit"):
+            store.search_multi_hybrid_reranked(
+                ["credit policy"],
+                limit=0,
+            )
+
+        with pytest.raises(ValueError, match="candidate_limit"):
+            store.search_multi_hybrid_reranked(
+                ["credit policy"],
+                limit=5,
+                candidate_limit=2,
+            )
+
+        with pytest.raises(ValueError, match="rrf_k"):
+            store.search_multi_hybrid_reranked(
+                ["credit policy"],
+                rrf_k=0,
+            )
