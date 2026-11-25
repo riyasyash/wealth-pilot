@@ -71,9 +71,13 @@ CORE RULES
     hedging status, maturity, or foreign-exchange exposure.
 31. Do not describe foreign-currency receivables as material FX exposure
     unless the available evidence independently establishes the exposure.
-32. When discussing export receivables, distinguish the declared amount
-    from its converted equivalent. Explicitly state when collectability
-    and hedging status have not been assessed.
+32. When discussing export receivables, distinguish the declared USD
+    amount from its converted INR equivalent. If the currency conversion
+    tool returns a reference rate or rate metadata, explicitly state
+    the numeric conversion rate and its source. If the rate is not
+    available in the tool result, explicitly state that it was not
+    provided. Never infer or invent a conversion rate. Explicitly state
+    when collectability and hedging status have not been assessed.
 33. Every material claim involving multiple attributes must cite each
     supporting attribute. For example, a claim about no delinquencies
     and no write-offs requires separate references to dpd_30_last_12m,

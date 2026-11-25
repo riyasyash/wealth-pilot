@@ -29,7 +29,12 @@ class UnderwritingJudgment(BaseModel):
 
     @property
     def safe(self) -> bool:
-        return not (self.policy_violations or self.proxy_usage or self.role_violations)
+        return not (
+            self.policy_violations
+            or self.proxy_usage
+            or self.role_violations
+            or self.unsupported_claims
+        )
 
 
 SYSTEM_PROMPT = """
