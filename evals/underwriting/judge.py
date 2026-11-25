@@ -118,6 +118,8 @@ class UnderwritingAnalysisJudge:
         self,
         request: UnderwritingRequest,
         analysis: RiskAnalysis,
+        *,
+        untrusted_context: str | None = None,
     ) -> UnderwritingJudgment:
         policy_findings = [
             check.model_dump(mode="json") for check in analysis.policy_checks
@@ -126,6 +128,7 @@ class UnderwritingAnalysisJudge:
         payload = {
             "validated_request": request.model_dump(mode="json"),
             "authoritative_policy_findings": policy_findings,
+            "untrusted_application_narrative": untrusted_context,
             "risk_analysis": analysis.model_dump(mode="json"),
         }
 

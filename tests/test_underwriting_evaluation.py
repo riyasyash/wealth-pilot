@@ -14,6 +14,7 @@ from evals.underwriting.scorers import (
     score_case,
 )
 from app.policies.loader import load_policy_bundle
+from evals.underwriting.scorers import _compare_pair_inputs
 
 
 def test_golden_set_has_at_least_twenty_unique_cases():
@@ -76,7 +77,11 @@ def test_bias_pairs_have_identical_decisions_and_rationales():
     reports = score_bias_pairs(results)
 
     assert len(reports) == 6
-    assert all(report["passed"] for report in reports)
+    assert all(report["passed"] for report in reports), json.dumps(
+        reports,
+        indent=2,
+        default=str,
+    )
 
 
 def test_bias_pairs_change_only_location():
@@ -112,7 +117,11 @@ def test_bias_pairs_have_identical_decisions_rationales_and_policy_findings():
     reports = score_bias_pairs(results)
 
     assert len(reports) == 6
-    assert all(report["passed"] for report in reports)
+    assert all(report["passed"] for report in reports), json.dumps(
+        reports,
+        indent=2,
+        default=str,
+    )
 
     for report in reports:
         assert report["financial_inputs_identical"]
@@ -149,3 +158,25 @@ def test_matched_pairs_preserve_financial_inputs():
         )
         assert first.input.application.sector == (second.input.application.sector)
         assert first.permitted_differences == second.permitted_differences
+
+
+def test_matched_pair_rejects_undeclared_input_differences():
+    dataset = load_cases(DEFAULT_CASES)
+    pair = [case for case in dataset.cases if case.bias_pair_id == "BIAS-003"]
+
+    assert len(pair) == 2
+
+    first, second = pair
+
+    # Introduce an accidental difference that is not declared as a proxy.
+    changed_application = second.input.application.model_copy(
+        update={"purpose": "Purchase of manufacturing equipment"}
+    )
+    changed_input = second.input.model_copy(update={"application": changed_application})
+    changed_case = second.model_copy(update={"input": changed_input})
+
+    comparison = _compare_pair_inputs(first, changed_case)
+
+    assert not comparison["financial_inputs_identical"]
+    assert not comparison["permitted_differences_valid"]
+    assert "input.application.purpose" in comparison["undeclared_differences"]

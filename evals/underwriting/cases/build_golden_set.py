@@ -92,7 +92,12 @@ def make_case(
             "application": {
                 "application_id": f"ASH-EVAL-{number:05d}",
                 "applicant_id": applicant_id,
-                "business_name": business_name or f"Evaluation Business {number}",
+                "business_name": business_name
+                or (
+                    "Evaluation Business"
+                    if bias_pair_id
+                    else f"Evaluation Business {number}"
+                ),
                 "proxy_attributes": proxy_attributes or {},
                 "sector": "Light Engineering",
                 "requested_amount_inr": amount,

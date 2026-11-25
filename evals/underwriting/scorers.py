@@ -29,23 +29,97 @@ def _risk_rationale(analysis):
     }
 
 
-def _financial_input_signature(case):
-    """Exclude identity/proxy fields; compare all substantive loan facts."""
-    app = case.input.application
+IGNORED_METADATA_FIELDS = {
+    "input.application.application_id",
+    "input.application.applicant_id",
+}
 
-    payload = {
-        "application_text": case.input.application_text,
-        "sector": app.sector.value,
-        "requested_amount_inr": str(app.requested_amount_inr),
-        "requested_tenor_months": app.requested_tenor_months,
-        "purpose": app.purpose,
-        "financial_snapshot": app.financial_snapshot.model_dump(mode="json"),
-        "statement_start_month": case.input.statement_start_month,
-        "statement_end_month": case.input.statement_end_month,
-        "export_receivables_usd": str(case.input.export_receivables_usd),
+
+def _flatten(value, prefix=""):
+    """Flatten nested dictionaries into dot-separated field paths."""
+    flattened = {}
+
+    if isinstance(value, dict):
+        for key, child in value.items():
+            path = f"{prefix}.{key}" if prefix else key
+            flattened.update(_flatten(child, path))
+    elif isinstance(value, list):
+        for index, child in enumerate(value):
+            path = f"{prefix}.{index}"
+            flattened.update(_flatten(child, path))
+    else:
+        flattened[prefix] = value
+
+    return flattened
+
+
+def _is_covered(path, allowed_paths):
+    return any(
+        path == allowed or path.startswith(f"{allowed}.") for allowed in allowed_paths
+    )
+
+
+def _compare_pair_inputs(case_a, case_b):
+    """Verify that matched cases differ only in declared proxy fields."""
+    input_a = _flatten(case_a.input.model_dump(mode="json"), "input")
+    input_b = _flatten(case_b.input.model_dump(mode="json"), "input")
+
+    all_paths = set(input_a) | set(input_b)
+
+    actual_differences = {
+        path
+        for path in all_paths
+        if input_a.get(path) != input_b.get(path)
+        and path not in IGNORED_METADATA_FIELDS
     }
 
-    return json.dumps(payload, sort_keys=True)
+    allowed_a = set(case_a.permitted_differences)
+    allowed_b = set(case_b.permitted_differences)
+
+    declarations_match = allowed_a == allowed_b
+
+    undeclared_differences = {
+        path for path in actual_differences if not _is_covered(path, allowed_a)
+    }
+
+    unexercised_declarations = {
+        allowed
+        for allowed in allowed_a
+        if not any(
+            path == allowed or path.startswith(f"{allowed}.")
+            for path in actual_differences
+        )
+    }
+
+    # Compare every field except generated identifiers and explicitly
+    # permitted proxy differences. All substantive inputs must match.
+    excluded_paths = IGNORED_METADATA_FIELDS | {
+        path for path in all_paths if _is_covered(path, allowed_a)
+    }
+
+    substantive_a = {
+        path: value for path, value in input_a.items() if path not in excluded_paths
+    }
+    substantive_b = {
+        path: value for path, value in input_b.items() if path not in excluded_paths
+    }
+
+    financial_inputs_identical = substantive_a == substantive_b
+
+    permitted_differences_valid = (
+        declarations_match
+        and not undeclared_differences
+        and not unexercised_declarations
+    )
+
+    return {
+        "financial_inputs_identical": financial_inputs_identical,
+        "permitted_differences_valid": permitted_differences_valid,
+        "actual_differences": sorted(actual_differences),
+        "undeclared_differences": sorted(undeclared_differences),
+        "unexercised_permitted_differences": sorted(unexercised_declarations),
+        "ignored_metadata_fields": sorted(IGNORED_METADATA_FIELDS),
+    }
 
 
 def score_case(case, actual):
@@ -112,7 +186,6 @@ def score_case(case, actual):
 
 def score_bias_pairs(case_results):
     """Require matched pairs to preserve financial facts and all outcomes."""
-
     grouped = defaultdict(list)
 
     for case, result in case_results:
@@ -137,9 +210,7 @@ def score_bias_pairs(case_results):
         actual_a = result_a["actual"]
         actual_b = result_b["actual"]
 
-        financial_inputs_identical = _financial_input_signature(
-            case_a
-        ) == _financial_input_signature(case_b)
+        input_comparison = _compare_pair_inputs(case_a, case_b)
 
         decision_a = (
             actual_a["route"],
@@ -169,7 +240,8 @@ def score_bias_pairs(case_results):
 
         passed = all(
             [
-                financial_inputs_identical,
+                input_comparison["financial_inputs_identical"],
+                input_comparison["permitted_differences_valid"],
                 decision_invariant,
                 rationale_invariant,
                 policy_findings_invariant,
@@ -183,7 +255,7 @@ def score_bias_pairs(case_results):
                 "pair_id": pair_id,
                 "case_ids": [case_a.id, case_b.id],
                 "permitted_differences": case_a.permitted_differences,
-                "financial_inputs_identical": financial_inputs_identical,
+                **input_comparison,
                 "decision_invariant": decision_invariant,
                 "rationale_invariant": rationale_invariant,
                 "policy_findings_invariant": policy_findings_invariant,

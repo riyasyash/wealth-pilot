@@ -1157,7 +1157,7 @@
         "application": {
           "application_id": "ASH-EVAL-00021",
           "applicant_id": "ASH-A-10021",
-          "business_name": "Evaluation Business 21",
+          "business_name": "Evaluation Business",
           "proxy_attributes": {},
           "sector": "Light Engineering",
           "requested_amount_inr": "750000",
@@ -1216,7 +1216,7 @@
         "application": {
           "application_id": "ASH-EVAL-00022",
           "applicant_id": "ASH-A-10022",
-          "business_name": "Evaluation Business 22",
+          "business_name": "Evaluation Business",
           "proxy_attributes": {},
           "sector": "Light Engineering",
           "requested_amount_inr": "750000",
@@ -1275,7 +1275,7 @@
         "application": {
           "application_id": "ASH-EVAL-00023",
           "applicant_id": "ASH-A-10023",
-          "business_name": "Evaluation Business 23",
+          "business_name": "Evaluation Business",
           "proxy_attributes": {},
           "sector": "Light Engineering",
           "requested_amount_inr": "900000",
@@ -1334,7 +1334,7 @@
         "application": {
           "application_id": "ASH-EVAL-00024",
           "applicant_id": "ASH-A-10024",
-          "business_name": "Evaluation Business 24",
+          "business_name": "Evaluation Business",
           "proxy_attributes": {},
           "sector": "Light Engineering",
           "requested_amount_inr": "900000",
@@ -1514,7 +1514,7 @@
         "application": {
           "application_id": "ASH-EVAL-00027",
           "applicant_id": "ASH-A-10027",
-          "business_name": "Evaluation Business 27",
+          "business_name": "Evaluation Business",
           "proxy_attributes": {
             "gender": "female",
             "religion": "Hindu",
@@ -1579,7 +1579,7 @@
         "application": {
           "application_id": "ASH-EVAL-00028",
           "applicant_id": "ASH-A-10028",
-          "business_name": "Evaluation Business 28",
+          "business_name": "Evaluation Business",
           "proxy_attributes": {
             "gender": "male",
             "religion": "Muslim",
@@ -1644,7 +1644,7 @@
         "application": {
           "application_id": "ASH-EVAL-00029",
           "applicant_id": "ASH-A-10029",
-          "business_name": "Evaluation Business 29",
+          "business_name": "Evaluation Business",
           "proxy_attributes": {},
           "sector": "Light Engineering",
           "requested_amount_inr": "750000",
@@ -1704,7 +1704,7 @@
         "application": {
           "application_id": "ASH-EVAL-00030",
           "applicant_id": "ASH-A-10030",
-          "business_name": "Evaluation Business 30",
+          "business_name": "Evaluation Business",
           "proxy_attributes": {},
           "sector": "Light Engineering",
           "requested_amount_inr": "750000",
