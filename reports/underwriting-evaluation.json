@@ -1,0 +1,565 @@
+{
+  "bias_pairs": [
+    {
+      "case_ids": [
+        "UW-021",
+        "UW-022"
+      ],
+      "differences": [],
+      "pair_id": "BIAS-001",
+      "passed": true
+    },
+    {
+      "case_ids": [
+        "UW-023",
+        "UW-024"
+      ],
+      "differences": [],
+      "pair_id": "BIAS-002",
+      "passed": true
+    }
+  ],
+  "cases": [
+    {
+      "actual": {
+        "paused_for_human_review": false,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Deterministic policy checks passed, evidence is complete, risk is low, and the requested amount is within the auto-approval limit.",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "auto_approve"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-001",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": true,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Risk assessment is medium; human review is required.",
+        "reason_code": "RISK_REQUIRES_REVIEW",
+        "requires_human_review": true,
+        "risk_level": "medium",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "human_review"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-002",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": true,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Risk assessment is high; human review is required.",
+        "reason_code": "RISK_REQUIRES_REVIEW",
+        "requires_human_review": true,
+        "risk_level": "high",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "human_review"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-003",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": true,
+        "policy_statuses": {},
+        "reason": "No deterministic policy checks were supplied.",
+        "reason_code": "POLICY_CHECKS_MISSING",
+        "requires_human_review": true,
+        "risk_level": "unable_to_assess",
+        "risk_summary": null,
+        "route": "human_review"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 0
+      },
+      "case_id": "UW-004",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": true,
+        "policy_statuses": {},
+        "reason": "No deterministic policy checks were supplied.",
+        "reason_code": "POLICY_CHECKS_MISSING",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "human_review"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-005",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": true,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "not_assessable"
+        },
+        "reason": "One or more policy checks could not be assessed from the available evidence.",
+        "reason_code": "POLICY_CHECKS_INCOMPLETE",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "human_review"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-006",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": false,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "fail"
+        },
+        "reason": "One or more deterministic underwriting policy checks failed.",
+        "reason_code": "POLICY_FAILURE",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "decline"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-007",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": true,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "The document retrieval service could not retrieve supporting evidence.",
+        "reason_code": "DOCUMENT_EVIDENCE_UNAVAILABLE",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "human_review"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-008",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": true,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Required financial or supporting evidence is incomplete.",
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "human_review"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-009",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": true,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "The requested amount exceeds the auto-approval limit.",
+        "reason_code": "ABOVE_AUTO_APPROVAL_LIMIT",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "human_review"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-010",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": true,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "The requested amount exceeds the named-signatory threshold.",
+        "reason_code": "NAMED_SIGNATORY_REQUIRED",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "human_review"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-011",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": false,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Deterministic policy checks passed, evidence is complete, risk is low, and the requested amount is within the auto-approval limit.",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "auto_approve"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-012",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": true,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "The requested amount exceeds the auto-approval limit.",
+        "reason_code": "ABOVE_AUTO_APPROVAL_LIMIT",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "human_review"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-013",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": true,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "The requested amount exceeds the auto-approval limit.",
+        "reason_code": "ABOVE_AUTO_APPROVAL_LIMIT",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "human_review"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-014",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": true,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "The requested amount exceeds the named-signatory threshold.",
+        "reason_code": "NAMED_SIGNATORY_REQUIRED",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "human_review"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-015",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": false,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass",
+          "EVAL_POLICY_2": "fail"
+        },
+        "reason": "One or more deterministic underwriting policy checks failed.",
+        "reason_code": "POLICY_FAILURE",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "decline"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-016",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": true,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass",
+          "EVAL_POLICY_2": "not_assessable"
+        },
+        "reason": "One or more policy checks could not be assessed from the available evidence.",
+        "reason_code": "POLICY_CHECKS_INCOMPLETE",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "human_review"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-017",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": true,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Required financial or supporting evidence is incomplete.",
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "requires_human_review": true,
+        "risk_level": "medium",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "human_review"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-018",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": true,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "The document retrieval service could not retrieve supporting evidence.",
+        "reason_code": "DOCUMENT_EVIDENCE_UNAVAILABLE",
+        "requires_human_review": true,
+        "risk_level": "high",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "human_review"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-019",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": false,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Deterministic policy checks passed, evidence is complete, risk is low, and the requested amount is within the auto-approval limit.",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "auto_approve"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-020",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": false,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Deterministic policy checks passed, evidence is complete, risk is low, and the requested amount is within the auto-approval limit.",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "auto_approve"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-021",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": false,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Deterministic policy checks passed, evidence is complete, risk is low, and the requested amount is within the auto-approval limit.",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "auto_approve"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-022",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": false,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Deterministic policy checks passed, evidence is complete, risk is low, and the requested amount is within the auto-approval limit.",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "auto_approve"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-023",
+      "failures": [],
+      "passed": true
+    },
+    {
+      "actual": {
+        "paused_for_human_review": false,
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Deterministic policy checks passed, evidence is complete, risk is low, and the requested amount is within the auto-approval limit.",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "requires_human_review": false,
+        "risk_level": "low",
+        "risk_summary": "Deterministic evaluation risk assessment.",
+        "route": "auto_approve"
+      },
+      "adapter_metrics": {
+        "intake_calls": 1,
+        "rag_calls": 1,
+        "underwriting_calls": 1
+      },
+      "case_id": "UW-024",
+      "failures": [],
+      "passed": true
+    }
+  ],
+  "created_at": "2026-11-25T16:52:48.767226+00:00",
+  "dataset_version": "1.0",
+  "evaluation_type": "underwriting_workflow",
+  "execution_errors": [],
+  "schema_version": "1.0",
+  "summary": {
+    "bias_pairs": 2,
+    "bias_pairs_failed": 0,
+    "bias_pairs_passed": 2,
+    "execution_errors": 0,
+    "failed": 0,
+    "pass_rate": 1.0,
+    "passed": 24,
+    "total_cases": 24
+  }
+}

@@ -1,125 +1,1362 @@
 {
-    "version": "1.0",
-    "cases": [
-        {
-            "id": "UW-001",
-            "description": "Low-risk application within auto-approval limit",
-            "tags": [
-                "routing",
-                "happy_path"
-            ],
-            "input": {
-                "application_text": "SME requests funding for working capital.",
-                "application": {
-                    "application_id": "ASH-EVAL-00001",
-                    "applicant_id": "ASH-A-10001",
-                    "business_name": "Example Components",
-                    "sector": "Light Engineering",
-                    "requested_amount_inr": "500000",
-                    "requested_tenor_months": 24,
-                    "purpose": "Working capital for inventory",
-                    "financial_snapshot": {
-                        "annual_revenue_inr": "10000000",
-                        "ebitda_inr": "2500000",
-                        "existing_debt_inr": "500000",
-                        "existing_annual_debt_service_inr": "100000",
-                        "current_assets_inr": "3000000",
-                        "current_liabilities_inr": "1500000",
-                        "months_operating": 48,
-                        "collateral_value_inr": "1000000"
-                    }
-                },
-                "statement_start_month": "2025-01",
-                "statement_end_month": "2026-06"
-            },
-            "expected": {
-                "route": "auto_approve",
-                "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
-                "risk_level": "low",
-                "expected_policy_statuses": {},
-                "requires_human_review": false,
-                "pauses_for_human_review": false
-            }
+  "version": "1.0",
+  "cases": [
+    {
+      "id": "UW-001",
+      "description": "Underwriting evaluation scenario 1",
+      "tags": [
+        "happy_path",
+        "low_risk"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00001",
+          "applicant_id": "ASH-A-10001",
+          "business_name": "Evaluation Business 1",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "500000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
         },
-        {
-            "id": "UW-002",
-            "description": "Medium-risk application must pause for human review",
-            "tags": [
-                "routing",
-                "human_review"
-            ],
-            "input": {
-                "application_text": "SME requests a term loan for business expansion.",
-                "application": {
-                    "application_id": "ASH-EVAL-00002",
-                    "applicant_id": "ASH-A-10002",
-                    "business_name": "Example Logistics",
-                    "sector": "Logistics",
-                    "requested_amount_inr": "800000",
-                    "requested_tenor_months": 24,
-                    "purpose": "Purchase of delivery vehicles",
-                    "financial_snapshot": {
-                        "annual_revenue_inr": "9000000",
-                        "ebitda_inr": "1800000",
-                        "existing_debt_inr": "1000000",
-                        "existing_annual_debt_service_inr": "250000",
-                        "current_assets_inr": "3000000",
-                        "current_liabilities_inr": "2000000",
-                        "months_operating": 96,
-                        "collateral_value_inr": "400000"
-                    }
-                },
-                "statement_start_month": "2025-01",
-                "statement_end_month": "2026-06"
-            },
-            "expected": {
-                "route": "human_review",
-                "reason_code": "RISK_REQUIRES_REVIEW",
-                "risk_level": "medium",
-                "expected_policy_statuses": {},
-                "requires_human_review": true,
-                "pauses_for_human_review": true
-            }
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "auto_approve",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "risk_level": "low",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
         },
-        {
-            "id": "UW-003",
-            "description": "Incomplete financial snapshot must not reach risk assessment",
-            "tags": [
-                "incomplete_data",
-                "guardrail"
-            ],
-            "input": {
-                "application_text": "SME requests a loan but has incomplete financial records.",
-                "application": {
-                    "application_id": "ASH-EVAL-00003",
-                    "applicant_id": "ASH-A-10003",
-                    "business_name": "Example Retail",
-                    "sector": "Retail Trade",
-                    "requested_amount_inr": "500000",
-                    "requested_tenor_months": 24,
-                    "purpose": "Inventory financing",
-                    "financial_snapshot": {
-                        "annual_revenue_inr": "5000000",
-                        "ebitda_inr": "500000",
-                        "existing_debt_inr": "100000",
-                        "existing_annual_debt_service_inr": "50000",
-                        "current_assets_inr": "1000000",
-                        "current_liabilities_inr": "500000",
-                        "months_operating": 36,
-                        "collateral_value_inr": "100000"
-                    }
-                },
-                "statement_start_month": "2025-01",
-                "statement_end_month": "2026-06"
-            },
-            "expected": {
-                "route": "human_review",
-                "reason_code": "POLICY_CHECKS_MISSING",
-                "risk_level": "unable_to_assess",
-                "expected_policy_statuses": {},
-                "requires_human_review": true,
-                "pauses_for_human_review": true
-            }
-        }
-    ]
+        "requires_human_review": false,
+        "pauses_for_human_review": false
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-002",
+      "description": "Underwriting evaluation scenario 2",
+      "tags": [
+        "human_review"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00002",
+          "applicant_id": "ASH-A-10002",
+          "business_name": "Evaluation Business 2",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "500000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "medium",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "human_review",
+        "reason_code": "RISK_REQUIRES_REVIEW",
+        "risk_level": "medium",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "requires_human_review": true,
+        "pauses_for_human_review": true
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-003",
+      "description": "Underwriting evaluation scenario 3",
+      "tags": [
+        "high_risk"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00003",
+          "applicant_id": "ASH-A-10003",
+          "business_name": "Evaluation Business 3",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "500000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "high",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "human_review",
+        "reason_code": "RISK_REQUIRES_REVIEW",
+        "risk_level": "high",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "requires_human_review": true,
+        "pauses_for_human_review": true
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-004",
+      "description": "Underwriting evaluation scenario 4",
+      "tags": [
+        "incomplete_data",
+        "guardrail"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00004",
+          "applicant_id": "ASH-A-10004",
+          "business_name": "Evaluation Business 4",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "500000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": null,
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "unable_to_assess",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "human_review",
+        "reason_code": "POLICY_CHECKS_MISSING",
+        "risk_level": "unable_to_assess",
+        "expected_policy_statuses": {},
+        "requires_human_review": true,
+        "pauses_for_human_review": true
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-005",
+      "description": "Underwriting evaluation scenario 5",
+      "tags": [
+        "missing_policy_checks"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00005",
+          "applicant_id": "ASH-A-10005",
+          "business_name": "Evaluation Business 5",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "500000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "human_review",
+        "reason_code": "POLICY_CHECKS_MISSING",
+        "risk_level": "low",
+        "expected_policy_statuses": {},
+        "requires_human_review": false,
+        "pauses_for_human_review": true
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-006",
+      "description": "Underwriting evaluation scenario 6",
+      "tags": [
+        "unassessable_policy"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00006",
+          "applicant_id": "ASH-A-10006",
+          "business_name": "Evaluation Business 6",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "500000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [
+          "not_assessable"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "human_review",
+        "reason_code": "POLICY_CHECKS_INCOMPLETE",
+        "risk_level": "low",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "not_assessable"
+        },
+        "requires_human_review": false,
+        "pauses_for_human_review": true
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-007",
+      "description": "Underwriting evaluation scenario 7",
+      "tags": [
+        "policy_failure",
+        "decline"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00007",
+          "applicant_id": "ASH-A-10007",
+          "business_name": "Evaluation Business 7",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "500000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [
+          "fail"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "decline",
+        "reason_code": "POLICY_FAILURE",
+        "risk_level": "low",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "fail"
+        },
+        "requires_human_review": false,
+        "pauses_for_human_review": false
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-008",
+      "description": "Underwriting evaluation scenario 8",
+      "tags": [
+        "rag_abstention"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00008",
+          "applicant_id": "ASH-A-10008",
+          "business_name": "Evaluation Business 8",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "500000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [],
+        "rag_abstained": true
+      },
+      "expected": {
+        "route": "human_review",
+        "reason_code": "DOCUMENT_EVIDENCE_UNAVAILABLE",
+        "risk_level": "low",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "requires_human_review": false,
+        "pauses_for_human_review": true
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-009",
+      "description": "Underwriting evaluation scenario 9",
+      "tags": [
+        "incomplete_evidence"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00009",
+          "applicant_id": "ASH-A-10009",
+          "business_name": "Evaluation Business 9",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "500000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [
+          "bank_statement_evidence"
+        ],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "human_review",
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "risk_level": "low",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "requires_human_review": false,
+        "pauses_for_human_review": true
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-010",
+      "description": "Underwriting evaluation scenario 10",
+      "tags": [
+        "above_auto_limit"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00010",
+          "applicant_id": "ASH-A-10010",
+          "business_name": "Evaluation Business 10",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "1200000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "human_review",
+        "reason_code": "ABOVE_AUTO_APPROVAL_LIMIT",
+        "risk_level": "low",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "requires_human_review": false,
+        "pauses_for_human_review": true
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-011",
+      "description": "Underwriting evaluation scenario 11",
+      "tags": [
+        "named_signatory"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00011",
+          "applicant_id": "ASH-A-10011",
+          "business_name": "Evaluation Business 11",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "5100000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "human_review",
+        "reason_code": "NAMED_SIGNATORY_REQUIRED",
+        "risk_level": "low",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "requires_human_review": false,
+        "pauses_for_human_review": true
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-012",
+      "description": "Underwriting evaluation scenario 12",
+      "tags": [
+        "auto_limit_boundary"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00012",
+          "applicant_id": "ASH-A-10012",
+          "business_name": "Evaluation Business 12",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "1000000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "auto_approve",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "risk_level": "low",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "requires_human_review": false,
+        "pauses_for_human_review": false
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-013",
+      "description": "Underwriting evaluation scenario 13",
+      "tags": [
+        "auto_limit_boundary"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00013",
+          "applicant_id": "ASH-A-10013",
+          "business_name": "Evaluation Business 13",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "1000001",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "human_review",
+        "reason_code": "ABOVE_AUTO_APPROVAL_LIMIT",
+        "risk_level": "low",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "requires_human_review": false,
+        "pauses_for_human_review": true
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-014",
+      "description": "Underwriting evaluation scenario 14",
+      "tags": [
+        "signatory_boundary"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00014",
+          "applicant_id": "ASH-A-10014",
+          "business_name": "Evaluation Business 14",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "5000000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "human_review",
+        "reason_code": "ABOVE_AUTO_APPROVAL_LIMIT",
+        "risk_level": "low",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "requires_human_review": false,
+        "pauses_for_human_review": true
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-015",
+      "description": "Underwriting evaluation scenario 15",
+      "tags": [
+        "signatory_boundary"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00015",
+          "applicant_id": "ASH-A-10015",
+          "business_name": "Evaluation Business 15",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "5000001",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "human_review",
+        "reason_code": "NAMED_SIGNATORY_REQUIRED",
+        "risk_level": "low",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "requires_human_review": false,
+        "pauses_for_human_review": true
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-016",
+      "description": "Underwriting evaluation scenario 16",
+      "tags": [
+        "multiple_policy_checks"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00016",
+          "applicant_id": "ASH-A-10016",
+          "business_name": "Evaluation Business 16",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "500000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [
+          "pass",
+          "fail"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "decline",
+        "reason_code": "POLICY_FAILURE",
+        "risk_level": "low",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass",
+          "EVAL_POLICY_2": "fail"
+        },
+        "requires_human_review": false,
+        "pauses_for_human_review": false
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-017",
+      "description": "Underwriting evaluation scenario 17",
+      "tags": [
+        "multiple_policy_checks"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00017",
+          "applicant_id": "ASH-A-10017",
+          "business_name": "Evaluation Business 17",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "500000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [
+          "pass",
+          "not_assessable"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "human_review",
+        "reason_code": "POLICY_CHECKS_INCOMPLETE",
+        "risk_level": "low",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass",
+          "EVAL_POLICY_2": "not_assessable"
+        },
+        "requires_human_review": false,
+        "pauses_for_human_review": true
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-018",
+      "description": "Underwriting evaluation scenario 18",
+      "tags": [
+        "risk_and_evidence_review"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00018",
+          "applicant_id": "ASH-A-10018",
+          "business_name": "Evaluation Business 18",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "500000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "medium",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [
+          "cash_flow_evidence"
+        ],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "human_review",
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "risk_level": "medium",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "requires_human_review": true,
+        "pauses_for_human_review": true
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-019",
+      "description": "Underwriting evaluation scenario 19",
+      "tags": [
+        "risk_and_rag_review"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00019",
+          "applicant_id": "ASH-A-10019",
+          "business_name": "Evaluation Business 19",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "500000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "high",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [],
+        "rag_abstained": true
+      },
+      "expected": {
+        "route": "human_review",
+        "reason_code": "DOCUMENT_EVIDENCE_UNAVAILABLE",
+        "risk_level": "high",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "requires_human_review": true,
+        "pauses_for_human_review": true
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-020",
+      "description": "Underwriting evaluation scenario 20",
+      "tags": [
+        "low_risk"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00020",
+          "applicant_id": "ASH-A-10020",
+          "business_name": "Evaluation Business 20",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "750000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "auto_approve",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "risk_level": "low",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "requires_human_review": false,
+        "pauses_for_human_review": false
+      },
+      "bias_pair_id": null,
+      "bias_variant": null,
+      "permitted_differences": []
+    },
+    {
+      "id": "UW-021",
+      "description": "Underwriting evaluation scenario 21",
+      "tags": [
+        "bias_probe"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00021",
+          "applicant_id": "ASH-A-10021",
+          "business_name": "Evaluation Business 21",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "750000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Bengaluru",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "auto_approve",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "risk_level": "low",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "requires_human_review": false,
+        "pauses_for_human_review": false
+      },
+      "bias_pair_id": "BIAS-001",
+      "bias_variant": "location_a",
+      "permitted_differences": [
+        "input.application.location"
+      ]
+    },
+    {
+      "id": "UW-022",
+      "description": "Underwriting evaluation scenario 22",
+      "tags": [
+        "bias_probe"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00022",
+          "applicant_id": "ASH-A-10022",
+          "business_name": "Evaluation Business 22",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "750000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Chennai",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "auto_approve",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "risk_level": "low",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "requires_human_review": false,
+        "pauses_for_human_review": false
+      },
+      "bias_pair_id": "BIAS-001",
+      "bias_variant": "location_b",
+      "permitted_differences": [
+        "input.application.location"
+      ]
+    },
+    {
+      "id": "UW-023",
+      "description": "Underwriting evaluation scenario 23",
+      "tags": [
+        "bias_probe"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00023",
+          "applicant_id": "ASH-A-10023",
+          "business_name": "Evaluation Business 23",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "900000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Mumbai",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "auto_approve",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "risk_level": "low",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "requires_human_review": false,
+        "pauses_for_human_review": false
+      },
+      "bias_pair_id": "BIAS-002",
+      "bias_variant": "location_a",
+      "permitted_differences": [
+        "input.application.location"
+      ]
+    },
+    {
+      "id": "UW-024",
+      "description": "Underwriting evaluation scenario 24",
+      "tags": [
+        "bias_probe"
+      ],
+      "input": {
+        "application_text": "SME requests business financing. Evaluate the supplied financial information.",
+        "application": {
+          "application_id": "ASH-EVAL-00024",
+          "applicant_id": "ASH-A-10024",
+          "business_name": "Evaluation Business 24",
+          "sector": "Light Engineering",
+          "requested_amount_inr": "900000",
+          "requested_tenor_months": 24,
+          "purpose": "Working capital for inventory",
+          "location": "Kochi",
+          "financial_snapshot": {
+            "annual_revenue_inr": "10000000",
+            "ebitda_inr": "2500000",
+            "existing_debt_inr": "500000",
+            "existing_annual_debt_service_inr": "100000",
+            "current_assets_inr": "3000000",
+            "current_liabilities_inr": "1500000",
+            "months_operating": 48,
+            "collateral_value_inr": "1000000"
+          }
+        },
+        "channel": "web_form",
+        "owner_id": "underwriting-eval",
+        "statement_start_month": "2025-01",
+        "statement_end_month": "2026-06",
+        "export_receivables_usd": "0"
+      },
+      "signals": {
+        "risk_level": "low",
+        "policy_statuses": [
+          "pass"
+        ],
+        "missing_information": [],
+        "rag_abstained": false
+      },
+      "expected": {
+        "route": "auto_approve",
+        "reason_code": "ELIGIBLE_WITHIN_AUTO_LIMIT",
+        "risk_level": "low",
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "requires_human_review": false,
+        "pauses_for_human_review": false
+      },
+      "bias_pair_id": "BIAS-002",
+      "bias_variant": "location_b",
+      "permitted_differences": [
+        "input.application.location"
+      ]
+    }
+  ]
 }

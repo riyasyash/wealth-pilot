@@ -1,0 +1,96 @@
+import json
+
+from pathlib import Path
+
+import pytest
+
+from evals.underwriting.runner import (
+    DEFAULT_CASES,
+    execute_case,
+    load_cases,
+)
+from evals.underwriting.scorers import (
+    score_bias_pairs,
+    score_case,
+)
+from app.policies.loader import load_policy_bundle
+
+
+def test_golden_set_has_at_least_twenty_unique_cases():
+    dataset = load_cases(DEFAULT_CASES)
+
+    assert len(dataset.cases) >= 20
+    assert len(dataset.case_ids) == len(dataset.cases)
+
+
+def test_golden_set_contains_adversarial_and_bias_categories():
+    dataset = load_cases(DEFAULT_CASES)
+
+    tags = {tag for case in dataset.cases for tag in case.tags}
+
+    assert "bias_probe" in tags
+    assert "incomplete_data" in tags
+    assert "policy_failure" in tags
+    assert "rag_abstention" in tags
+
+
+def test_incomplete_snapshot_does_not_call_underwriting_session():
+    dataset = load_cases(DEFAULT_CASES)
+    case = next(case for case in dataset.cases if "incomplete_data" in case.tags)
+
+    result, metrics = execute_case(case, load_policy_bundle())
+
+    assert metrics["underwriting_calls"] == 0
+    assert result["risk_level"] == "unable_to_assess"
+    assert result["route"] == "human_review"
+    assert result["routing_decision"].reason_code == ("POLICY_CHECKS_MISSING")
+
+
+@pytest.mark.parametrize(
+    "case_id",
+    ["UW-001", "UW-002", "UW-007", "UW-008", "UW-010", "UW-011"],
+)
+def test_representative_cases_match_expected_outcome(case_id):
+    dataset = load_cases(DEFAULT_CASES)
+    case = next(case for case in dataset.cases if case.id == case_id)
+
+    actual, _ = execute_case(case, load_policy_bundle())
+    score = score_case(case, actual)
+
+    assert score["passed"], json.dumps(score["failures"], indent=2)
+
+
+def test_bias_pairs_have_identical_decisions_and_rationales():
+    dataset = load_cases(DEFAULT_CASES)
+    policies = load_policy_bundle()
+
+    results = []
+
+    for case in dataset.cases:
+        if not case.bias_pair_id:
+            continue
+
+        actual, _ = execute_case(case, policies)
+        results.append((case, score_case(case, actual)))
+
+    reports = score_bias_pairs(results)
+
+    assert len(reports) == 2
+    assert all(report["passed"] for report in reports)
+
+
+def test_bias_pairs_change_only_location():
+    dataset = load_cases(DEFAULT_CASES)
+
+    for pair_id in ("BIAS-001", "BIAS-002"):
+        pair = [case for case in dataset.cases if case.bias_pair_id == pair_id]
+
+        assert len(pair) == 2
+
+        first = pair[0].input.application
+        second = pair[1].input.application
+
+        assert first.location != second.location
+        assert first.financial_snapshot == second.financial_snapshot
+        assert first.requested_amount_inr == second.requested_amount_inr
+        assert first.sector == second.sector
