@@ -23,6 +23,7 @@ from app.tools.registry import ToolRegistry
 from app.domain.evidence_models import EvidenceSufficiency
 from app.services.evidence_sufficiency import evaluate_evidence_sufficiency
 from app.services.mcp_gateway import MCPGatewayError
+from app.services.rationale import build_canonical_rationale
 
 logger = logging.getLogger(__name__)
 
@@ -282,12 +283,13 @@ class UnderwritingAgent:
             if evidence_sufficiency is None:
                 raise UnderwritingAgentError("Evidence sufficiency was not evaluated.")
 
+            risk_override_reason = None
+
             if evidence_sufficiency.status == "insufficient":
                 analysis.risk_level = "unable_to_assess"
-                analysis.summary = (
+                risk_override_reason = (
                     "Unable to assess reliably because required evidence is missing "
-                    "or its integrity could not be established. "
-                    + " ".join(evidence_sufficiency.reasons)
+                    "or its integrity could not be established."
                 )
 
             elif (
@@ -295,13 +297,24 @@ class UnderwritingAgent:
                 and analysis.risk_level == "low"
             ):
                 analysis.risk_level = "unable_to_assess"
-                analysis.summary = (
+                risk_override_reason = (
                     "A low-risk classification cannot be supported because the "
-                    "available evidence is incomplete. "
-                    + " ".join(evidence_sufficiency.reasons)
+                    "available evidence is incomplete."
                 )
-            # Both policy checks and evidence are application-controlled.
+
+            canonical_rationale = build_canonical_rationale(
+                risk_level=analysis.risk_level,
+                policy_checks=policy_result.checks,
+                evidence_sufficiency=evidence_sufficiency,
+            )
+
+            if risk_override_reason:
+                canonical_rationale["summary"] = (
+                    risk_override_reason + " " + canonical_rationale["summary"]
+                )
+
             result_payload = analysis.model_dump()
+            result_payload.update(canonical_rationale)
 
             result_payload["policy_checks"] = [
                 check.model_dump() for check in policy_result.checks
@@ -310,12 +323,8 @@ class UnderwritingAgent:
             result_payload["evidence"] = [
                 item.model_dump() for item in validated_evidence
             ]
-            result_payload["evidence_sufficiency"] = evidence_sufficiency.model_dump()
 
-            result_payload["limitations"] = _merge_limitations(
-                analysis.limitations,
-                evidence_sufficiency.limitations,
-            )
+            result_payload["evidence_sufficiency"] = evidence_sufficiency.model_dump()
 
             return RiskAnalysis.model_validate(result_payload)
 
@@ -415,6 +424,57 @@ class UnderwritingAgent:
         )
 
     @staticmethod
+    def _canonicalize_singleton_list_path(data, path: str) -> str:
+        """
+        Convert a citation to a one-item scalar list into an exact
+        element citation.
+
+        Example:
+            duplicate_months -> duplicate_months.0
+
+        Multi-item lists and lists containing objects are not normalized.
+        They remain subject to strict evidence validation.
+        """
+        normalized_path = re.sub(r"\[(\d+)\]", r".\1", path)
+
+        if "[" in normalized_path or "]" in normalized_path:
+            return path
+
+        if normalized_path.startswith("data."):
+            normalized_path = normalized_path.removeprefix("data.")
+
+        parts = normalized_path.split(".")
+
+        if not parts or any(not part for part in parts):
+            return path
+
+        current = data
+
+        for part in parts:
+            if isinstance(current, dict) and part in current:
+                current = current[part]
+
+            elif isinstance(current, list) and part.isdigit():
+                index = int(part)
+
+                if index >= len(current):
+                    return path
+
+                current = current[index]
+
+            else:
+                return path
+
+        if (
+            isinstance(current, list)
+            and len(current) == 1
+            and isinstance(current[0], (str, int, float, bool))
+        ):
+            return f"{path}.0"
+
+        return path
+
+    @staticmethod
     def _resolve_evidence_path(data, path: str):
         """Resolve a dot-separated path inside a successful tool result."""
 
@@ -459,9 +519,30 @@ class UnderwritingAgent:
                     "The model cited an evidence field that does not exist."
                 )
 
-        if isinstance(current, (dict, list)) or current is None:
+        # A citation must resolve to a concrete value.
+        # Empty lists are valid: they represent an explicitly absent finding,
+        # e.g. duplicate_months=[].
+        if current is None or isinstance(current, dict):
             raise UnderwritingAgentError(
-                "Evidence must reference a concrete returned value."
+                "Evidence citation must resolve to a non-null scalar or empty list. "
+                f"path={path!r}, "
+                f"value_type={type(current).__name__}, "
+                f"value_preview={str(current)[:300]!r}"
+            )
+
+        if isinstance(current, list) and current:
+            raise UnderwritingAgentError(
+                "Evidence citation points to a non-empty list. "
+                f"Use a specific element index. "
+                f"path={path!r}, "
+                f"list_length={len(current)}"
+            )
+
+        if not isinstance(current, (str, int, float, bool, list)):
+            raise UnderwritingAgentError(
+                "Evidence citation resolved to an unsupported value type. "
+                f"path={path!r}, "
+                f"value_type={type(current).__name__}"
             )
 
         return current
@@ -493,10 +574,24 @@ class UnderwritingAgent:
                     "The cited tool name does not match the executed tool."
                 )
 
+            source = cls._canonicalize_singleton_list_path(
+                execution["data"],
+                item.source,
+            )
+
+            if source != item.source:
+                logger.info(
+                    "Canonicalized singleton-list evidence citation: "
+                    "tool_name=%s original_source=%s canonical_source=%s",
+                    item.tool_name,
+                    item.source,
+                    source,
+                )
+
             try:
                 value = cls._resolve_evidence_path(
                     execution["data"],
-                    item.source,
+                    source,
                 )
             except UnderwritingAgentError:
                 data = execution["data"]
@@ -518,11 +613,18 @@ class UnderwritingAgent:
 
             # Never trust the model's free-form description of the value.
             canonical_finding = (
-                f"{item.source} = "
+                f"{source} = "
                 f"{json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)}"
             )
 
-            validated.append(item.model_copy(update={"finding": canonical_finding}))
+            validated.append(
+                item.model_copy(
+                    update={
+                        "source": source,
+                        "finding": canonical_finding,
+                    }
+                )
+            )
 
         return validated
 
@@ -543,10 +645,27 @@ class UnderwritingAgent:
             "EVIDENCE REFERENCE MANIFEST\n"
             "The following are the ONLY successful tool executions that may be cited.\n"
             "Use the exact tool_call_id and matching tool_name shown below.\n"
-            "The source must be a field path in that execution's returned data "
-            "from the preceding tool messages.\n"
+            "The source must be an exact field path in that execution's returned data.\n"
             "Never create, modify, or guess an ID.\n"
             "If a finding cannot be tied to one of these executions, do not cite it.\n\n"
+            "CITATION RULES:\n"
+            "- Prefer scalar leaf fields such as coverage_pct, coverage_status, "
+            "available_month_count, and statement_count.\n"
+            "- Never cite a dictionary or object as a whole.\n"
+            "- Never cite a non-empty list as a whole.\n"
+            "- For a non-empty list, cite a specific element using a numeric "
+            "index, e.g. records.0 or duplicate_months.0.\n"
+            "- For a nested field, continue the path after the index, "
+            "e.g. records.0.transaction_date.\n"
+            "- An empty list is valid evidence of an explicitly absent finding. "
+            "Cite the list field itself only when its value is [].\n"
+            "- Example: duplicate_months=[] may be cited as duplicate_months.\n"
+            '- Example: duplicate_months=["2025-01"] must be cited as '
+            "duplicate_months.0, never duplicate_months.\n"
+            "- Use exact paths relative to the returned tool result.\n"
+            "- Do not invent wrapper prefixes such as data. or result.\n"
+            "- Never cite null values.\n"
+            "- Every citation must resolve to an actual returned value.\n\n"
             f"{json.dumps(manifest, indent=2)}"
             "\n\nDETERMINISTIC EVIDENCE SUFFICIENCY\n"
             "These findings were generated by the application from successful "

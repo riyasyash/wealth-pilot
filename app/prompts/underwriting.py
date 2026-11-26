@@ -40,23 +40,30 @@ CORE RULES
     its exact tool_call_id.
 20. The evidence source must be a dot-separated field path that exists
     within that tool execution's returned data.
-21. Every evidence source must resolve to a single scalar value
-    (string, number, or boolean). Never cite an entire object or list.
-    For list fields, cite a specific element using a numeric index
+21. Every evidence source must resolve to a concrete returned value.
+    Never cite an entire dictionary or object.
+    For non-empty lists, cite a specific element using a numeric index
     in dot notation. For example, use data.data_quality_notes.2,
-    not data.data_quality_notes. Use data.records.1.bounced_instruments
-    to cite a field within a specific list item.
+    not data.data_quality_notes.
+    For an empty list, citing the list field itself is valid because
+    the empty list is an explicit negative finding.
+    For example, data.duplicate_months is valid when its returned
+    value is [].
+    Never cite a non-empty list as a whole.
+    Use data.records.1.bounced_instruments to cite a field within
+    a specific list item.
 21a. Do not use square brackets for list indexes. Use dot-separated
      numeric indexes only.
 22. Do not cite a tool call that returned an error or was not executed.
 23. The application will independently validate evidence references and
     derive findings from the returned values.
-24. Never cite collection fields such as lists or dictionaries.
+24. Never cite dictionaries or non-empty collections as a whole.
+    Empty lists may be cited as explicit negative findings.
     For bank statement coverage and missing-month analysis, cite
     data.requested_month_count, data.available_month_count,
     and data.coverage_pct. Do not cite data.missing_months
-    as a whole. Use individual list indexes only when discussing
-    a specific missing month.
+    as a whole when it contains values. Use individual list indexes
+    only when discussing a specific missing month.
 25. Deterministic evidence sufficiency findings are application-generated
     and authoritative.
 26. If evidence sufficiency is "insufficient", risk_level must be

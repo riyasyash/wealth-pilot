@@ -12,7 +12,7 @@ from app.agents.underwriting import (
 )
 from app.core.llm import LLMResult, LLMToolCall
 from app.domain.models import Sector
-from app.domain.underwriting_models import RiskAnalysis, UnderwritingRequest
+from app.domain.underwriting_models import EvidenceItem, RiskAnalysis, UnderwritingRequest
 from app.tools import financial
 from datetime import date
 from app.domain.external_data_models import CreditBureauReport
@@ -770,6 +770,133 @@ def test_resolve_evidence_path_supports_dot_list_index():
         UnderwritingAgent._resolve_evidence_path(data, "data.data_quality_notes.2")
         == "Third note"
     )
+
+
+def test_resolve_evidence_path_accepts_empty_list():
+    data = {
+        "duplicate_months": [],
+    }
+
+    assert (
+        UnderwritingAgent._resolve_evidence_path(
+            data,
+            "data.duplicate_months",
+        )
+        == []
+    )
+
+
+def test_resolve_evidence_path_rejects_non_empty_list():
+    data = {
+        "duplicate_months": ["2025-01"],
+    }
+
+    with pytest.raises(
+        UnderwritingAgentError,
+        match="non-empty list",
+    ):
+        UnderwritingAgent._resolve_evidence_path(
+            data,
+            "data.duplicate_months",
+        )
+
+
+def test_validate_evidence_canonicalizes_singleton_list_citation():
+    evidence = [
+        EvidenceItem(
+            tool_name="get_bank_statement_analysis",
+            tool_call_id="call_bank",
+            source="duplicate_months",
+            finding="Duplicate months were found.",
+        )
+    ]
+
+    executed_tool_results = {
+        "call_bank": {
+            "tool_name": "get_bank_statement_analysis",
+            "data": {
+                "duplicate_months": ["2025-01"],
+            },
+        }
+    }
+
+    validated = UnderwritingAgent._validate_evidence(
+        evidence,
+        executed_tool_results,
+    )
+
+    assert len(validated) == 1
+    assert validated[0].source == "duplicate_months.0"
+    assert validated[0].finding == 'duplicate_months.0 = "2025-01"'
+
+
+def test_validate_evidence_does_not_canonicalize_multi_item_list():
+    evidence = [
+        EvidenceItem(
+            tool_name="get_bank_statement_analysis",
+            tool_call_id="call_bank",
+            source="duplicate_months",
+            finding="Duplicate months were found.",
+        )
+    ]
+
+    executed_tool_results = {
+        "call_bank": {
+            "tool_name": "get_bank_statement_analysis",
+            "data": {
+                "duplicate_months": ["2025-01", "2025-02"],
+            },
+        }
+    }
+
+    with pytest.raises(
+        UnderwritingAgentError,
+        match="non-empty list",
+    ):
+        UnderwritingAgent._validate_evidence(
+            evidence,
+            executed_tool_results,
+        )
+
+
+def test_resolve_evidence_path_accepts_indexed_non_empty_list():
+    data = {
+        "duplicate_months": ["2025-01"],
+    }
+
+    assert (
+        UnderwritingAgent._resolve_evidence_path(
+            data,
+            "data.duplicate_months.0",
+        )
+        == "2025-01"
+    )
+
+
+def test_resolve_evidence_path_rejects_null():
+    data = {
+        "bureau_score": None,
+    }
+
+    with pytest.raises(
+        UnderwritingAgentError,
+        match="non-null scalar",
+    ):
+        UnderwritingAgent._resolve_evidence_path(
+            data,
+            "data.bureau_score",
+        )
+
+
+def test_evidence_manifest_explains_list_citation_rules():
+    manifest = UnderwritingAgent._build_evidence_manifest(
+        executed_tool_results={},
+    )
+
+    assert "empty list is valid evidence" in manifest
+    assert "duplicate_months=[]" in manifest
+    assert "duplicate_months.0" in manifest
+    assert "Never cite a non-empty list as a whole" in manifest
 
 
 def test_resolve_evidence_path_rejects_out_of_range_index():
