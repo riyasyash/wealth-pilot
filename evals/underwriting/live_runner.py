@@ -65,7 +65,12 @@ class RecordingToolRegistry(ToolRegistry):
         super().__init__()
         self.executions = []
 
-    def execute(self, name: str, arguments_json: str) -> dict:
+    def record_attempt(
+        self,
+        name: str,
+        arguments_json: str,
+        result: dict,
+    ) -> None:
         try:
             arguments = json.loads(arguments_json)
             argument_fields = (
@@ -73,8 +78,6 @@ class RecordingToolRegistry(ToolRegistry):
             )
         except (json.JSONDecodeError, TypeError):
             argument_fields = []
-
-        result = super().execute(name, arguments_json)
 
         error = result.get("error", {})
 
@@ -87,6 +90,9 @@ class RecordingToolRegistry(ToolRegistry):
             }
         )
 
+    def execute(self, name: str, arguments_json: str) -> dict:
+        result = super().execute(name, arguments_json)
+        self.record_attempt(name, arguments_json, result)
         return result
 
 

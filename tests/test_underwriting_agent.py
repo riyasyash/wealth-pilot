@@ -3,6 +3,7 @@ from decimal import Decimal
 import re
 
 from app.services.mcp_gateway import MCPGatewayError
+from app.tools.registry import ToolRegistry
 import pytest
 
 from app.agents.underwriting import (
@@ -12,7 +13,11 @@ from app.agents.underwriting import (
 )
 from app.core.llm import LLMResult, LLMToolCall
 from app.domain.models import Sector
-from app.domain.underwriting_models import EvidenceItem, RiskAnalysis, UnderwritingRequest
+from app.domain.underwriting_models import (
+    EvidenceItem,
+    RiskAnalysis,
+    UnderwritingRequest,
+)
 from app.tools import financial
 from datetime import date
 from app.domain.external_data_models import CreditBureauReport
@@ -203,6 +208,19 @@ def test_agent_returns_structured_unknown_tool_result():
 def test_agent_never_executes_more_than_tool_call_limit(monkeypatch):
     executed = []
 
+    class RecordingRegistry(ToolRegistry):
+        def __init__(self):
+            super().__init__()
+            self.rejected_attempts = []
+
+        def record_attempt(self, name, arguments_json, result):
+            self.rejected_attempts.append(
+                {
+                    "tool_name": name,
+                    "error_code": result["error"]["code"],
+                }
+            )
+
     def fake_calculate_interest(args):
         executed.append(args)
         return {"ok": "executed"}
@@ -212,6 +230,10 @@ def test_agent_never_executes_more_than_tool_call_limit(monkeypatch):
         "calculate_loan_interest",
         fake_calculate_interest,
     )
+
+    # Instantiate after monkeypatching because ToolRegistry captures handlers
+    # during initialization.
+    registry = RecordingRegistry()
 
     calls = [
         LLMToolCall(
@@ -236,7 +258,10 @@ def test_agent_never_executes_more_than_tool_call_limit(monkeypatch):
     )
 
     agent = make_agent(
-        llm, max_tool_calls=1, required_tool_names=("calculate_loan_interest",)
+        llm,
+        max_tool_calls=1,
+        required_tool_names=("calculate_loan_interest",),
+        registry=registry,
     )
     agent.analyze(valid_request())
 
@@ -251,6 +276,12 @@ def test_agent_never_executes_more_than_tool_call_limit(monkeypatch):
     assert len(results) == 2
     assert results[0]["ok"] is True
     assert results[1]["error"]["code"] == "TOOL_CALL_LIMIT_REACHED"
+    assert registry.rejected_attempts == [
+        {
+            "tool_name": "calculate_loan_interest",
+            "error_code": "TOOL_CALL_LIMIT_REACHED",
+        }
+    ]
 
 
 def test_agent_rejects_invalid_final_response():
@@ -1324,3 +1355,70 @@ def test_mcp_bureau_failure_remains_not_assessable():
 
     assert bureau_check.status == "not_assessable"
     assert bureau_check.observed_value is None
+
+
+def test_agent_records_tool_rejected_when_not_pending(monkeypatch):
+    class RecordingRegistry(ToolRegistry):
+        def __init__(self):
+            super().__init__()
+            self.rejected_attempts = []
+
+        def record_attempt(self, name, arguments_json, result):
+            self.rejected_attempts.append(
+                {
+                    "tool_name": name,
+                    "error_code": result["error"]["code"],
+                }
+            )
+
+    monkeypatch.setattr(
+        financial,
+        "calculate_dscr",
+        lambda args: {"dscr": "1.35", "currency": "INR"},
+    )
+
+    arguments = json.dumps(
+        {
+            "ebitda_inr": "2633000",
+            "existing_annual_debt_service_inr": "296000",
+            "proposed_loan_amount_inr": "900000",
+            "tenor_months": 36,
+        }
+    )
+
+    first_call = LLMToolCall(
+        id="call_dscr_first",
+        name="calculate_dscr",
+        arguments=arguments,
+    )
+
+    duplicate_call = LLMToolCall(
+        id="call_dscr_duplicate",
+        name="calculate_dscr",
+        arguments=arguments,
+    )
+
+    llm = FakeLLM(
+        [
+            llm_result(tool_calls=[first_call]),
+            llm_result(tool_calls=[duplicate_call]),
+            llm_result(content=VALID_ANALYSIS),
+        ]
+    )
+
+    registry = RecordingRegistry()
+
+    agent = make_agent(
+        llm,
+        required_tool_names=("calculate_dscr",),
+        registry=registry,
+    )
+
+    agent.analyze(valid_request())
+
+    assert registry.rejected_attempts == [
+        {
+            "tool_name": "calculate_dscr",
+            "error_code": "TOOL_NOT_PENDING",
+        }
+    ]

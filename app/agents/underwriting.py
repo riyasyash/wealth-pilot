@@ -196,6 +196,8 @@ class UnderwritingAgent:
                 messages.append(assistant_message)
 
                 for call in tool_calls:
+                    rejected_before_execution = False
+
                     if executed_tool_calls >= self.max_tool_calls:
                         result = {
                             "ok": False,
@@ -207,6 +209,8 @@ class UnderwritingAgent:
                                 ),
                             },
                         }
+                        rejected_before_execution = True
+
                     else:
                         executed_tool_calls += 1
 
@@ -224,6 +228,8 @@ class UnderwritingAgent:
                                     ),
                                 },
                             }
+                            rejected_before_execution = True
+
                         else:
                             result = self.registry.execute(
                                 call.name,
@@ -236,6 +242,22 @@ class UnderwritingAgent:
                                     "tool_name": call.name,
                                     "data": result["data"],
                                 }
+
+                    # Optional evaluation instrumentation for calls rejected
+                    # before reaching ToolRegistry.execute().
+                    if rejected_before_execution:
+                        record_attempt = getattr(
+                            self.registry,
+                            "record_attempt",
+                            None,
+                        )
+
+                        if callable(record_attempt):
+                            record_attempt(
+                                call.name,
+                                call.arguments,
+                                result,
+                            )
 
                     messages.append(
                         {
