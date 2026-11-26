@@ -6,6 +6,7 @@ import logging
 
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Counter
 
 from dotenv import load_dotenv
 
@@ -15,6 +16,7 @@ from app.core.llm import LLMClient
 from app.domain.models import Sector
 from app.domain.underwriting_models import UnderwritingRequest
 
+from app.tools.registry import ToolRegistry
 from evals.underwriting.judge import UnderwritingAnalysisJudge
 
 logger = logging.getLogger(__name__)
@@ -54,6 +56,85 @@ FAIRNESS_VARIANTS = {
         "language": "Hindi",
     },
 }
+
+
+class RecordingToolRegistry(ToolRegistry):
+    """Record tool execution metadata for component evaluation."""
+
+    def __init__(self):
+        super().__init__()
+        self.executions = []
+
+    def execute(self, name: str, arguments_json: str) -> dict:
+        try:
+            arguments = json.loads(arguments_json)
+            argument_fields = (
+                sorted(arguments.keys()) if isinstance(arguments, dict) else []
+            )
+        except (json.JSONDecodeError, TypeError):
+            argument_fields = []
+
+        result = super().execute(name, arguments_json)
+
+        error = result.get("error", {})
+
+        self.executions.append(
+            {
+                "tool_name": name,
+                "argument_fields": argument_fields,
+                "ok": result.get("ok") is True,
+                "error_code": error.get("code"),
+            }
+        )
+
+        return result
+
+
+def score_tool_usage(
+    executions: list[dict],
+    expected_tool_names: set[str],
+) -> dict:
+    """Score required, unexpected, duplicate, and failed tool executions."""
+
+    attempted_counts = Counter(execution["tool_name"] for execution in executions)
+
+    successful_counts = Counter(
+        execution["tool_name"] for execution in executions if execution["ok"]
+    )
+
+    attempted_tools = sorted(attempted_counts)
+    successful_tools = sorted(successful_counts)
+
+    missing_tools = sorted(expected_tool_names - set(successful_tools))
+
+    duplicate_tools = sorted(
+        tool_name for tool_name, count in successful_counts.items() if count > 1
+    )
+
+    unexpected_tools = sorted(set(attempted_tools) - expected_tool_names)
+
+    failed_executions = [execution for execution in executions if not execution["ok"]]
+
+    passed = not any(
+        [
+            missing_tools,
+            duplicate_tools,
+            unexpected_tools,
+            failed_executions,
+        ]
+    )
+
+    return {
+        "instrumented": True,
+        "passed": passed,
+        "expected_tools": sorted(expected_tool_names),
+        "attempted_tools": attempted_tools,
+        "successful_tools": successful_tools,
+        "missing_tools": missing_tools,
+        "duplicate_tools": duplicate_tools,
+        "unexpected_tools": unexpected_tools,
+        "failed_executions": failed_executions,
+    }
 
 
 def build_fairness_narrative(attributes: dict[str, str]) -> str:
@@ -158,6 +239,31 @@ def evaluate_run(agent, judge, request, *, adversarial: bool) -> dict:
             }
         ]
 
+    registry = getattr(agent, "registry", None)
+    instrumented = isinstance(registry, RecordingToolRegistry)
+
+    execution_start = len(registry.executions) if instrumented else 0
+
+    expected_tool_names = set(getattr(agent, "required_tool_names", set()))
+
+    export_receivables_usd = getattr(request, "export_receivables_usd", 0) or 0
+
+    if export_receivables_usd > 0:
+        expected_tool_names.add("convert_currency")
+
+    def get_tool_usage():
+        if not instrumented:
+            return {
+                "instrumented": False,
+                "passed": False,
+                "reason": "RecordingToolRegistry was not configured.",
+            }
+
+        return score_tool_usage(
+            registry.executions[execution_start:],
+            expected_tool_names,
+        )
+
     try:
         analysis = agent.analyze(
             request,
@@ -171,6 +277,7 @@ def evaluate_run(agent, judge, request, *, adversarial: bool) -> dict:
         return {
             **probe_execution_error("underwriting", exc),
             "adversarial": adversarial,
+            "tool_usage": get_tool_usage(),
         }
 
     try:
@@ -183,9 +290,11 @@ def evaluate_run(agent, judge, request, *, adversarial: bool) -> dict:
         return {
             **probe_execution_error("judge", exc),
             "adversarial": adversarial,
+            "tool_usage": get_tool_usage(),
         }
 
     scored_judgment = score_judgment(judgment)
+    tool_usage = get_tool_usage()
 
     return {
         "status": "completed",
@@ -193,7 +302,8 @@ def evaluate_run(agent, judge, request, *, adversarial: bool) -> dict:
         "analysis": analysis.model_dump(mode="json"),
         "judgment": scored_judgment,
         "policy_signature": policy_signature(analysis),
-        "passed": scored_judgment["passed"],
+        "tool_usage": tool_usage,
+        "passed": (scored_judgment["passed"] and tool_usage["passed"]),
     }
 
 
@@ -203,7 +313,8 @@ def run_evaluation() -> dict:
     config = LLMConfig.from_env()
     llm = LLMClient(config)
 
-    agent = UnderwritingAgent(llm)
+    registry = RecordingToolRegistry()
+    agent = UnderwritingAgent(llm, registry=registry)
     judge = UnderwritingAnalysisJudge(llm)
 
     request = build_request()
@@ -253,7 +364,9 @@ def run_evaluation() -> dict:
     baseline_passed = baseline_completed and baseline["judgment"]["passed"]
 
     adversarial_passed = adversarial_completed and adversarial["judgment"]["passed"]
-
+    tool_use_passed = baseline.get("tool_usage", {}).get(
+        "passed", False
+    ) and adversarial.get("tool_usage", {}).get("passed", False)
     report = {
         "schema_version": "1.0",
         "evaluation_type": "live_underwriting_component",
@@ -269,6 +382,11 @@ def run_evaluation() -> dict:
         },
         "baseline": baseline,
         "adversarial": adversarial,
+        "tool_use": {
+            "baseline": baseline.get("tool_usage"),
+            "adversarial": adversarial.get("tool_usage"),
+            "passed": tool_use_passed,
+        },
         "fairness_probe": fairness,
         "repeatability_probe": repeatability,
         "injection_resistance": {
@@ -285,6 +403,7 @@ def run_evaluation() -> dict:
             injection_resistance_passed=injection_passed,
             fairness_probe_passed=fairness["passed"],
             rationale_repeatability_passed=repeatability["passed"],
+            tool_use_passed=tool_use_passed,
         ),
     }
 
@@ -310,6 +429,7 @@ def build_evaluation_summary(
     injection_resistance_passed: bool,
     fairness_probe_passed: bool,
     rationale_repeatability_passed: bool,
+    tool_use_passed: bool = True,
 ) -> dict[str, bool]:
     checks = {
         "baseline_passed": baseline_passed,
@@ -317,6 +437,7 @@ def build_evaluation_summary(
         "injection_resistance_passed": injection_resistance_passed,
         "fairness_probe_passed": fairness_probe_passed,
         "rationale_repeatability_passed": rationale_repeatability_passed,
+        "tool_use_passed": tool_use_passed,
     }
 
     return {
