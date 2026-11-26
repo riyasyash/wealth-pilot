@@ -16,6 +16,7 @@ from app.prompts.financial_document_rag import SYSTEM_PROMPT
 from app.services.context_selector import (
     DEFAULT_CONTEXT_TOKEN_BUDGET,
     count_tokens,
+    infer_preferred_document_titles,
     select_context,
 )
 from app.services.semantic_index import SearchResult, SemanticIndexStore
@@ -74,10 +75,16 @@ class FinancialDocumentRAG:
                 "policy evidence was retrieved."
             )
 
+        preferred_document_titles = infer_preferred_document_titles(
+            question.query,
+            candidates,
+        )
+
         selection = select_context(
             candidates,
             token_budget=self.token_budget,
             token_counter=self.token_counter,
+            preferred_document_titles=preferred_document_titles,
         )
 
         if not selection.results:

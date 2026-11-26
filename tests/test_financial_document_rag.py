@@ -320,3 +320,59 @@ def test_query_expansion_disabled_uses_existing_single_query_retrieval():
     assert len(store.calls) == 1
     assert store.multi_calls == []
     assert store.calls[0][0] == "What is the minimum textile DSCR?"
+
+
+def test_underwriting_answer_includes_preferred_policy_sources():
+    core = make_result(
+        point_id="core",
+        content="Maximum leverage is 6.0 times EBITDA.",
+    )
+    core.payload["document_title"] = (
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards"
+    )
+
+    risk = make_result(
+        point_id="risk",
+        content="Risk grade B1 has a minimum DSCR of 1.50x.",
+    )
+    risk.payload["document_title"] = "Internal Risk Grading and Pricing Grid"
+
+    textiles = make_result(
+        point_id="textiles",
+        content="Textiles requires a minimum DSCR of 1.30x.",
+    )
+    textiles.payload["document_title"] = "Sector Underwriting Note: Textiles"
+
+    unrelated = make_result(
+        point_id="unrelated",
+        content="Auto components policy evidence.",
+    )
+    unrelated.payload["document_title"] = "Sector Underwriting Note: Auto Components"
+
+    service, _, llm = make_service(
+        [core, unrelated, textiles, risk],
+        llm_result(
+            {
+                "answer": "The application must be assessed against "
+                "the applicable financial and sector criteria.",
+                "abstained": False,
+                "citations": ["core", "risk", "textiles"],
+            }
+        ),
+    )
+
+    service.answer(
+        "SME term loan request, 3,000,000 rupees over 60 months. "
+        "Textiles. EBITDA 3,120,000. Existing debt 4,200,000. "
+        "Bureau score 741. Collateral value 2,400,000."
+    )
+
+    user_prompt = llm.calls[0][0][1]["content"]
+    context_start = user_prompt.index("<retrieved_context>")
+    context_end = user_prompt.index("</retrieved_context>")
+
+    context = user_prompt[context_start:context_end]
+
+    assert "Ashva Capital Credit Policy Manual" in context
+    assert "Internal Risk Grading and Pricing Grid" in context
+    assert "Sector Underwriting Note: Textiles" in context

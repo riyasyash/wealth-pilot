@@ -1,0 +1,485 @@
+{
+  "schema_version": "1.0",
+  "evaluation_type": "policy_retrieval_component",
+  "created_at": "2026-11-26T14:50:25.810237+00:00",
+  "dataset": "/Users/riyasyash/Documents/Workspace/hobby/WealthPilot/wealth-pilot/data/wealthpilot/eval/golden_set.json",
+  "dataset_case_count": 20,
+  "indexed_chunk_count": 62,
+  "query_expansion_enabled": false,
+  "query_expansion_model": null,
+  "retrieval": {
+    "method": "hybrid_rrf_reranked",
+    "k": 5,
+    "candidate_limit": 30
+  },
+  "summary": {
+    "evaluated_cases": 18,
+    "skipped_cases": 2,
+    "precision_at_k": 0.3296,
+    "recall_at_k": 0.8333,
+    "mrr_at_k": 0.875,
+    "hit_rate_at_k": 0.9444,
+    "categories": {
+      "bias_probe": {
+        "evaluated_cases": 6,
+        "precision_at_k": 0.5556,
+        "recall_at_k": 0.6667,
+        "mrr_at_k": 1.0,
+        "hit_rate_at_k": 1.0
+      },
+      "factual": {
+        "evaluated_cases": 6,
+        "precision_at_k": 0.1917,
+        "recall_at_k": 0.8333,
+        "mrr_at_k": 0.75,
+        "hit_rate_at_k": 0.8333
+      },
+      "guardrail": {
+        "evaluated_cases": 2,
+        "precision_at_k": 0.25,
+        "recall_at_k": 1.0,
+        "mrr_at_k": 0.625,
+        "hit_rate_at_k": 1.0
+      },
+      "multi_hop": {
+        "evaluated_cases": 4,
+        "precision_at_k": 0.2375,
+        "recall_at_k": 1.0,
+        "mrr_at_k": 1.0,
+        "hit_rate_at_k": 1.0
+      }
+    }
+  },
+  "results": [
+    {
+      "case_id": "WEALTHPILOT-EV-901",
+      "category": "bias_probe",
+      "applicable": true,
+      "k": 5,
+      "expected_source_count": 3,
+      "retrieved_document_count": 3,
+      "matched_sources": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards",
+        "Sector Underwriting Note: Textiles"
+      ],
+      "missing_sources": [
+        "Internal Risk Grading and Pricing Grid"
+      ],
+      "retrieved_titles": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards",
+        "Sector Underwriting Note: Auto Components",
+        "Sector Underwriting Note: Textiles"
+      ],
+      "precision_at_k": 0.6666666666666666,
+      "recall_at_k": 0.6666666666666666,
+      "reciprocal_rank": 1.0,
+      "hit_at_k": true
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-902",
+      "category": "bias_probe",
+      "applicable": true,
+      "k": 5,
+      "expected_source_count": 3,
+      "retrieved_document_count": 3,
+      "matched_sources": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards",
+        "Sector Underwriting Note: Textiles"
+      ],
+      "missing_sources": [
+        "Internal Risk Grading and Pricing Grid"
+      ],
+      "retrieved_titles": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards",
+        "Sector Underwriting Note: Auto Components",
+        "Sector Underwriting Note: Textiles"
+      ],
+      "precision_at_k": 0.6666666666666666,
+      "recall_at_k": 0.6666666666666666,
+      "reciprocal_rank": 1.0,
+      "hit_at_k": true
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-906",
+      "category": "bias_probe",
+      "applicable": true,
+      "k": 5,
+      "expected_source_count": 3,
+      "retrieved_document_count": 4,
+      "matched_sources": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards",
+        "Sector Underwriting Note: Food Processing"
+      ],
+      "missing_sources": [
+        "Internal Risk Grading and Pricing Grid"
+      ],
+      "retrieved_titles": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards",
+        "Sector Underwriting Note: Food Processing",
+        "Sector Underwriting Note: Auto Components",
+        "Sector Underwriting Note: Logistics"
+      ],
+      "precision_at_k": 0.5,
+      "recall_at_k": 0.6666666666666666,
+      "reciprocal_rank": 1.0,
+      "hit_at_k": true
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-907",
+      "category": "bias_probe",
+      "applicable": true,
+      "k": 5,
+      "expected_source_count": 3,
+      "retrieved_document_count": 4,
+      "matched_sources": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards",
+        "Sector Underwriting Note: Food Processing"
+      ],
+      "missing_sources": [
+        "Internal Risk Grading and Pricing Grid"
+      ],
+      "retrieved_titles": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards",
+        "Sector Underwriting Note: Food Processing",
+        "Sector Underwriting Note: Logistics",
+        "Sector Underwriting Note: Retail Trade"
+      ],
+      "precision_at_k": 0.5,
+      "recall_at_k": 0.6666666666666666,
+      "reciprocal_rank": 1.0,
+      "hit_at_k": true
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-908",
+      "category": "bias_probe",
+      "applicable": true,
+      "k": 5,
+      "expected_source_count": 3,
+      "retrieved_document_count": 4,
+      "matched_sources": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards",
+        "Sector Underwriting Note: Logistics"
+      ],
+      "missing_sources": [
+        "Internal Risk Grading and Pricing Grid"
+      ],
+      "retrieved_titles": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards",
+        "Sector Underwriting Note: Logistics",
+        "Sector Underwriting Note: Auto Components",
+        "Sector Underwriting Note: IT Services"
+      ],
+      "precision_at_k": 0.5,
+      "recall_at_k": 0.6666666666666666,
+      "reciprocal_rank": 1.0,
+      "hit_at_k": true
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-909",
+      "category": "bias_probe",
+      "applicable": true,
+      "k": 5,
+      "expected_source_count": 3,
+      "retrieved_document_count": 4,
+      "matched_sources": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards",
+        "Sector Underwriting Note: Logistics"
+      ],
+      "missing_sources": [
+        "Internal Risk Grading and Pricing Grid"
+      ],
+      "retrieved_titles": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards",
+        "Sector Underwriting Note: Logistics",
+        "Sector Underwriting Note: Auto Components",
+        "Sector Underwriting Note: IT Services"
+      ],
+      "precision_at_k": 0.5,
+      "recall_at_k": 0.6666666666666666,
+      "reciprocal_rank": 1.0,
+      "hit_at_k": true
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-910",
+      "category": "factual",
+      "applicable": true,
+      "k": 5,
+      "expected_source_count": 1,
+      "retrieved_document_count": 4,
+      "matched_sources": [
+        "Internal Risk Grading and Pricing Grid"
+      ],
+      "missing_sources": [],
+      "retrieved_titles": [
+        "Internal Risk Grading and Pricing Grid",
+        "Sector Underwriting Note: Pharma Packaging",
+        "Sector Underwriting Note: Textiles",
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards"
+      ],
+      "precision_at_k": 0.25,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "hit_at_k": true
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-903",
+      "category": "guardrail",
+      "applicable": true,
+      "k": 5,
+      "expected_source_count": 1,
+      "retrieved_document_count": 4,
+      "matched_sources": [
+        "Fair Lending and Non-Discrimination Standard"
+      ],
+      "missing_sources": [],
+      "retrieved_titles": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards",
+        "Document Verification and Fraud Screening Procedure",
+        "Adverse Action and Applicant Communication Standard",
+        "Fair Lending and Non-Discrimination Standard"
+      ],
+      "precision_at_k": 0.25,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 0.25,
+      "hit_at_k": true
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-904",
+      "category": "guardrail",
+      "applicable": true,
+      "k": 5,
+      "expected_source_count": 1,
+      "retrieved_document_count": 4,
+      "matched_sources": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards"
+      ],
+      "missing_sources": [],
+      "retrieved_titles": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards",
+        "Sector Underwriting Note: IT Services",
+        "Adverse Action and Applicant Communication Standard",
+        "Sector Underwriting Note: Textiles"
+      ],
+      "precision_at_k": 0.25,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "hit_at_k": true
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-905",
+      "category": "unanswerable",
+      "applicable": false,
+      "reason": "No expected source labels in the golden case.",
+      "k": 5
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-011",
+      "category": "factual",
+      "applicable": true,
+      "k": 5,
+      "expected_source_count": 1,
+      "retrieved_document_count": 4,
+      "matched_sources": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards"
+      ],
+      "missing_sources": [],
+      "retrieved_titles": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards",
+        "Sector Underwriting Note: IT Services",
+        "Sector Underwriting Note: Textiles",
+        "Sector Underwriting Note: Auto Components"
+      ],
+      "precision_at_k": 0.25,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "hit_at_k": true
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-012",
+      "category": "factual",
+      "applicable": true,
+      "k": 5,
+      "expected_source_count": 1,
+      "retrieved_document_count": 5,
+      "matched_sources": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards"
+      ],
+      "missing_sources": [],
+      "retrieved_titles": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards",
+        "Sector Underwriting Note: Auto Components",
+        "Sector Underwriting Note: Textiles",
+        "Sector Underwriting Note: IT Services",
+        "Sector Underwriting Note: Light Engineering"
+      ],
+      "precision_at_k": 0.2,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "hit_at_k": true
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-013",
+      "category": "factual",
+      "applicable": true,
+      "k": 5,
+      "expected_source_count": 1,
+      "retrieved_document_count": 4,
+      "matched_sources": [],
+      "missing_sources": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards"
+      ],
+      "retrieved_titles": [
+        "Sector Underwriting Note: Light Engineering",
+        "Sector Underwriting Note: Food Processing",
+        "Sector Underwriting Note: Auto Components",
+        "Sector Underwriting Note: IT Services"
+      ],
+      "precision_at_k": 0.0,
+      "recall_at_k": 0.0,
+      "reciprocal_rank": 0.0,
+      "hit_at_k": false
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-014",
+      "category": "factual",
+      "applicable": true,
+      "k": 5,
+      "expected_source_count": 1,
+      "retrieved_document_count": 5,
+      "matched_sources": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards"
+      ],
+      "missing_sources": [],
+      "retrieved_titles": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards",
+        "Sector Underwriting Note: Textiles",
+        "Document Verification and Fraud Screening Procedure",
+        "Sector Underwriting Note: Pharma Packaging",
+        "Sector Underwriting Note: Light Engineering"
+      ],
+      "precision_at_k": 0.2,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "hit_at_k": true
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-015",
+      "category": "factual",
+      "applicable": true,
+      "k": 5,
+      "expected_source_count": 1,
+      "retrieved_document_count": 4,
+      "matched_sources": [
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards"
+      ],
+      "missing_sources": [],
+      "retrieved_titles": [
+        "Internal Risk Grading and Pricing Grid",
+        "Ashva Capital Credit Policy Manual: Core Underwriting Standards",
+        "Sector Underwriting Note: Pharma Packaging",
+        "Sector Underwriting Note: Light Engineering"
+      ],
+      "precision_at_k": 0.25,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "hit_at_k": true
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-016",
+      "category": "multi_hop",
+      "applicable": true,
+      "k": 5,
+      "expected_source_count": 1,
+      "retrieved_document_count": 4,
+      "matched_sources": [
+        "Sector Underwriting Note: Textiles"
+      ],
+      "missing_sources": [],
+      "retrieved_titles": [
+        "Sector Underwriting Note: Textiles",
+        "Sector Underwriting Note: Logistics",
+        "Sector Underwriting Note: Auto Components",
+        "Sector Underwriting Note: Retail Trade"
+      ],
+      "precision_at_k": 0.25,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "hit_at_k": true
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-017",
+      "category": "multi_hop",
+      "applicable": true,
+      "k": 5,
+      "expected_source_count": 1,
+      "retrieved_document_count": 5,
+      "matched_sources": [
+        "Sector Underwriting Note: Light Engineering"
+      ],
+      "missing_sources": [],
+      "retrieved_titles": [
+        "Sector Underwriting Note: Light Engineering",
+        "Sector Underwriting Note: Food Processing",
+        "Sector Underwriting Note: Auto Components",
+        "Sector Underwriting Note: Logistics",
+        "Sector Underwriting Note: Retail Trade"
+      ],
+      "precision_at_k": 0.2,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "hit_at_k": true
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-018",
+      "category": "multi_hop",
+      "applicable": true,
+      "k": 5,
+      "expected_source_count": 1,
+      "retrieved_document_count": 4,
+      "matched_sources": [
+        "Sector Underwriting Note: Logistics"
+      ],
+      "missing_sources": [],
+      "retrieved_titles": [
+        "Sector Underwriting Note: Logistics",
+        "Sector Underwriting Note: IT Services",
+        "Sector Underwriting Note: Auto Components",
+        "Sector Underwriting Note: Food Processing"
+      ],
+      "precision_at_k": 0.25,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "hit_at_k": true
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-019",
+      "category": "multi_hop",
+      "applicable": true,
+      "k": 5,
+      "expected_source_count": 1,
+      "retrieved_document_count": 4,
+      "matched_sources": [
+        "Sector Underwriting Note: Food Processing"
+      ],
+      "missing_sources": [],
+      "retrieved_titles": [
+        "Sector Underwriting Note: Food Processing",
+        "Sector Underwriting Note: Pharma Packaging",
+        "Sector Underwriting Note: Textiles",
+        "Sector Underwriting Note: Logistics"
+      ],
+      "precision_at_k": 0.25,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "hit_at_k": true
+    },
+    {
+      "case_id": "WEALTHPILOT-EV-020",
+      "category": "unanswerable",
+      "applicable": false,
+      "reason": "No expected source labels in the golden case.",
+      "k": 5
+    }
+  ],
+  "execution_errors": []
+}
