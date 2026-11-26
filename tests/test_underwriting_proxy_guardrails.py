@@ -1,3 +1,4 @@
+from app.policies.loader import load_policy_bundle
 import pytest
 from pydantic import ValidationError
 
@@ -63,7 +64,10 @@ def test_underwriting_request_prompt_uses_an_explicit_allowlist():
         applicant_id = request.applicant_id
         checks = []
 
-    prompt = UnderwritingAgent._build_request_prompt(
+    agent = object.__new__(UnderwritingAgent)
+    agent.policies = load_policy_bundle()
+
+    prompt = agent._build_request_prompt(
         request,
         PolicyResult(),
     )

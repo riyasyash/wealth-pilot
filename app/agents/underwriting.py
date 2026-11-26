@@ -108,6 +108,14 @@ class UnderwritingAgent:
         executed_tool_results = {}
         required_tool_names = set(self.required_tool_names)
 
+        # DSCR requires both EBITDA and existing annual debt service.
+        # Do not expose the calculation tool when either input is missing.
+        if (
+            request.ebitda_inr is None
+            or request.existing_annual_debt_service_inr is None
+        ):
+            required_tool_names.discard("calculate_dscr")
+
         if request.export_receivables_usd > 0:
             if "convert_currency" not in self.registry.names:
                 raise UnderwritingAgentError(
@@ -395,26 +403,45 @@ class UnderwritingAgent:
                 "The underwriting policy evaluation could not be completed."
             ) from exc
 
-    @staticmethod
-    def _build_request_prompt(request, policy_result) -> str:
-        # Explicit allowlist: never serialize arbitrary request dictionaries.
+    def _build_request_prompt(self, request, policy_result) -> str:
         payload = {
             "applicant_id": request.applicant_id,
             "sector": request.sector.value,
             "requested_amount_inr": str(request.requested_amount_inr),
             "requested_tenor_months": request.requested_tenor_months,
-            "annual_revenue_inr": str(request.annual_revenue_inr),
-            "ebitda_inr": str(request.ebitda_inr),
-            "existing_debt_inr": str(request.existing_debt_inr),
-            "existing_annual_debt_service_inr": str(
-                request.existing_annual_debt_service_inr
+            "annual_revenue_inr": (
+                str(request.annual_revenue_inr)
+                if request.annual_revenue_inr is not None
+                else None
             ),
-            "current_assets_inr": str(request.current_assets_inr),
-            "current_liabilities_inr": str(request.current_liabilities_inr),
+            "ebitda_inr": (
+                str(request.ebitda_inr) if request.ebitda_inr is not None else None
+            ),
+            "existing_debt_inr": (
+                str(request.existing_debt_inr)
+                if request.existing_debt_inr is not None
+                else None
+            ),
+            "existing_annual_debt_service_inr": (
+                str(request.existing_annual_debt_service_inr)
+                if request.existing_annual_debt_service_inr is not None
+                else None
+            ),
+            "current_assets_inr": (
+                str(request.current_assets_inr)
+                if request.current_assets_inr is not None
+                else None
+            ),
+            "current_liabilities_inr": (
+                str(request.current_liabilities_inr)
+                if request.current_liabilities_inr is not None
+                else None
+            ),
             "months_operating": request.months_operating,
             "statement_start_month": request.statement_start_month,
             "statement_end_month": request.statement_end_month,
             "export_receivables_usd": str(request.export_receivables_usd),
+            "assessment_rate_pct": str(self.policies.limits.assessment_rate_pct),
         }
 
         policy_context = {
@@ -422,26 +449,44 @@ class UnderwritingAgent:
             "checks": [check.model_dump() for check in policy_result.checks],
         }
 
+        instructions = [
+            "Assess the available validated underwriting evidence.",
+            "Retrieve the credit-bureau report and bank-statement evidence.",
+            "Do not invent missing facts or financial values.",
+            "Do not call a calculation tool when its required inputs are unavailable.",
+            "Do not interpret missing values as zero.",
+        ]
+
+        if (
+            request.ebitda_inr is not None
+            and request.existing_annual_debt_service_inr is not None
+        ):
+            instructions.append("Calculate DSCR using the supplied financial inputs.")
+
+        instructions.append(
+            "Calculate loan repayment and interest using the supplied "
+            "assessment_rate_pct as annual_interest_rate_pct. "
+            "Do not substitute a different interest rate."
+        )
+
+        if request.export_receivables_usd > 0:
+            instructions.append(
+                "Convert the supplied export receivables from USD to INR "
+                "using configured reference rates."
+            )
+
         return (
-            "Assess the following validated underwriting request. "
-            "Retrieve the credit-bureau report and bank-statement evidence. "
-            "Calculate DSCR using the supplied financial inputs. "
-            "After obtaining the DSCR result, calculate monthly EMI, "
-            "total repayment and interest using its assessment_rate_pct. "
-            "If export_receivables_usd is greater than zero, convert that "
-            "amount from USD to INR using the configured reference rates. "
-            "Do not call tools when required inputs are unavailable. "
-            "Do not infer missing values.\n\n"
-            "<underwriting_request>\n"
-            f"{json.dumps(payload, indent=2)}\n"
-            "</underwriting_request>\n\n"
-            "<deterministic_policy_findings>\n"
-            f"{json.dumps(policy_context, indent=2)}\n"
-            "</deterministic_policy_findings>\n\n"
-            "The deterministic policy findings are application-generated. "
-            "Do not modify, reinterpret, or contradict their statuses. "
-            "Explain their implications in your narrative. "
-            "The application will attach the authoritative findings "
+            " ".join(instructions)
+            + "\n\n<underwriting_request>\n"
+            + json.dumps(payload, indent=2)
+            + "\n</underwriting_request>\n\n"
+            + "<deterministic_policy_findings>\n"
+            + json.dumps(policy_context, indent=2)
+            + "\n</deterministic_policy_findings>\n\n"
+            + "The deterministic policy findings are application-generated "
+            "and authoritative. Do not modify, reinterpret, or contradict "
+            "their statuses, thresholds, or observed values. Explain their "
+            "implications. The application attaches authoritative findings "
             "to the final response independently."
         )
 

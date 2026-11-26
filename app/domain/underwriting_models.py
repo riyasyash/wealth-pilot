@@ -9,7 +9,7 @@ from app.domain.evidence_models import EvidenceSufficiency
 
 
 class UnderwritingRequest(BaseModel):
-    """Validated, proxy-free inputs for an underwriting assessment."""
+    """Validated, proxy-free inputs for a partial or complete assessment."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -19,14 +19,14 @@ class UnderwritingRequest(BaseModel):
     requested_amount_inr: Decimal = Field(gt=0)
     requested_tenor_months: int = Field(ge=1, le=120)
 
-    annual_revenue_inr: Decimal = Field(gt=0)
-    ebitda_inr: Decimal
-    existing_debt_inr: Decimal = Field(ge=0)
-    existing_annual_debt_service_inr: Decimal = Field(ge=0)
-
-    current_assets_inr: Decimal = Field(ge=0)
-    current_liabilities_inr: Decimal = Field(ge=0)
-    months_operating: int = Field(ge=0)
+    # Missing financial evidence remains None. Never substitute zero.
+    annual_revenue_inr: Decimal | None = Field(default=None, gt=0)
+    ebitda_inr: Decimal | None = None
+    existing_debt_inr: Decimal | None = Field(default=None, ge=0)
+    existing_annual_debt_service_inr: Decimal | None = Field(default=None, ge=0)
+    current_assets_inr: Decimal | None = Field(default=None, ge=0)
+    current_liabilities_inr: Decimal | None = Field(default=None, ge=0)
+    months_operating: int | None = Field(default=None, ge=0)
 
     statement_start_month: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
     statement_end_month: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
@@ -50,14 +50,18 @@ class UnderwritingRequest(BaseModel):
         "export_receivables_usd",
     )
     @classmethod
-    def validate_finite_amounts(cls, value: Decimal) -> Decimal:
-        if not value.is_finite():
+    def validate_finite_amounts(cls, value: Decimal | None):
+        if value is not None and not value.is_finite():
             raise ValueError("Financial values must be finite")
         return value
 
     @model_validator(mode="after")
     def validate_financial_relationships(self):
-        if self.ebitda_inr > self.annual_revenue_inr:
+        if (
+            self.ebitda_inr is not None
+            and self.annual_revenue_inr is not None
+            and self.ebitda_inr > self.annual_revenue_inr
+        ):
             raise ValueError("EBITDA cannot exceed annual revenue")
 
         if self.statement_end_month < self.statement_start_month:

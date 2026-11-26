@@ -219,9 +219,11 @@
       },
       "expected": {
         "route": "human_review",
-        "reason_code": "POLICY_CHECKS_MISSING",
+        "reason_code": "EVIDENCE_INCOMPLETE",
         "risk_level": "unable_to_assess",
-        "expected_policy_statuses": {},
+        "expected_policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
         "requires_human_review": true,
         "pauses_for_human_review": true
       },

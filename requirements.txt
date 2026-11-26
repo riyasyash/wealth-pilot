@@ -92,6 +92,7 @@ expression==5.8.0
     # via litellm
 fastapi==0.162.7
     # via
+    #   -r requirements.in
     #   fastapi-sso
     #   litellm
 fastapi-sso==0.23.0
@@ -462,7 +463,6 @@ tqdm==4.70.1
     #   huggingface-hub
 truststore==0.10.5
     # via
-    #   -r requirements.in
     #   httpcore2
     #   httpx2
 typing-extensions==4.16.0
@@ -517,6 +517,7 @@ uuid-utils==0.19.0
     #   langsmith
 uvicorn==0.54.0
     # via
+    #   -r requirements.in
     #   litellm
     #   mcp
 uvloop==0.23.0

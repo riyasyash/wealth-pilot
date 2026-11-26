@@ -116,43 +116,25 @@ def risk_scoring_node(
     *,
     underwriting_session,
 ) -> dict:
-    """M2 + M3: run underwriting with the existing memory-aware service."""
+    """Run underwriting with all available validated financial evidence."""
 
     application = state["loan_application"]
     extracted = state["financial_snapshot"]
-
-    # Never create a partial UnderwritingRequest by inventing financial values.
-    if not extracted.is_complete:
-        return {
-            "policy_checks": [],
-            "risk_level": "unable_to_assess",
-            "requires_human_review": True,
-            "evidence_complete": False,
-            "audit_events": [
-                {
-                    "event_type": "risk_assessment_skipped",
-                    "application_id": application.application_id,
-                    "reason": "financial_snapshot_incomplete",
-                    "missing_fields": extracted.missing_fields,
-                    "occurred_at": _now(),
-                }
-            ],
-        }
-
-    snapshot = extracted.to_underwriting_snapshot()
 
     request_payload = {
         "applicant_id": application.applicant_id,
         "sector": application.sector,
         "requested_amount_inr": application.requested_amount_inr,
         "requested_tenor_months": application.requested_tenor_months,
-        "annual_revenue_inr": snapshot.annual_revenue_inr,
-        "ebitda_inr": snapshot.ebitda_inr,
-        "existing_debt_inr": snapshot.existing_debt_inr,
-        "existing_annual_debt_service_inr": (snapshot.existing_annual_debt_service_inr),
-        "current_assets_inr": snapshot.current_assets_inr,
-        "current_liabilities_inr": snapshot.current_liabilities_inr,
-        "months_operating": snapshot.months_operating,
+        "annual_revenue_inr": extracted.annual_revenue_inr,
+        "ebitda_inr": extracted.ebitda_inr,
+        "existing_debt_inr": extracted.existing_debt_inr,
+        "existing_annual_debt_service_inr": (
+            extracted.existing_annual_debt_service_inr
+        ),
+        "current_assets_inr": extracted.current_assets_inr,
+        "current_liabilities_inr": extracted.current_liabilities_inr,
+        "months_operating": extracted.months_operating,
         "statement_start_month": state["statement_start_month"],
         "statement_end_month": state["statement_end_month"],
         "export_receivables_usd": state.get(
@@ -172,11 +154,14 @@ def risk_scoring_node(
         ),
     )
 
-    risk_requires_review = analysis.risk_level in REVIEW_RISK_LEVELS
+    missing_financial_fields = extracted.missing_fields
+    evidence_complete = (
+        not missing_financial_fields and not analysis.missing_information
+    )
 
-    # Evidence completeness is based on the typed intake and explicit
-    # missing-information output. It is not inferred from an LLM label.
-    evidence_complete = extracted.is_complete and not analysis.missing_information
+    risk_requires_review = analysis.risk_level in REVIEW_RISK_LEVELS or bool(
+        missing_financial_fields
+    )
 
     return {
         "underwriting_request": request,
@@ -186,6 +171,7 @@ def risk_scoring_node(
         "requires_human_review": risk_requires_review,
         "policy_checks": analysis.policy_checks,
         "evidence_complete": evidence_complete,
+        "missing_financial_fields": missing_financial_fields,
         "audit_events": [
             {
                 "event_type": "risk_assessment_completed",
@@ -193,6 +179,7 @@ def risk_scoring_node(
                 "risk_level": analysis.risk_level,
                 "policy_check_count": len(analysis.policy_checks),
                 "requires_human_review": risk_requires_review,
+                "missing_financial_fields": missing_financial_fields,
                 "occurred_at": _now(),
             }
         ],

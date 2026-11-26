@@ -192,12 +192,14 @@ def select_committee_route(state):
 
 
 def select_committee_entry(state):
-    # Incomplete snapshots and missing application-generated
-    # evidence sufficiency must bypass the committee.
+    # Committee review requires a complete financial snapshot and
+    # application-generated evidence sufficiency. Partial evidence
+    # must go directly to the deterministic routing stage.
     analysis = state.get("risk_analysis")
 
     if (
         state.get("underwriting_request") is None
+        or not state.get("evidence_complete", False)
         or analysis is None
         or analysis.evidence_sufficiency is None
     ):

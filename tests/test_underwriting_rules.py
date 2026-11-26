@@ -215,6 +215,27 @@ def test_zero_active_trade_lines_triggers_thin_file(policies):
     assert get_check(result, "THIN_FILE").status == "fail"
 
 
+def test_missing_operating_history_is_not_assessable_for_thin_file(policies):
+    result = evaluate_underwriting_rules(
+        valid_request(months_operating=None),
+        policies,
+        valid_bureau_report(active_trade_lines=3),
+    )
+
+    assert get_check(result, "MIN_OPERATING_HISTORY").status == "not_assessable"
+    assert get_check(result, "THIN_FILE").status == "not_assessable"
+
+
+def test_zero_trade_lines_fails_thin_file_even_without_operating_history(policies):
+    result = evaluate_underwriting_rules(
+        valid_request(months_operating=None),
+        policies,
+        valid_bureau_report(active_trade_lines=0),
+    )
+
+    assert get_check(result, "THIN_FILE").status == "fail"
+
+
 def test_missing_bureau_report_is_not_assessed(policies):
     result = evaluate_underwriting_rules(
         valid_request(),
@@ -296,3 +317,48 @@ def test_proxy_attributes_cannot_change_rule_results(policies):
     second_result = evaluate_underwriting_rules(second, policies, valid_bureau_report())
 
     assert first_result.model_dump() == second_result.model_dump()
+
+
+def test_missing_financial_fields_are_not_assessable(policies):
+    request = valid_request(
+        ebitda_inr=None,
+        existing_debt_inr=None,
+        existing_annual_debt_service_inr=None,
+        current_assets_inr=None,
+        current_liabilities_inr=None,
+        months_operating=None,
+    )
+
+    result = evaluate_underwriting_rules(
+        request,
+        policies,
+        valid_bureau_report(),
+    )
+
+    assert get_check(result, "MIN_DSCR").status == "not_assessable"
+    assert get_check(result, "MAX_LEVERAGE").status == "not_assessable"
+    assert get_check(result, "MIN_CURRENT_RATIO").status == "not_assessable"
+    assert get_check(result, "MIN_OPERATING_HISTORY").status == "not_assessable"
+    assert get_check(result, "MIN_BUREAU_SCORE").status == "pass"
+
+
+def test_partial_financial_evidence_still_evaluates_available_rules(policies):
+    request = valid_request(
+        existing_annual_debt_service_inr=None,
+        current_assets_inr=None,
+        current_liabilities_inr=None,
+    )
+
+    result = evaluate_underwriting_rules(
+        request,
+        policies,
+        valid_bureau_report(),
+    )
+
+    assert get_check(result, "MIN_DSCR").status == "not_assessable"
+    assert get_check(result, "MIN_CURRENT_RATIO").status == "not_assessable"
+    assert get_check(result, "MAX_LEVERAGE").status in {"pass", "fail"}
+    assert get_check(result, "MIN_OPERATING_HISTORY").status == "pass"
+    assert get_check(result, "MIN_BUREAU_SCORE").status == "pass"
+    assert get_check(result, "SECTOR_CAP").status in {"pass", "fail"}
+    assert get_check(result, "MAX_SECTOR_TENOR").status in {"pass", "fail"}

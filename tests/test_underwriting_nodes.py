@@ -289,7 +289,7 @@ def test_risk_scoring_node_builds_request_and_runs_underwriting():
     assert event["risk_level"] == "low"
 
 
-def test_risk_scoring_node_skips_incomplete_financial_snapshot():
+def test_risk_scoring_node_assesses_incomplete_financial_snapshot():
     snapshot = complete_financial_snapshot().model_copy(
         update={"annual_revenue_inr": None}
     )
@@ -300,17 +300,18 @@ def test_risk_scoring_node_skips_incomplete_financial_snapshot():
         underwriting_session=session,
     )
 
-    assert session.calls == []
+    assert len(session.calls) == 1
+    assert session.calls[0]["request"].annual_revenue_inr is None
 
-    assert result["risk_level"] == "unable_to_assess"
+    assert result["risk_level"] == "low"
     assert result["requires_human_review"] is True
     assert result["evidence_complete"] is False
-    assert result["policy_checks"] == []
+
+    assert "annual_revenue_inr" in result["missing_financial_fields"]
 
     event = result["audit_events"][0]
-    assert event["event_type"] == "risk_assessment_skipped"
-    assert event["reason"] == "financial_snapshot_incomplete"
-    assert "annual_revenue_inr" in event["missing_fields"]
+    assert event["event_type"] == "risk_assessment_completed"
+    assert "annual_revenue_inr" in event["missing_financial_fields"]
 
 
 def test_risk_scoring_node_does_not_pass_abstained_rag_context():
@@ -452,10 +453,13 @@ def test_route_node_does_not_mutate_input_state():
     assert "named_signatory_threshold_inr" not in state
     assert result["auto_approval_limit_inr"] == policies.limits.auto_approve_limit_inr
 
+
 def test_declined_node_sets_terminal_status_and_audit_event():
-    result = declined_node({
-        "application_id": "ASH-TEST-001",
-    })
+    result = declined_node(
+        {
+            "application_id": "ASH-TEST-001",
+        }
+    )
 
     assert result["terminal_status"] == "declined"
 
@@ -472,10 +476,12 @@ def test_auto_approval_candidate_node_does_not_claim_actual_approval():
         reason="All deterministic checks passed.",
     )
 
-    result = auto_approval_candidate_node({
-        "application_id": "ASH-TEST-001",
-        "routing_decision": decision,
-    })
+    result = auto_approval_candidate_node(
+        {
+            "application_id": "ASH-TEST-001",
+            "routing_decision": decision,
+        }
+    )
 
     assert result["terminal_status"] == "auto_approval_candidate"
     assert result["terminal_status"] != "approved"

@@ -81,69 +81,108 @@ def evaluate_underwriting_rules(
 
     checks: list[RuleEvaluation] = []
 
-    # 1. DSCR: apply the stricter of the global and sector floors.
+    # 1. DSCR
     required_dscr = max(limits.min_dscr, sector_policy.dscr_floor)
-    monthly_emi = _calculate_monthly_emi(
-        principal=request.requested_amount_inr,
-        annual_rate_pct=limits.assessment_rate_pct,
-        tenor_months=request.requested_tenor_months,
-    )
-    proposed_annual_debt_service = _money(monthly_emi * TWELVE)
-    total_annual_debt_service = (
-        request.existing_annual_debt_service_inr + proposed_annual_debt_service
-    )
 
-    if total_annual_debt_service <= ZERO:
+    if request.ebitda_inr is None or request.existing_annual_debt_service_inr is None:
         checks.append(
             _check(
                 rule_id="MIN_DSCR",
                 status="not_assessable",
                 observed=None,
                 threshold=str(required_dscr),
-                source="policy_limits.csv, sector_policies.csv",
+                source="underwriting_request, policy_limits.csv, sector_policies.csv",
                 explanation=(
-                    "Total annual debt service is not positive; "
+                    "EBITDA or existing annual debt service is missing; "
                     "DSCR cannot be calculated."
                 ),
             )
         )
     else:
-        dscr = _ratio(request.ebitda_inr / total_annual_debt_service)
+        monthly_emi = _calculate_monthly_emi(
+            principal=request.requested_amount_inr,
+            annual_rate_pct=limits.assessment_rate_pct,
+            tenor_months=request.requested_tenor_months,
+        )
+        proposed_annual_debt_service = _money(monthly_emi * TWELVE)
+        total_annual_debt_service = (
+            request.existing_annual_debt_service_inr + proposed_annual_debt_service
+        )
+
+        if total_annual_debt_service <= ZERO:
+            checks.append(
+                _check(
+                    rule_id="MIN_DSCR",
+                    status="not_assessable",
+                    observed=None,
+                    threshold=str(required_dscr),
+                    source="underwriting_request, policy_limits.csv",
+                    explanation="Total annual debt service is not positive.",
+                )
+            )
+        else:
+            dscr = _ratio(request.ebitda_inr / total_annual_debt_service)
+            checks.append(
+                _check(
+                    rule_id="MIN_DSCR",
+                    status="pass" if dscr >= required_dscr else "fail",
+                    observed=str(dscr),
+                    threshold=str(required_dscr),
+                    source="underwriting_request, policy_limits.csv, sector_policies.csv",
+                    explanation=(
+                        f"DSCR is {dscr}; the required floor for "
+                        f"{request.sector.value} is {required_dscr}."
+                    ),
+                )
+            )
+
+    # 2. Operating history
+    if request.months_operating is None:
         checks.append(
             _check(
-                rule_id="MIN_DSCR",
-                status="pass" if dscr >= required_dscr else "fail",
-                observed=str(dscr),
-                threshold=str(required_dscr),
-                source="policy_limits.csv, sector_policies.csv",
+                rule_id="MIN_OPERATING_HISTORY",
+                status="not_assessable",
+                observed=None,
+                threshold=str(limits.min_months_operating),
+                source="underwriting_request, policy_limits.csv",
+                explanation="Operating history was not supplied.",
+            )
+        )
+    else:
+        checks.append(
+            _check(
+                rule_id="MIN_OPERATING_HISTORY",
+                status=(
+                    "pass"
+                    if request.months_operating >= limits.min_months_operating
+                    else "fail"
+                ),
+                observed=str(request.months_operating),
+                threshold=str(limits.min_months_operating),
+                source="underwriting_request, policy_limits.csv",
                 explanation=(
-                    f"DSCR is {dscr}; the required floor for "
-                    f"{request.sector.value} is {required_dscr}."
+                    f"Operating history is {request.months_operating} months; "
+                    f"the minimum is {limits.min_months_operating} months."
                 ),
             )
         )
 
-    # 2. Operating history.
-    checks.append(
-        _check(
-            rule_id="MIN_OPERATING_HISTORY",
-            status=(
-                "pass"
-                if request.months_operating >= limits.min_months_operating
-                else "fail"
-            ),
-            observed=str(request.months_operating),
-            threshold=str(limits.min_months_operating),
-            source="underwriting_request, policy_limits.csv",
-            explanation=(
-                f"Operating history is {request.months_operating} months; "
-                f"the minimum is {limits.min_months_operating} months."
-            ),
+    # 3. Leverage
+    if request.ebitda_inr is None or request.existing_debt_inr is None:
+        checks.append(
+            _check(
+                rule_id="MAX_LEVERAGE",
+                status="not_assessable",
+                observed=None,
+                threshold=str(limits.max_leverage),
+                source="underwriting_request, policy_limits.csv",
+                explanation=(
+                    "EBITDA or existing debt is missing; "
+                    "post-loan leverage cannot be calculated."
+                ),
+            )
         )
-    )
-
-    # 3. Leverage: existing debt plus proposed principal, divided by EBITDA.
-    if request.ebitda_inr <= ZERO:
+    elif request.ebitda_inr <= ZERO:
         checks.append(
             _check(
                 rule_id="MAX_LEVERAGE",
@@ -151,7 +190,7 @@ def evaluate_underwriting_rules(
                 observed=str(request.ebitda_inr),
                 threshold=str(limits.max_leverage),
                 source="underwriting_request, policy_limits.csv",
-                explanation=("Leverage cannot be calculated with non-positive EBITDA."),
+                explanation="Leverage cannot be calculated with non-positive EBITDA.",
             )
         )
     else:
@@ -162,7 +201,7 @@ def evaluate_underwriting_rules(
         checks.append(
             _check(
                 rule_id="MAX_LEVERAGE",
-                status=("pass" if leverage <= limits.max_leverage else "fail"),
+                status="pass" if leverage <= limits.max_leverage else "fail",
                 observed=str(leverage),
                 threshold=str(limits.max_leverage),
                 source="underwriting_request, policy_limits.csv",
@@ -173,8 +212,22 @@ def evaluate_underwriting_rules(
             )
         )
 
-    # 4. Current ratio.
-    if request.current_liabilities_inr == ZERO:
+    # 4. Current ratio
+    if request.current_assets_inr is None or request.current_liabilities_inr is None:
+        checks.append(
+            _check(
+                rule_id="MIN_CURRENT_RATIO",
+                status="not_assessable",
+                observed=None,
+                threshold=str(limits.min_current_ratio),
+                source="underwriting_request, policy_limits.csv",
+                explanation=(
+                    "Current assets or current liabilities are missing; "
+                    "current ratio cannot be calculated."
+                ),
+            )
+        )
+    elif request.current_liabilities_inr == ZERO:
         checks.append(
             _check(
                 rule_id="MIN_CURRENT_RATIO",
@@ -301,14 +354,33 @@ def evaluate_underwriting_rules(
             )
         )
 
-        thin_file = (
-            request.months_operating < limits.min_months_operating
-            or bureau_report.active_trade_lines == 0
-        )
+        if bureau_report.active_trade_lines == 0:
+            thin_file_status = "fail"
+            thin_file_explanation = (
+                "Thin-file condition is present: no active trade lines exist."
+            )
+        elif request.months_operating is None:
+            thin_file_status = "not_assessable"
+            thin_file_explanation = (
+                "Operating history is missing; the thin-file condition "
+                "cannot be fully assessed."
+            )
+        elif request.months_operating < limits.min_months_operating:
+            thin_file_status = "fail"
+            thin_file_explanation = (
+                "Thin-file condition is present: operating history "
+                "is below the minimum."
+            )
+        else:
+            thin_file_status = "pass"
+            thin_file_explanation = (
+                "Operating history and active trade-line requirements are met."
+            )
+
         checks.append(
             _check(
                 rule_id="THIN_FILE",
-                status="fail" if thin_file else "pass",
+                status=thin_file_status,
                 observed=(
                     f"months_operating={request.months_operating}, "
                     f"active_trade_lines={bureau_report.active_trade_lines}"
@@ -318,15 +390,9 @@ def evaluate_underwriting_rules(
                     "active_trade_lines >= 1"
                 ),
                 source="underwriting_request, bureau_reports.csv",
-                explanation=(
-                    "Thin-file condition is present: operating history "
-                    "is below the minimum or no active trade line exists."
-                    if thin_file
-                    else "Operating history and active trade-line requirements are met."
-                ),
+                explanation=thin_file_explanation,
             )
         )
-
         past_delinquency = (
             bureau_report.dpd_90_ever
             or bureau_report.written_off_amount_inr >= limits.write_off_limit_inr

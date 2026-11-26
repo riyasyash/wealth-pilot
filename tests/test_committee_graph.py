@@ -517,16 +517,21 @@ def test_incomplete_financial_snapshot_bypasses_committee():
 
     result = invoke_underwriting_graph(graph, graph_input())
 
-    assert session.calls == []
+    # Analyst evaluates the available evidence.
+    assert len(session.calls) == 1
+    assert session.calls[0]["request"].annual_revenue_inr is None
+
+    # Committee reviewers must not assess incomplete financial evidence.
     assert risk_reviewer.calls == []
     assert compliance_reviewer.calls == []
     assert critic.calls == []
 
-    assert result["risk_level"] == "unable_to_assess"
+    assert "annual_revenue_inr" in result["missing_financial_fields"]
+    assert result["evidence_complete"] is False
     assert result["route"] == "human_review"
     assert "__interrupt__" in result
 
-    assert "underwriting_request" not in result
+    assert "underwriting_request" in result
     assert "committee_assessment" not in result
 
 

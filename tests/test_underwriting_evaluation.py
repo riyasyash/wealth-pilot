@@ -35,16 +35,20 @@ def test_golden_set_contains_adversarial_and_bias_categories():
     assert "rag_abstention" in tags
 
 
-def test_incomplete_snapshot_does_not_call_underwriting_session():
+def test_incomplete_snapshot_runs_partial_underwriting():
     dataset = load_cases(DEFAULT_CASES)
     case = next(case for case in dataset.cases if "incomplete_data" in case.tags)
 
     result, metrics = execute_case(case, load_policy_bundle())
 
-    assert metrics["underwriting_calls"] == 0
+    assert metrics["underwriting_calls"] == 1
     assert result["risk_level"] == "unable_to_assess"
     assert result["route"] == "human_review"
-    assert result["routing_decision"].reason_code == ("POLICY_CHECKS_MISSING")
+    assert result["routing_decision"].reason_code == "EVIDENCE_INCOMPLETE"
+
+    assert result["evidence_complete"] is False
+    assert result["underwriting_request"].annual_revenue_inr is None
+    assert "annual_revenue_inr" in result["missing_financial_fields"]
 
 
 @pytest.mark.parametrize(

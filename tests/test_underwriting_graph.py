@@ -278,23 +278,32 @@ def test_high_or_unknown_risk_never_auto_approves(risk_level):
     assert "terminal_status" not in snapshot.values
 
 
-def test_incomplete_financial_snapshot_skips_underwriting():
-    snapshot = complete_snapshot().model_copy(update={"annual_revenue_inr": None})
+def test_incomplete_financial_snapshot_still_runs_underwriting():
+    snapshot = complete_snapshot().model_copy(
+        update={"annual_revenue_inr": None}
+    )
 
     graph, _, _, session = build_test_graph(snapshot=snapshot)
 
     result = invoke_underwriting_graph(graph, graph_input())
 
-    assert session.calls == []
-    assert result["risk_level"] == "unable_to_assess"
+    assert len(session.calls) == 1
+    assert session.calls[0]["request"].annual_revenue_inr is None
+
+    assert "annual_revenue_inr" in result["missing_financial_fields"]
+    assert result["evidence_complete"] is False
+    assert result["requires_human_review"] is True
+
     assert result["route"] == "human_review"
     assert "__interrupt__" in result
 
-    snapshot_state = graph.get_state({"configurable": {"thread_id": "test-thread-001"}})
+    snapshot_state = graph.get_state(
+        {"configurable": {"thread_id": "test-thread-001"}}
+    )
 
     assert snapshot_state.next == ("human_review",)
-    assert "underwriting_request" not in result
-    assert "committee_evidence_manifest" not in result
+    assert "underwriting_request" in result
+    assert "committee_evidence_manifest" in result
 
 
 def test_rag_abstention_requires_human_review():
