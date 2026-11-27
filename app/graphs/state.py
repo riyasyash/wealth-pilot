@@ -98,3 +98,4 @@ class UnderwritingGraphState(TypedDict, total=False):
     committee_max_revisions: int
     underwriting_request: UnderwritingRequest
     committee_evidence_manifest: list[EvidenceItem]
+    profile_conflicts: list[str]

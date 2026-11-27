@@ -6,6 +6,7 @@ import re
 from contextlib import AbstractContextManager
 from uuid import uuid4
 
+from app.tools.external_data import ExternalDataToolError
 from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.responses import JSONResponse
@@ -313,6 +314,7 @@ def create_app(
             LLMClientError,
             FinancialDocumentRAGError,
             MCPGatewayError,
+             ExternalDataToolError,
         ) as exc:
             logger.exception(
                 "Underwriting dependency failed: error_type=%s",

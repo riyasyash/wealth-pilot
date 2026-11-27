@@ -8,6 +8,8 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from app.domain.external_data_models import (
+    ApplicantProfile,
+    ApplicantProfileLookupInput,
     BankStatementAnalysis,
     BankStatementLookupInput,
     BankStatementRecord,
@@ -204,6 +206,75 @@ def _validate_output(model_class, payload: dict):
             "INVALID_DATA_SOURCE",
             f"The mock data failed {model_class.__name__} validation.",
         ) from exc
+
+
+def get_applicant_profile(
+    args: ApplicantProfileLookupInput,
+    *,
+    dataset_path: Path | None = None,
+) -> ApplicantProfile:
+    """
+    Retrieve the trusted financial profile for one applicant.
+
+    Only fields present in the applicant registry are returned.
+    Missing financial fields are never inferred.
+    """
+
+    profile_path = dataset_path or DEFAULT_APPLICANTS_PATH
+
+    rows = _read_csv(
+        profile_path,
+        dataset_name="applicants",
+        required_columns={
+            "applicant_id",
+            "business_name",
+            "sector",
+            "annual_revenue_inr",
+            "ebitda_inr",
+            "existing_debt_inr",
+            "months_operating",
+        },
+    )
+
+    matches = [row for row in rows if row.get("applicant_id") == args.applicant_id]
+
+    if not matches:
+        raise ExternalDataToolError(
+            "APPLICANT_NOT_FOUND",
+            "No applicant profile exists for this identifier.",
+        )
+
+    if len(matches) > 1:
+        raise ExternalDataToolError(
+            "DUPLICATE_APPLICANT",
+            "Multiple applicant profiles exist for this identifier.",
+        )
+
+    row = matches[0]
+
+    payload = {
+        "applicant_id": args.applicant_id,
+        "business_name": (row.get("business_name") or "").strip(),
+        "sector": (row.get("sector") or "").strip(),
+        "annual_revenue_inr": _parse_decimal(
+            row.get("annual_revenue_inr"),
+            field_name="annual_revenue_inr",
+        ),
+        "ebitda_inr": _parse_decimal(
+            row.get("ebitda_inr"),
+            field_name="ebitda_inr",
+        ),
+        "existing_debt_inr": _parse_decimal(
+            row.get("existing_debt_inr"),
+            field_name="existing_debt_inr",
+        ),
+        "months_operating": _parse_int(
+            row.get("months_operating"),
+            field_name="months_operating",
+        ),
+    }
+
+    return _validate_output(ApplicantProfile, payload)
 
 
 def get_credit_bureau_report(

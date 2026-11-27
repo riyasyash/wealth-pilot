@@ -31,6 +31,38 @@ class CreditBureauLookupInput(ExternalDataInput):
     )
 
 
+class ApplicantProfileLookupInput(ExternalDataInput):
+    """Look up a trusted applicant profile."""
+
+    applicant_id: str = Field(
+        pattern=r"^ASH-A-\d{5}$",
+        description="WealthPilot applicant identifier.",
+    )
+
+
+class ApplicantProfile(BaseModel):
+    """Verified financial profile from the applicant registry."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    applicant_id: str
+    business_name: str = Field(min_length=1)
+    sector: str = Field(min_length=1)
+
+    annual_revenue_inr: Decimal = Field(gt=0)
+    ebitda_inr: Decimal = Field(ge=0)
+    existing_debt_inr: Decimal = Field(ge=0)
+    months_operating: int = Field(ge=0)
+
+    source: Literal["mock_applicant_registry"] = "mock_applicant_registry"
+
+    @model_validator(mode="after")
+    def validate_financial_relationships(self):
+        if self.ebitda_inr > self.annual_revenue_inr:
+            raise ValueError("EBITDA cannot exceed annual revenue")
+        return self
+
+
 class CreditBureauReport(BaseModel):
     """Raw credit-bureau attributes and retrieval provenance."""
 

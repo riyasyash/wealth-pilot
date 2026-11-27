@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Literal
 
+from app.domain.external_data_models import ApplicantProfileLookupInput
 from app.graphs.committee import (
     analyst_revision_node,
     committee_critic_node,
@@ -17,10 +18,11 @@ from app.graphs.committee_routing import DEFAULT_MAX_COMMITTEE_REVISIONS
 from app.services.reviewer_authorization import ReviewerAuthorizationService
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
-from app.domain.models import IntakeChannel
+from app.domain.models import IntakeChannel, Sector
 from app.domain.policy_models import PolicyBundle
 from app.domain.underwriting_models import (
     ReviewerPrincipal,
+    RiskAnalysis,
     UnderwritingRequest,
     HumanReviewDecision,
 )
@@ -115,8 +117,9 @@ def risk_scoring_node(
     state: UnderwritingGraphState,
     *,
     underwriting_session,
+    applicant_profile_lookup=None,
 ) -> dict:
-    """Run underwriting with all available validated financial evidence."""
+    """Run underwriting using trusted registry data and available evidence."""
 
     application = state["loan_application"]
     extracted = state["financial_snapshot"]
@@ -143,6 +146,45 @@ def risk_scoring_node(
         ),
     }
 
+    profile_conflicts = []
+    profile_loaded = False
+
+    if applicant_profile_lookup is not None:
+        profile = applicant_profile_lookup(
+            ApplicantProfileLookupInput(
+                applicant_id=application.applicant_id,
+            )
+        )
+
+        if profile.applicant_id != application.applicant_id:
+            raise ValueError("Applicant profile ID does not match the application.")
+
+        profile_loaded = True
+
+        # The registry is authoritative for the applicant's sector.
+        if profile.sector != application.sector.value:
+            profile_conflicts.append("sector")
+            request_payload["sector"] = Sector(profile.sector)
+
+        profile_fields = (
+            "annual_revenue_inr",
+            "ebitda_inr",
+            "existing_debt_inr",
+            "months_operating",
+        )
+
+        for field in profile_fields:
+            supplied_value = request_payload[field]
+            verified_value = getattr(profile, field)
+
+            if supplied_value is None:
+                request_payload[field] = verified_value
+
+            elif supplied_value != verified_value:
+                # Do not silently select either conflicting value.
+                request_payload[field] = None
+                profile_conflicts.append(field)
+
     request = UnderwritingRequest.model_validate(request_payload)
 
     analysis = underwriting_session.analyze(
@@ -154,15 +196,68 @@ def risk_scoring_node(
         ),
     )
 
-    missing_financial_fields = extracted.missing_fields
+    if profile_conflicts:
+        conflict_messages = [
+            f"Applicant-provided {field} conflicts with the trusted "
+            "applicant registry and requires verification."
+            for field in profile_conflicts
+        ]
+
+        analysis = RiskAnalysis.model_validate(
+            {
+                **analysis.model_dump(),
+                "risk_level": "unable_to_assess",
+                "missing_information": list(
+                    dict.fromkeys(analysis.missing_information + conflict_messages)
+                ),
+                "limitations": list(
+                    dict.fromkeys(analysis.limitations + conflict_messages)
+                ),
+            }
+        )
+
+    missing_financial_fields = list(extracted.missing_fields)
+
+    if profile_conflicts:
+        missing_financial_fields.extend(
+            field
+            for field in profile_conflicts
+            if field not in missing_financial_fields
+        )
+
     evidence_complete = (
         not missing_financial_fields and not analysis.missing_information
     )
 
-    risk_requires_review = analysis.risk_level in REVIEW_RISK_LEVELS or bool(
-        missing_financial_fields
+    risk_requires_review = (
+        analysis.risk_level in REVIEW_RISK_LEVELS
+        or bool(missing_financial_fields)
+        or bool(profile_conflicts)
     )
+    audit_events = []
 
+    if profile_loaded:
+        audit_events.append(
+            {
+                "event_type": "applicant_profile_retrieved",
+                "application_id": application.application_id,
+                "profile_loaded": True,
+                "conflicts": profile_conflicts,
+                "occurred_at": _now(),
+            }
+        )
+
+    audit_events.append(
+        {
+            "event_type": "risk_assessment_completed",
+            "application_id": application.application_id,
+            "risk_level": analysis.risk_level,
+            "policy_check_count": len(analysis.policy_checks),
+            "requires_human_review": risk_requires_review,
+            "missing_financial_fields": missing_financial_fields,
+            "occurred_at": _now(),
+        }
+    )
     return {
         "underwriting_request": request,
         "risk_analysis": analysis,
@@ -172,17 +267,8 @@ def risk_scoring_node(
         "policy_checks": analysis.policy_checks,
         "evidence_complete": evidence_complete,
         "missing_financial_fields": missing_financial_fields,
-        "audit_events": [
-            {
-                "event_type": "risk_assessment_completed",
-                "application_id": application.application_id,
-                "risk_level": analysis.risk_level,
-                "policy_check_count": len(analysis.policy_checks),
-                "requires_human_review": risk_requires_review,
-                "missing_financial_fields": missing_financial_fields,
-                "occurred_at": _now(),
-            }
-        ],
+        "profile_conflicts": profile_conflicts,
+        "audit_events": audit_events,
     }
 
 
@@ -351,6 +437,7 @@ def build_underwriting_graph(
     committee_critic=None,
     max_committee_revisions: int = DEFAULT_MAX_COMMITTEE_REVISIONS,
     checkpointer=None,
+    applicant_profile_lookup=None,
 ):
     """
     Build the M1–M4 integrated underwriting graph.
@@ -407,6 +494,7 @@ def build_underwriting_graph(
             lambda state: risk_scoring_node(
                 state,
                 underwriting_session=underwriting_session,
+                applicant_profile_lookup=applicant_profile_lookup,
             ),
         ),
     )

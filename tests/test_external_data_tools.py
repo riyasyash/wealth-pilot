@@ -5,12 +5,14 @@ import pytest
 from pydantic import ValidationError
 
 from app.domain.external_data_models import (
+    ApplicantProfileLookupInput,
     BankStatementLookupInput,
     CreditBureauLookupInput,
 )
 from app.tools import external_data
 from app.tools.external_data import (
     ExternalDataToolError,
+    get_applicant_profile,
     get_bank_statement_analysis,
     get_credit_bureau_report,
 )
@@ -34,9 +36,7 @@ def test_credit_bureau_lookup_returns_typed_report():
 
 def test_credit_bureau_lookup_rejects_unknown_applicant():
     with pytest.raises(ExternalDataToolError) as exc_info:
-        get_credit_bureau_report(
-            CreditBureauLookupInput(applicant_id="ASH-A-99999")
-        )
+        get_credit_bureau_report(CreditBureauLookupInput(applicant_id="ASH-A-99999"))
 
     assert exc_info.value.code == "BUREAU_REPORT_NOT_FOUND"
 
@@ -60,9 +60,7 @@ def test_credit_bureau_lookup_rejects_duplicate_reports(
     )
 
     with pytest.raises(ExternalDataToolError) as exc_info:
-        get_credit_bureau_report(
-            CreditBureauLookupInput(applicant_id="ASH-A-00000")
-        )
+        get_credit_bureau_report(CreditBureauLookupInput(applicant_id="ASH-A-00000"))
 
     assert exc_info.value.code == "DUPLICATE_BUREAU_REPORT"
 
@@ -85,9 +83,7 @@ def test_credit_bureau_lookup_rejects_invalid_boolean_in_source(
     )
 
     with pytest.raises(ExternalDataToolError) as exc_info:
-        get_credit_bureau_report(
-            CreditBureauLookupInput(applicant_id="ASH-A-00000")
-        )
+        get_credit_bureau_report(CreditBureauLookupInput(applicant_id="ASH-A-00000"))
 
     assert exc_info.value.code == "INVALID_DATA_SOURCE"
 
@@ -116,10 +112,7 @@ def test_bank_statement_lookup_reports_actual_coverage_and_duplicates():
     assert result.duplicate_months == ["2025-05"]
 
     # Duplicate rows remain visible; they are not silently summed.
-    may_records = [
-        record for record in result.records
-        if record.month == "2025-05"
-    ]
+    may_records = [record for record in result.records if record.month == "2025-05"]
     assert len(may_records) == 3
 
     assert len(result.missing_months) == 9
@@ -204,9 +197,7 @@ def test_missing_bureau_dataset_returns_structured_error(
     )
 
     with pytest.raises(ExternalDataToolError) as exc_info:
-        get_credit_bureau_report(
-            CreditBureauLookupInput(applicant_id="ASH-A-00000")
-        )
+        get_credit_bureau_report(CreditBureauLookupInput(applicant_id="ASH-A-00000"))
 
     assert exc_info.value.to_dict()["code"] == "DATA_SOURCE_UNAVAILABLE"
 
@@ -231,3 +222,46 @@ def test_missing_bank_statement_dataset_returns_structured_error(
         )
 
     assert exc_info.value.to_dict()["code"] == "DATA_SOURCE_UNAVAILABLE"
+
+
+def test_applicant_profile_lookup_returns_verified_financial_data():
+    profile = get_applicant_profile(
+        ApplicantProfileLookupInput(applicant_id="ASH-A-00015")
+    )
+
+    assert profile.applicant_id == "ASH-A-00015"
+    assert profile.business_name == "Ray Traders"
+    assert profile.sector == "Pharma Packaging"
+    assert profile.annual_revenue_inr == Decimal("4500000")
+    assert profile.ebitda_inr == Decimal("981707")
+    assert profile.existing_debt_inr == Decimal("1849164")
+    assert profile.months_operating == 108
+    assert profile.source == "mock_applicant_registry"
+
+
+def test_applicant_profile_lookup_rejects_unknown_applicant():
+    with pytest.raises(ExternalDataToolError) as exc_info:
+        get_applicant_profile(ApplicantProfileLookupInput(applicant_id="ASH-A-99999"))
+
+    assert exc_info.value.code == "APPLICANT_NOT_FOUND"
+
+
+def test_applicant_profile_lookup_rejects_duplicate_applicants(tmp_path):
+    path = tmp_path / "applicants.csv"
+    path.write_text(
+        "applicant_id,business_name,sector,annual_revenue_inr,"
+        "ebitda_inr,existing_debt_inr,months_operating\n"
+        "ASH-A-00015,Ray Traders,Pharma Packaging,4500000,"
+        "981707,1849164,108\n"
+        "ASH-A-00015,Ray Traders,Pharma Packaging,4500000,"
+        "981707,1849164,108\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ExternalDataToolError) as exc_info:
+        get_applicant_profile(
+            ApplicantProfileLookupInput(applicant_id="ASH-A-00015"),
+            dataset_path=path,
+        )
+
+    assert exc_info.value.code == "DUPLICATE_APPLICANT"

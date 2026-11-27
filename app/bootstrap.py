@@ -11,6 +11,7 @@ from app.graphs.underwriting import build_underwriting_graph
 from app.mcp.client import MCPClient
 from app.services.mcp_gateway import MCPGateway
 from app.services.underwriting_session import UnderwritingSessionService
+from app.tools import external_data
 from app.tools.registry import ToolRegistry
 from langgraph.checkpoint.sqlite import SqliteSaver
 
@@ -132,6 +133,7 @@ def open_committee_underwriting_graph(
                 committee_critic=committee_critic,
                 max_committee_revisions=max_committee_revisions,
                 checkpointer=checkpointer,
+                applicant_profile_lookup=external_data.get_applicant_profile,
             )
 
             yield graph
