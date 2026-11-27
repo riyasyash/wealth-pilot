@@ -216,17 +216,24 @@ def risk_scoring_node(
             }
         )
 
-    missing_financial_fields = list(extracted.missing_fields)
-
-    if profile_conflicts:
-        missing_financial_fields.extend(
-            field
-            for field in profile_conflicts
-            if field not in missing_financial_fields
+    missing_financial_fields = [
+        field
+        for field in (
+            "annual_revenue_inr",
+            "ebitda_inr",
+            "existing_debt_inr",
+            "existing_annual_debt_service_inr",
+            "current_assets_inr",
+            "current_liabilities_inr",
+            "months_operating",
         )
+        if getattr(request, field) is None
+    ]
 
     evidence_complete = (
-        not missing_financial_fields and not analysis.missing_information
+        not missing_financial_fields
+        and not analysis.missing_information
+        and not profile_conflicts
     )
 
     risk_requires_review = (
