@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -23,6 +24,12 @@ from app.tools.registry import ToolRegistry
 OUTPUT_PATH = Path("reports/underwriting-human-handoff-tool-run.json")
 
 
+def progress(message: str) -> None:
+    """Emit an immediate, privacy-safe progress message."""
+    timestamp = datetime.now().astimezone().isoformat(timespec="seconds")
+    print(f"[{timestamp}] {message}", flush=True)
+
+
 class RecordingLLM:
     """Record only tool-call metadata; never persist prompts or completions."""
 
@@ -31,24 +38,51 @@ class RecordingLLM:
         self.calls: list[dict] = []
 
     def complete(self, messages, **kwargs):
-        result = self.client.complete(messages, **kwargs)
+        call_number = len(self.calls) + 1
+        offered_tools = [
+            item["function"]["name"] for item in kwargs.get("tools", [])
+        ]
+        tool_choice = kwargs.get("tool_choice", "not specified")
+        progress(
+            f"LLM call {call_number} started "
+            f"(tool_choice={tool_choice}, offered_tools={offered_tools or 'none'}, "
+            f"messages={len(messages)})"
+        )
+        started = time.perf_counter()
+
+        try:
+            result = self.client.complete(messages, **kwargs)
+        except Exception as exc:
+            elapsed = time.perf_counter() - started
+            progress(
+                f"LLM call {call_number} failed after {elapsed:.1f}s "
+                f"(error_type={type(exc).__name__})"
+            )
+            raise
+
+        elapsed = time.perf_counter() - started
+        selected_tools = [
+            {
+                "tool_call_id": call.id,
+                "name": call.name,
+                "arguments": json.loads(call.arguments),
+            }
+            for call in result.tool_calls
+        ]
         self.calls.append(
             {
                 "model": result.model,
                 "tool_choice": kwargs.get("tool_choice"),
-                "offered_tools": [
-                    item["function"]["name"] for item in kwargs.get("tools", [])
-                ],
-                "selected_tools": [
-                    {
-                        "tool_call_id": call.id,
-                        "name": call.name,
-                        "arguments": json.loads(call.arguments),
-                    }
-                    for call in result.tool_calls
-                ],
+                "offered_tools": offered_tools,
+                "selected_tools": selected_tools,
                 "finish_reason": result.finish_reason,
             }
+        )
+        progress(
+            f"LLM call {call_number} completed in {elapsed:.1f}s "
+            f"(finish_reason={result.finish_reason}, "
+            f"selected_tools={[call['name'] for call in selected_tools] or 'none'}, "
+            f"tokens={result.prompt_tokens}+{result.completion_tokens})"
         )
         return result
 
@@ -61,7 +95,19 @@ class RecordingRegistry(ToolRegistry):
         self.executions: list[dict] = []
 
     def execute(self, name: str, arguments_json: str) -> dict:
-        result = super().execute(name, arguments_json)
+        progress(f"Tool execution started: {name}")
+        started = time.perf_counter()
+        try:
+            result = super().execute(name, arguments_json)
+        except Exception as exc:
+            elapsed = time.perf_counter() - started
+            progress(
+                f"Tool execution failed: {name} after {elapsed:.1f}s "
+                f"(error_type={type(exc).__name__})"
+            )
+            raise
+
+        elapsed = time.perf_counter() - started
         self.executions.append(
             {
                 "name": name,
@@ -69,13 +115,26 @@ class RecordingRegistry(ToolRegistry):
                 "result": result,
             }
         )
+        progress(
+            f"Tool execution completed: {name} in {elapsed:.1f}s "
+            f"(ok={result.get('ok') is True})"
+        )
         return result
 
 
 def main() -> int:
-    llm = RecordingLLM(LLMClient(LLMConfig.from_env()))
+    progress("Starting human-handoff tool evaluation")
+    progress("Loading LLM configuration")
+    config = LLMConfig.from_env()
+    progress(
+        f"LLM configured (mode={config.llm_mode}, model={config.model}, "
+        f"api_key_loaded={bool(config.api_key)}, api_base={config.api_base})"
+    )
+
+    llm = RecordingLLM(LLMClient(config))
     registry = RecordingRegistry()
 
+    progress("Building synthetic underwriting request")
     # Synthetic applicant with deliberately incomplete financial evidence.
     request = UnderwritingRequest(
         applicant_id="ASH-A-00000",
@@ -86,13 +145,30 @@ def main() -> int:
         statement_end_month="2026-06",
     )
 
+    progress("Initializing underwriting agent")
     agent = UnderwritingAgent(
         llm,
         registry=registry,
         required_tool_names=set(),
         enable_human_handoff=True,
     )
-    analysis = agent.analyze(request)
+
+    progress("Starting UnderwritingAgent.analyze(); waiting for agent workflow")
+    analysis_started = time.perf_counter()
+    try:
+        analysis = agent.analyze(request)
+    except Exception as exc:
+        elapsed = time.perf_counter() - analysis_started
+        progress(
+            f"Underwriting analysis failed after {elapsed:.1f}s "
+            f"(error_type={type(exc).__name__})"
+        )
+        raise
+
+    progress(
+        f"Underwriting analysis completed in "
+        f"{time.perf_counter() - analysis_started:.1f}s"
+    )
 
     selected_calls = [
         call
@@ -106,6 +182,7 @@ def main() -> int:
         if execution["name"] == "request_human_review"
     ]
 
+    progress("Building evaluation report")
     report = {
         "schema_version": "1.0",
         "evaluation_type": "live_analyst_human_handoff_tool_selection",
@@ -155,17 +232,19 @@ def main() -> int:
         json.dumps(report, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
-    print(f"Report written to {OUTPUT_PATH}")
-    print(json.dumps(report["assertions"], indent=2))
+    progress(f"Report written to {OUTPUT_PATH}")
+    print(json.dumps(report["assertions"], indent=2), flush=True)
 
     if not report["passed"]:
         print(
             "The configured model did not complete the expected hand-off tool path. "
             "Inspect the report and model/tool-calling configuration before retrying.",
             file=sys.stderr,
+            flush=True,
         )
         return 1
 
+    progress("Human-handoff tool evaluation passed")
     return 0
 
 
