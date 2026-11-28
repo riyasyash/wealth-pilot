@@ -357,11 +357,53 @@ def test_agent_prompt_does_not_include_proxy_attributes():
         ), f"Forbidden attribute {forbidden!r} found in reviewer prompt"
 
 
+def test_agent_can_select_human_handoff_tool():
+    handoff_call = LLMToolCall(
+        id="call_handoff_1",
+        name="request_human_review",
+        arguments=json.dumps(
+            {
+                "reason_code": "insufficient_evidence",
+                "reason": "Bank statement coverage is incomplete.",
+            }
+        ),
+    )
+    llm = FakeLLM(
+        [
+            llm_result(tool_calls=[handoff_call]),
+            llm_result(content=VALID_ANALYSIS),
+        ]
+    )
+    agent = UnderwritingAgent(
+        llm,
+        required_tool_names=set(),
+        enable_human_handoff=True,
+        bureau_lookup=lambda args: valid_bureau_report(),
+    )
+
+    result = agent.analyze(valid_request())
+
+    assert result.human_review_requested is True
+    assert result.human_review_reason_code == "insufficient_evidence"
+    assert result.human_review_reason == "Bank statement coverage is incomplete."
+    assert llm.calls[0]["kwargs"]["tool_choice"] == "auto"
+    assert [
+        schema["function"]["name"]
+        for schema in llm.calls[0]["kwargs"]["tools"]
+    ] == ["request_human_review"]
+    handoff_result = next(
+        message
+        for message in llm.calls[1]["messages"]
+        if message["role"] == "tool"
+    )
+    assert json.loads(handoff_result["content"])["data"]["requested"] is True
+
+
 def test_agent_rejects_unreasonable_execution_limits():
     llm = FakeLLM([])
 
     with pytest.raises(ValueError):
-        UnderwritingAgent(llm, max_rounds=6)
+        UnderwritingAgent(llm, max_rounds=8)
 
     with pytest.raises(ValueError):
         UnderwritingAgent(llm, max_tool_calls=9)
