@@ -201,7 +201,8 @@ wealth-pilot/
 ├── docs/
 │   ├── evaluation-results.md
 │   ├── m5-architecture.md
-│   └── m6-architecture.md
+│   ├── m6-architecture.md
+│   └── m8-architecture.md
 │
 ├── evals/
 │   ├── policy_qa/       # Retrieval and policy QA evaluation
@@ -210,9 +211,11 @@ wealth-pilot/
 ├── reports/
 │   ├── evaluation/      # Retrieval and experiment reports
 │   ├── m1/              # Intake evaluation reports
-│   └── m7/              # Fault-injection reports
+│   ├── m7/              # Fault-injection reports
+│   └── underwriting-threshold-calibration.json
 │
 ├── scripts/             # Indexing, demos and evaluation utilities
+│   └── docker_entrypoint.py
 ├── tests/               # Automated test suite
 ├── .env.example
 ├── Dockerfile
@@ -643,6 +646,7 @@ python -m evals.underwriting.threshold_calibration
 ```
 
 The sweep report is written to `reports/underwriting-threshold-calibration.json`. It calibrates the LLM-judge quality gate; it does not change lending-policy values.
+
 ### Automated tests
 
 Run the complete test suite:
