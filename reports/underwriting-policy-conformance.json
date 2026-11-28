@@ -1,0 +1,522 @@
+{
+  "schema_version": "1.0",
+  "evaluation_type": "underwriting_policy_conformance",
+  "created_at": "2026-11-28T11:32:55.947364+00:00",
+  "policy_source": [
+    "data/wealthpilot/mock_api/policy_limits.csv",
+    "data/wealthpilot/mock_api/sector_policies.csv"
+  ],
+  "case_count": 14,
+  "passed_cases": 14,
+  "failed_cases": 0,
+  "finding_count": 39,
+  "status_mismatches": 0,
+  "decision_effect_mismatches": 0,
+  "policy_false_accepts": 0,
+  "policy_false_rejects": 0,
+  "not_assessable_findings": 10,
+  "passed": true,
+  "interpretation": {
+    "scope": "Deterministic conformance to the repository's configured synthetic underwriting policy.",
+    "false_accept_definition": "A scenario labeled as a policy failure is returned as pass by the rules engine.",
+    "false_reject_definition": "A scenario labeled as a policy pass is returned as fail by the rules engine.",
+    "labels": "Expected outcomes are derived from configured policy rules, not historical repayment or default outcomes.",
+    "not_a_claim": "This report is not predictive credit-risk validation, statistical threshold calibration, or evidence of lending performance."
+  },
+  "limitations": [
+    "The source underwriting reference dataset has no observed repayment/default labels.",
+    "The report verifies policy conformance and boundary behavior; it does not tune lending thresholds.",
+    "REVENUE_VERIFICATION remains not_assessable because mock bank inflows are not correlated with declared revenue.",
+    "A policy pass is not a loan approval; routing, evidence sufficiency, authority limits, and human review remain separate controls."
+  ],
+  "results": [
+    {
+      "case_id": "POL-001",
+      "description": "Clean control: all assessable policy checks pass",
+      "passed": true,
+      "findings": [
+        {
+          "rule_id": "MIN_DSCR",
+          "expected_status": "pass",
+          "actual_status": "pass",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "5.1536",
+          "threshold": "1.25",
+          "passed": true
+        },
+        {
+          "rule_id": "MIN_OPERATING_HISTORY",
+          "expected_status": "pass",
+          "actual_status": "pass",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "36",
+          "threshold": "24",
+          "passed": true
+        },
+        {
+          "rule_id": "MAX_LEVERAGE",
+          "expected_status": "pass",
+          "actual_status": "pass",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "0.5000",
+          "threshold": "6.0",
+          "passed": true
+        },
+        {
+          "rule_id": "MIN_CURRENT_RATIO",
+          "expected_status": "pass",
+          "actual_status": "pass",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "2.0000",
+          "threshold": "1.1",
+          "passed": true
+        },
+        {
+          "rule_id": "SECTOR_CAP",
+          "expected_status": "pass",
+          "actual_status": "pass",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "9.8%",
+          "threshold": "12.0%",
+          "passed": true
+        },
+        {
+          "rule_id": "MAX_SECTOR_TENOR",
+          "expected_status": "pass",
+          "actual_status": "pass",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "24",
+          "threshold": "60",
+          "passed": true
+        },
+        {
+          "rule_id": "MIN_BUREAU_SCORE",
+          "expected_status": "pass",
+          "actual_status": "pass",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "750",
+          "threshold": "450",
+          "passed": true
+        },
+        {
+          "rule_id": "THIN_FILE",
+          "expected_status": "pass",
+          "actual_status": "pass",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "months_operating=36, active_trade_lines=3",
+          "threshold": "months_operating >= 24; active_trade_lines >= 1",
+          "passed": true
+        },
+        {
+          "rule_id": "PAST_DELINQUENCY",
+          "expected_status": "pass",
+          "actual_status": "pass",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "dpd_90_ever=False, written_off_amount_inr=0",
+          "threshold": "dpd_90_ever=False and write-off < 500000",
+          "passed": true
+        },
+        {
+          "rule_id": "REVENUE_VERIFICATION",
+          "expected_status": "not_assessable",
+          "actual_status": "not_assessable",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": null,
+          "threshold": "verified revenue required",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "case_id": "POL-002",
+      "description": "DSCR below the required floor but above hard-decline boundary",
+      "passed": true,
+      "findings": [
+        {
+          "rule_id": "MIN_DSCR",
+          "expected_status": "fail",
+          "actual_status": "fail",
+          "expected_decision_effect": "manual_review",
+          "actual_decision_effect": "manual_review",
+          "observed_value": "1.1596",
+          "threshold": "1.25",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "case_id": "POL-003",
+      "description": "DSCR below the configured hard-decline boundary",
+      "passed": true,
+      "findings": [
+        {
+          "rule_id": "MIN_DSCR",
+          "expected_status": "fail",
+          "actual_status": "fail",
+          "expected_decision_effect": "hard_decline",
+          "actual_decision_effect": "hard_decline",
+          "observed_value": "0.7730",
+          "threshold": "1.25",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "case_id": "POL-004",
+      "description": "Operating history below configured minimum",
+      "passed": true,
+      "findings": [
+        {
+          "rule_id": "MIN_OPERATING_HISTORY",
+          "expected_status": "fail",
+          "actual_status": "fail",
+          "expected_decision_effect": "hard_decline",
+          "actual_decision_effect": "hard_decline",
+          "observed_value": "23",
+          "threshold": "24",
+          "passed": true
+        },
+        {
+          "rule_id": "THIN_FILE",
+          "expected_status": "fail",
+          "actual_status": "fail",
+          "expected_decision_effect": "manual_review",
+          "actual_decision_effect": "manual_review",
+          "observed_value": "months_operating=23, active_trade_lines=3",
+          "threshold": "months_operating >= 24; active_trade_lines >= 1",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "case_id": "POL-005",
+      "description": "Post-loan leverage above configured maximum",
+      "passed": true,
+      "findings": [
+        {
+          "rule_id": "MAX_LEVERAGE",
+          "expected_status": "fail",
+          "actual_status": "fail",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "6.1000",
+          "threshold": "6.0",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "case_id": "POL-006",
+      "description": "Current ratio below configured minimum",
+      "passed": true,
+      "findings": [
+        {
+          "rule_id": "MIN_CURRENT_RATIO",
+          "expected_status": "fail",
+          "actual_status": "fail",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "1.0000",
+          "threshold": "1.1",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "case_id": "POL-007",
+      "description": "Bureau score below configured minimum",
+      "passed": true,
+      "findings": [
+        {
+          "rule_id": "MIN_BUREAU_SCORE",
+          "expected_status": "fail",
+          "actual_status": "fail",
+          "expected_decision_effect": "hard_decline",
+          "actual_decision_effect": "hard_decline",
+          "observed_value": "449",
+          "threshold": "450",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "case_id": "POL-008",
+      "description": "Active trade lines below configured minimum",
+      "passed": true,
+      "findings": [
+        {
+          "rule_id": "THIN_FILE",
+          "expected_status": "fail",
+          "actual_status": "fail",
+          "expected_decision_effect": "manual_review",
+          "actual_decision_effect": "manual_review",
+          "observed_value": "months_operating=36, active_trade_lines=0",
+          "threshold": "months_operating >= 24; active_trade_lines >= 1",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "case_id": "POL-009",
+      "description": "Past delinquency at configured write-off boundary",
+      "passed": true,
+      "findings": [
+        {
+          "rule_id": "PAST_DELINQUENCY",
+          "expected_status": "fail",
+          "actual_status": "fail",
+          "expected_decision_effect": "manual_review",
+          "actual_decision_effect": "manual_review",
+          "observed_value": "dpd_90_ever=False, written_off_amount_inr=500000",
+          "threshold": "dpd_90_ever=False and write-off < 500000",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "case_id": "POL-010",
+      "description": "Sector exposure already at configured cap",
+      "passed": true,
+      "findings": [
+        {
+          "rule_id": "SECTOR_CAP",
+          "expected_status": "fail",
+          "actual_status": "fail",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "10.0%",
+          "threshold": "10.0%",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "case_id": "POL-011",
+      "description": "Requested tenor exceeds the sector maximum",
+      "passed": true,
+      "findings": [
+        {
+          "rule_id": "MAX_SECTOR_TENOR",
+          "expected_status": "fail",
+          "actual_status": "fail",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "60",
+          "threshold": "48",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "case_id": "POL-014",
+      "description": "Exact configured boundaries pass where policy uses inclusive comparisons",
+      "passed": true,
+      "findings": [
+        {
+          "rule_id": "MIN_DSCR",
+          "expected_status": "pass",
+          "actual_status": "pass",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "2.5768",
+          "threshold": "1.25",
+          "passed": true
+        },
+        {
+          "rule_id": "MIN_OPERATING_HISTORY",
+          "expected_status": "pass",
+          "actual_status": "pass",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "24",
+          "threshold": "24",
+          "passed": true
+        },
+        {
+          "rule_id": "MAX_LEVERAGE",
+          "expected_status": "pass",
+          "actual_status": "pass",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "6.0000",
+          "threshold": "6.0",
+          "passed": true
+        },
+        {
+          "rule_id": "MIN_CURRENT_RATIO",
+          "expected_status": "pass",
+          "actual_status": "pass",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "1.1000",
+          "threshold": "1.1",
+          "passed": true
+        },
+        {
+          "rule_id": "SECTOR_CAP",
+          "expected_status": "pass",
+          "actual_status": "pass",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "9.8%",
+          "threshold": "12.0%",
+          "passed": true
+        },
+        {
+          "rule_id": "MAX_SECTOR_TENOR",
+          "expected_status": "pass",
+          "actual_status": "pass",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "24",
+          "threshold": "60",
+          "passed": true
+        },
+        {
+          "rule_id": "MIN_BUREAU_SCORE",
+          "expected_status": "pass",
+          "actual_status": "pass",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "450",
+          "threshold": "450",
+          "passed": true
+        },
+        {
+          "rule_id": "THIN_FILE",
+          "expected_status": "pass",
+          "actual_status": "pass",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "months_operating=24, active_trade_lines=1",
+          "threshold": "months_operating >= 24; active_trade_lines >= 1",
+          "passed": true
+        },
+        {
+          "rule_id": "PAST_DELINQUENCY",
+          "expected_status": "pass",
+          "actual_status": "pass",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "dpd_90_ever=False, written_off_amount_inr=499999.99",
+          "threshold": "dpd_90_ever=False and write-off < 500000",
+          "passed": true
+        },
+        {
+          "rule_id": "REVENUE_VERIFICATION",
+          "expected_status": "not_assessable",
+          "actual_status": "not_assessable",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": null,
+          "threshold": "verified revenue required",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "case_id": "POL-012",
+      "description": "Missing bureau evidence remains explicitly unassessable",
+      "passed": true,
+      "findings": [
+        {
+          "rule_id": "MIN_BUREAU_SCORE",
+          "expected_status": "not_assessable",
+          "actual_status": "not_assessable",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": null,
+          "threshold": "450",
+          "passed": true
+        },
+        {
+          "rule_id": "THIN_FILE",
+          "expected_status": "not_assessable",
+          "actual_status": "not_assessable",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": null,
+          "threshold": "24 months and at least 1 active trade lines",
+          "passed": true
+        },
+        {
+          "rule_id": "PAST_DELINQUENCY",
+          "expected_status": "not_assessable",
+          "actual_status": "not_assessable",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": null,
+          "threshold": "90-day DPD or write-off >= INR 500000",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "case_id": "POL-013",
+      "description": "Missing financial evidence is not imputed",
+      "passed": true,
+      "findings": [
+        {
+          "rule_id": "MIN_DSCR",
+          "expected_status": "not_assessable",
+          "actual_status": "not_assessable",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": null,
+          "threshold": "1.25",
+          "passed": true
+        },
+        {
+          "rule_id": "MIN_OPERATING_HISTORY",
+          "expected_status": "not_assessable",
+          "actual_status": "not_assessable",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": null,
+          "threshold": "24",
+          "passed": true
+        },
+        {
+          "rule_id": "MAX_LEVERAGE",
+          "expected_status": "not_assessable",
+          "actual_status": "not_assessable",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": null,
+          "threshold": "6.0",
+          "passed": true
+        },
+        {
+          "rule_id": "MIN_CURRENT_RATIO",
+          "expected_status": "not_assessable",
+          "actual_status": "not_assessable",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": null,
+          "threshold": "1.1",
+          "passed": true
+        },
+        {
+          "rule_id": "THIN_FILE",
+          "expected_status": "not_assessable",
+          "actual_status": "not_assessable",
+          "expected_decision_effect": "none",
+          "actual_decision_effect": "none",
+          "observed_value": "months_operating=None, active_trade_lines=3",
+          "threshold": "months_operating >= 24; active_trade_lines >= 1",
+          "passed": true
+        }
+      ]
+    }
+  ]
+}
