@@ -416,7 +416,7 @@ class LLMClient:
             with start_observation(
                 name="llm.completion",
                 as_type="generation",
-                model=model,
+                model=self.config.model,
                 model_parameters={
                     "temperature": self.config.temperature,
                     "max_tokens": self.config.max_tokens,
@@ -484,7 +484,7 @@ class LLMClient:
 
                 _safe_update(
                     generation,
-                    model=model,
+                    model=self.config.model,
                     usage_details={
                         "input_tokens": prompt_tokens,
                         "output_tokens": completion_tokens,
