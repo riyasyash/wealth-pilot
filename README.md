@@ -170,7 +170,8 @@ For additional implementation details, see:
 
 - [M5 — LangGraph Underwriting Architecture](docs/m5-architecture.md)
 - [M6 — Multi-Agent Underwriting Committee and MCP Architecture](docs/m6-architecture.md)
-- [M8 — Evaluation, Guardrails and Deployment Architecture](docs/m8-architecture.md)\n- [M8 — Evaluation, Guardrails and Deployment Architecture](docs/m8-architecture.md)
+- [M8 — Evaluation, Guardrails and Deployment Architecture](docs/m8-architecture.md)
+- [M8 — Evaluation, Guardrails and Deployment Architecture](docs/m8-architecture.md)
 
 ---
 
