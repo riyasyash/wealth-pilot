@@ -30,7 +30,8 @@ def test_policy_conformance_keeps_unverified_revenue_unassessable():
 def test_policy_conformance_discloses_absence_of_repayment_labels():
     report = run_policy_conformance()
 
-    assert "no observed repayment/default labels" in report["interpretation"]["labels"]
+    assert "not historical repayment or default outcomes" in report["interpretation"]["labels"]
+    assert any("no observed repayment/default labels" in item for item in report["limitations"])
     assert report["interpretation"]["not_a_claim"].startswith(
         "This report is not predictive credit-risk validation"
     )
