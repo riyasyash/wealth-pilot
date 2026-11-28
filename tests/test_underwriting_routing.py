@@ -25,10 +25,11 @@ def failing_check(rule_id: str = "DSCR") -> RuleEvaluation:
     return RuleEvaluation(
         rule_id=rule_id,
         status="fail",
+        decision_effect="hard_decline",
         observed_value="0.8",
         threshold="1.25",
         source="underwriting_policy",
-        explanation="The observed value is below the policy threshold.",
+        explanation="The observed value meets an automatic-decline condition.",
     )
 
 
@@ -63,7 +64,7 @@ def test_deterministic_policy_failure_declines():
 
     # A clear policy failure takes precedence over missing evidence.
     assert decision.route == "decline"
-    assert decision.reason_code == "POLICY_FAILURE"
+    assert decision.reason_code == "AUTOMATIC_DECLINE_REQUIRES_SIGNOFF"
 
 
 def test_incomplete_evidence_requires_human_review():
@@ -194,4 +195,53 @@ def test_policy_failure_precedes_risk_review():
     decision = decide_underwriting_route(state)
 
     assert decision.route == "decline"
-    assert decision.reason_code == "POLICY_FAILURE"
+    assert decision.reason_code == "AUTOMATIC_DECLINE_REQUIRES_SIGNOFF"
+
+
+def test_non_hard_policy_failure_requires_human_review():
+    state = base_state()
+    state["policy_checks"] = [
+        RuleEvaluation(
+            rule_id="THIN_FILE",
+            status="fail",
+            decision_effect="manual_review",
+            observed_value="active_trade_lines=0",
+            threshold="active_trade_lines >= 1",
+            source="bureau_reports.csv",
+            explanation="No active trade lines exist.",
+        )
+    ]
+
+    decision = decide_underwriting_route(state)
+
+    assert decision.route == "human_review"
+    assert decision.reason_code == "POLICY_STANDARD_REQUIRES_REVIEW"
+
+
+def test_dscr_between_one_and_policy_floor_requires_review():
+    state = base_state()
+    state["policy_checks"] = [
+        RuleEvaluation(
+            rule_id="MIN_DSCR",
+            status="fail",
+            decision_effect="manual_review",
+            observed_value="1.20",
+            threshold="1.35",
+            source="underwriting_policy",
+            explanation="DSCR is below the sector floor but at least 1.00.",
+        )
+    ]
+
+    decision = decide_underwriting_route(state)
+
+    assert decision.route == "human_review"
+
+
+def test_hard_decline_is_proposed_for_human_signoff():
+    state = base_state()
+    state["policy_checks"] = [failing_check("MIN_DSCR")]
+
+    decision = decide_underwriting_route(state)
+
+    assert decision.route == "decline"
+    assert decision.reason_code == "AUTOMATIC_DECLINE_REQUIRES_SIGNOFF"

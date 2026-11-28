@@ -1,7 +1,7 @@
 reason_code,meaning,is_decline_reason
 APPROVED_STANDARD,Meets every underwriting standard,False
 DSCR_BELOW_FLOOR,Debt-service coverage ratio is below the sector floor,True
-THIN_FILE,"Fewer than 24 months operating, or no active trade line",True
+THIN_FILE,"No active trade line; manual review required",False
 ADVERSE_BUREAU,Bureau score below 450,True
 PAST_DELINQUENCY,"A 90-day delinquency, or 500,000 rupees or more written off",True
 DOC_MISMATCH,Declared revenue differs from verified revenue by more than 10 percent,True

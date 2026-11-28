@@ -350,8 +350,13 @@ def human_review_node(state: UnderwritingGraphState) -> dict:
             state["risk_analysis"].summary if state.get("risk_analysis") else None
         ),
         "instructions": (
-            "Submit decision and reason. "
-            "Allowed decisions: approve, reject, request_information."
+            "This is a mandatory decline sign-off. The reviewer must "
+            "confirm_decline. Approval is not permitted."
+            if state["routing_decision"].route == "decline"
+            else (
+                "Submit decision and reason. "
+                "Allowed decisions: approve, reject, request_information."
+            )
         ),
     }
 
@@ -388,17 +393,31 @@ def human_review_node(state: UnderwritingGraphState) -> dict:
         "approve": "approved_by_human",
         "reject": "rejected_by_human",
         "request_information": "additional_information_required",
+        "confirm_decline": "declined",
     }
+
+    audit_events = [
+        {
+            "event_type": "human_review_decision_recorded",
+            **decision_data,
+        }
+    ]
+
+    if decision.decision == "confirm_decline":
+        audit_events.append(
+            {
+                "event_type": "application_declined",
+                "application_id": application.application_id,
+                "reason_code": state["routing_decision"].reason_code,
+                "reviewer_id": reviewer_id,
+                "occurred_at": decided_at,
+            }
+        )
 
     return {
         "human_review_decision": decision_data,
         "terminal_status": status_by_decision[decision.decision],
-        "audit_events": [
-            {
-                "event_type": "human_review_decision_recorded",
-                **decision_data,
-            }
-        ],
+        "audit_events": audit_events,
     }
 
 
@@ -427,7 +446,7 @@ def select_route(
     "auto_approval_candidate",
 ]:
     return {
-        "decline": "declined",
+        "decline": "human_review",
         "human_review": "human_review",
         "auto_approve": "auto_approval_candidate",
     }[state["route"]]

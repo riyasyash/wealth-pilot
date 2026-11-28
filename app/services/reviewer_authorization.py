@@ -30,13 +30,30 @@ class ReviewerAuthorizationService:
         if authority is None:
             raise ReviewerAuthorizationError("Unknown reviewer authority.")
 
+        if routing_decision.route == "decline":
+            if decision.decision != "confirm_decline":
+                raise ReviewerAuthorizationError(
+                    "An automatic decline requires explicit human confirmation. "
+                    "Approval or ordinary rejection is not permitted."
+                )
+
+            return self._audit_identity(reviewer, authority)
+
+        if decision.decision == "confirm_decline":
+            raise ReviewerAuthorizationError(
+                "Decline confirmation is only valid for a proposed automatic decline."
+            )
+
         if decision.decision != "approve":
             return self._audit_identity(reviewer, authority)
 
-        # Human reviewers cannot override deterministic policy failures.
-        if routing_decision.route == "decline":
+        # Human reviewers cannot override deterministic hard-decline conditions.
+        if any(
+            getattr(check, "decision_effect", "none") == "hard_decline"
+            for check in policy_checks
+        ):
             raise ReviewerAuthorizationError(
-                "Approval is prohibited by deterministic underwriting policy."
+                "Approval is prohibited by mandatory automatic-decline policy."
             )
 
         if any(check.status == "fail" for check in policy_checks):

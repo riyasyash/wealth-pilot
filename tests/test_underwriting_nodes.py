@@ -373,6 +373,7 @@ def failing_policy_check():
         threshold="1.25",
         source="underwriting_policy",
         explanation="The observed value is below the policy threshold.",
+        decision_effect="hard_decline",
     )
 
 
@@ -417,7 +418,9 @@ def test_route_node_declines_deterministic_policy_failure():
     )
 
     assert result["route"] == "decline"
-    assert result["routing_decision"].reason_code == "POLICY_FAILURE"
+    assert (
+        result["routing_decision"].reason_code == "AUTOMATIC_DECLINE_REQUIRES_SIGNOFF"
+    )
 
 
 def test_route_node_requires_review_for_incomplete_evidence():
@@ -495,7 +498,7 @@ def test_auto_approval_candidate_node_does_not_claim_actual_approval():
 @pytest.mark.parametrize(
     ("route", "expected_node"),
     [
-        ("decline", "declined"),
+        ("decline", "human_review"),
         ("human_review", "human_review"),
         ("auto_approve", "auto_approval_candidate"),
     ],

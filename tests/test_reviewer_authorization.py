@@ -199,7 +199,10 @@ def test_policy_failure_cannot_be_overridden(
 
     failed_check = SimpleNamespace(status="fail")
 
-    with pytest.raises(ReviewerAuthorizationError, match="policy check failed"):
+    with pytest.raises(
+        ReviewerAuthorizationError,
+        match="policy check failed",
+    ):
         authorize(
             authorization_service,
             reviewer,
@@ -217,7 +220,10 @@ def test_declined_route_cannot_be_overridden(
         is_named_signatory=True,
     )
 
-    with pytest.raises(ReviewerAuthorizationError, match="deterministic"):
+    with pytest.raises(
+        ReviewerAuthorizationError,
+        match="explicit human confirmation",
+    ):
         authorize(
             authorization_service,
             reviewer,
@@ -261,4 +267,57 @@ def test_unknown_authority_is_rejected(
             service,
             reviewer,
             Decimal("500000"),
+        )
+
+
+def test_decline_requires_explicit_human_confirmation(authorization_service):
+    reviewer = ReviewerPrincipal(
+        reviewer_id="reviewer-004",
+        authority="Board Credit Committee",
+        is_named_signatory=True,
+    )
+
+    with pytest.raises(ReviewerAuthorizationError, match="explicit human confirmation"):
+        authorize(
+            authorization_service,
+            reviewer,
+            Decimal("500000"),
+            decision="approve",
+            routing=SimpleNamespace(route="decline"),
+        )
+
+
+def test_decline_can_be_confirmed_by_authorized_reviewer(authorization_service):
+    reviewer = ReviewerPrincipal(
+        reviewer_id="reviewer-004",
+        authority="Board Credit Committee",
+        is_named_signatory=True,
+    )
+
+    result = authorize(
+        authorization_service,
+        reviewer,
+        Decimal("500000"),
+        decision="confirm_decline",
+        routing=SimpleNamespace(route="decline"),
+    )
+
+    assert result["reviewer_id"] == reviewer.reviewer_id
+    assert result["authority"] == "Board Credit Committee"
+
+
+def test_decline_confirmation_is_invalid_for_normal_review(authorization_service):
+    reviewer = ReviewerPrincipal(
+        reviewer_id="reviewer-004",
+        authority="Board Credit Committee",
+        is_named_signatory=True,
+    )
+
+    with pytest.raises(ReviewerAuthorizationError, match="only valid"):
+        authorize(
+            authorization_service,
+            reviewer,
+            Decimal("500000"),
+            decision="confirm_decline",
+            routing=SimpleNamespace(route="human_review"),
         )

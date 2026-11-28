@@ -26,23 +26,23 @@ def _get_rule_status(rule: RuleEvaluation | dict) -> str:
     return str(rule["status"])
 
 
+def _get_decision_effect(rule: RuleEvaluation | dict) -> str:
+    if isinstance(rule, RuleEvaluation):
+        return rule.decision_effect
+
+    return str(rule.get("decision_effect", "none"))
+
+
 def decide_underwriting_route(state: Mapping) -> RoutingDecision:
     """
     Deterministic underwriting route.
 
-    An LLM risk assessment is a review signal, never an approval authority.
+    Only the explicit Clause 4.1 conditions trigger an automatic
+    decline proposal. All declines and borderline outcomes require
+    human sign-off under Clause 5.2.
     """
 
     policy_checks: Sequence[RuleEvaluation | dict] = state.get("policy_checks", [])
-    statuses = [_get_rule_status(check) for check in policy_checks]
-
-    # Deterministic policy failure has highest precedence.
-    if "fail" in statuses:
-        return RoutingDecision(
-            route="decline",
-            reason_code="POLICY_FAILURE",
-            reason=("One or more deterministic underwriting policy checks failed."),
-        )
 
     if not policy_checks:
         return RoutingDecision(
@@ -50,6 +50,42 @@ def decide_underwriting_route(state: Mapping) -> RoutingDecision:
             reason_code="POLICY_CHECKS_MISSING",
             reason="No deterministic policy checks were supplied.",
         )
+
+    failed_checks = [
+        check for check in policy_checks if _get_rule_status(check) == "fail"
+    ]
+
+    hard_declines = [
+        check
+        for check in failed_checks
+        if _get_decision_effect(check) == "hard_decline"
+    ]
+
+    # Clause 4.1: explicit automatic-decline conditions.
+    # Clause 5.2: a human must still sign off on the decline.
+    if hard_declines:
+        return RoutingDecision(
+            route="decline",
+            reason_code="AUTOMATIC_DECLINE_REQUIRES_SIGNOFF",
+            reason=(
+                "One or more mandatory automatic-decline conditions "
+                "were met. Human sign-off is required before the "
+                "decline is finalized."
+            ),
+        )
+
+    # Clause 4.2: any other missed standard requires manual review.
+    if failed_checks:
+        return RoutingDecision(
+            route="human_review",
+            reason_code="POLICY_STANDARD_REQUIRES_REVIEW",
+            reason=(
+                "One or more underwriting standards were not met "
+                "outside the mandatory automatic-decline criteria."
+            ),
+        )
+
+    statuses = [_get_rule_status(check) for check in policy_checks]
 
     if "not_assessable" in statuses:
         return RoutingDecision(
@@ -79,11 +115,14 @@ def decide_underwriting_route(state: Mapping) -> RoutingDecision:
         return RoutingDecision(
             route="human_review",
             reason_code="DOCUMENT_EVIDENCE_UNAVAILABLE",
-            reason="The document retrieval service could not retrieve supporting evidence.",
+            reason=(
+                "The document retrieval service could not retrieve "
+                "supporting evidence."
+            ),
         )
 
-    # Borderline, high-risk, and unknown risk assessments cannot auto-approve.
     risk_level = state.get("risk_level")
+
     if risk_level != "low":
         return RoutingDecision(
             route="human_review",

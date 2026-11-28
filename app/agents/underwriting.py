@@ -491,24 +491,29 @@ class UnderwritingAgent:
         )
 
     @staticmethod
-    def _canonicalize_singleton_list_path(data, path: str) -> str:
-        """
-        Convert a citation to a one-item scalar list into an exact
-        element citation.
+    def _strip_evidence_envelope_prefixes(path: str) -> str:
+        """Normalize known transport-envelope prefixes from model citations."""
+        normalized = re.sub(r"\[(\d+)\]", r".\1", path)
 
-        Example:
-            duplicate_months -> duplicate_months.0
+        prefixes = ("content.data.", "content.", "data.")
 
-        Multi-item lists and lists containing objects are not normalized.
-        They remain subject to strict evidence validation.
+        while True:
+            for prefix in prefixes:
+                if normalized.startswith(prefix):
+                    normalized = normalized.removeprefix(prefix)
+                    break
+            else:
+                return normalized
+
+    @classmethod
+    def _canonicalize_singleton_list_path(cls, data, path: str) -> str:
         """
-        normalized_path = re.sub(r"\[(\d+)\]", r".\1", path)
+        Normalize envelope prefixes and canonicalize singleton scalar lists.
+        """
+        normalized_path = cls._strip_evidence_envelope_prefixes(path)
 
         if "[" in normalized_path or "]" in normalized_path:
             return path
-
-        if normalized_path.startswith("data."):
-            normalized_path = normalized_path.removeprefix("data.")
 
         parts = normalized_path.split(".")
 
@@ -537,16 +542,16 @@ class UnderwritingAgent:
             and len(current) == 1
             and isinstance(current[0], (str, int, float, bool))
         ):
-            return f"{path}.0"
+            return f"{normalized_path}.0"
 
-        return path
+        return normalized_path
 
     @staticmethod
     def _resolve_evidence_path(data, path: str):
         """Resolve a dot-separated path inside a successful tool result."""
 
         # Normalize list indexes: records[0] -> records.0
-        path = re.sub(r"\[(\d+)\]", r".\1", path)
+        path = UnderwritingAgent._strip_evidence_envelope_prefixes(path)
 
         # Reject unsupported or malformed bracket expressions.
         if "[" in path or "]" in path:

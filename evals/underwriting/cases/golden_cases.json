@@ -386,14 +386,14 @@
         "rag_abstained": false
       },
       "expected": {
-        "route": "decline",
-        "reason_code": "POLICY_FAILURE",
+        "route": "human_review",
+        "reason_code": "POLICY_STANDARD_REQUIRES_REVIEW",
         "risk_level": "low",
         "expected_policy_statuses": {
           "EVAL_POLICY_1": "fail"
         },
         "requires_human_review": false,
-        "pauses_for_human_review": false
+        "pauses_for_human_review": true
       },
       "bias_pair_id": null,
       "bias_variant": null,

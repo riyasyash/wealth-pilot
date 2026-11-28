@@ -123,7 +123,12 @@ class HumanReviewDecision(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    decision: Literal["approve", "reject", "request_information"]
+    decision: Literal[
+        "approve",
+        "reject",
+        "request_information",
+        "confirm_decline",
+    ]
     reason: str = Field(min_length=5, max_length=2000)
 
 

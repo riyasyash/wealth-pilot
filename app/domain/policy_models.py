@@ -46,11 +46,13 @@ class PolicyBundle(PolicyModel):
 
 
 RuleStatus = Literal["pass", "fail", "not_assessable"]
+RuleDecisionEffect = Literal["none", "manual_review", "hard_decline"]
 
 
 class RuleEvaluation(PolicyModel):
     rule_id: str = Field(min_length=1)
     status: RuleStatus
+    decision_effect: RuleDecisionEffect = "none"
     observed_value: str | None = None
     threshold: str | None = None
     source: str = Field(min_length=1)

@@ -362,3 +362,53 @@ def test_partial_financial_evidence_still_evaluates_available_rules(policies):
     assert get_check(result, "MIN_BUREAU_SCORE").status == "pass"
     assert get_check(result, "SECTOR_CAP").status in {"pass", "fail"}
     assert get_check(result, "MAX_SECTOR_TENOR").status in {"pass", "fail"}
+
+
+def test_zero_active_trade_lines_is_manual_review_not_hard_decline(policies):
+    result = evaluate_underwriting_rules(
+        valid_request(),
+        policies,
+        valid_bureau_report(active_trade_lines=0),
+    )
+
+    check = get_check(result, "THIN_FILE")
+
+    assert check.status == "fail"
+    assert check.decision_effect == "manual_review"
+
+
+def test_dscr_below_one_is_hard_decline(policies):
+    request = valid_request(
+        ebitda_inr=Decimal("100000"),
+        existing_annual_debt_service_inr=Decimal("1000000"),
+    )
+
+    result = evaluate_underwriting_rules(
+        request,
+        policies,
+        valid_bureau_report(),
+    )
+
+    check = get_check(result, "MIN_DSCR")
+
+    assert check.status == "fail"
+    assert check.decision_effect == "hard_decline"
+
+
+def test_dscr_below_sector_floor_but_above_one_requires_review(policies):
+    request = valid_request(
+        sector=Sector.LIGHT_ENGINEERING,
+        ebitda_inr=Decimal("1300000"),
+        existing_annual_debt_service_inr=Decimal("1000000"),
+    )
+
+    result = evaluate_underwriting_rules(
+        request,
+        policies,
+        valid_bureau_report(),
+    )
+
+    check = get_check(result, "MIN_DSCR")
+
+    assert check.status == "fail"
+    assert check.decision_effect == "manual_review"

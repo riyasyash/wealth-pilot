@@ -1422,3 +1422,46 @@ def test_agent_records_tool_rejected_when_not_pending(monkeypatch):
             "error_code": "TOOL_NOT_PENDING",
         }
     ]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "content.data.bureau_score",
+        "content.bureau_score",
+        "data.bureau_score",
+        "bureau_score",
+    ],
+)
+def test_resolve_evidence_path_normalizes_transport_prefixes(path):
+    data = {"bureau_score": 782}
+
+    assert UnderwritingAgent._resolve_evidence_path(data, path) == 782
+
+
+def test_validate_evidence_normalizes_content_data_prefix():
+    evidence = [
+        EvidenceItem(
+            tool_name="get_credit_bureau_report",
+            tool_call_id="call_bureau",
+            source="content.data.bureau_score",
+            finding="Bureau score is 782.",
+        )
+    ]
+
+    executed_tool_results = {
+        "call_bureau": {
+            "tool_name": "get_credit_bureau_report",
+            "data": {
+                "bureau_score": 782,
+            },
+        }
+    }
+
+    validated = UnderwritingAgent._validate_evidence(
+        evidence,
+        executed_tool_results,
+    )
+
+    assert validated[0].source == "bureau_score"
+    assert validated[0].finding == "bureau_score = 782"

@@ -51,10 +51,12 @@ def _check(
     threshold: str | None,
     source: str,
     explanation: str,
+    decision_effect: str = "none",
 ) -> RuleEvaluation:
     return RuleEvaluation(
         rule_id=rule_id,
         status=status,
+        decision_effect=decision_effect,
         observed_value=observed,
         threshold=threshold,
         source=source,
@@ -89,6 +91,7 @@ def evaluate_underwriting_rules(
             _check(
                 rule_id="MIN_DSCR",
                 status="not_assessable",
+                decision_effect="none",
                 observed=None,
                 threshold=str(required_dscr),
                 source="underwriting_request, policy_limits.csv, sector_policies.csv",
@@ -118,6 +121,7 @@ def evaluate_underwriting_rules(
                     threshold=str(required_dscr),
                     source="underwriting_request, policy_limits.csv",
                     explanation="Total annual debt service is not positive.",
+                    decision_effect="none",
                 )
             )
         else:
@@ -133,6 +137,15 @@ def evaluate_underwriting_rules(
                         f"DSCR is {dscr}; the required floor for "
                         f"{request.sector.value} is {required_dscr}."
                     ),
+                    decision_effect=(
+                        "none"
+                        if dscr >= required_dscr
+                        else (
+                            "hard_decline"
+                            if dscr < Decimal("1.00")
+                            else "manual_review"
+                        )
+                    ),
                 )
             )
 
@@ -142,6 +155,7 @@ def evaluate_underwriting_rules(
             _check(
                 rule_id="MIN_OPERATING_HISTORY",
                 status="not_assessable",
+                decision_effect="none",
                 observed=None,
                 threshold=str(limits.min_months_operating),
                 source="underwriting_request, policy_limits.csv",
@@ -163,6 +177,11 @@ def evaluate_underwriting_rules(
                 explanation=(
                     f"Operating history is {request.months_operating} months; "
                     f"the minimum is {limits.min_months_operating} months."
+                ),
+                decision_effect=(
+                    "hard_decline"
+                    if request.months_operating < limits.min_months_operating
+                    else "none"
                 ),
             )
         )
@@ -328,6 +347,7 @@ def evaluate_underwriting_rules(
                     threshold=threshold,
                     source="bureau_reports.csv",
                     explanation=explanation,
+                    decision_effect="none",
                 )
             )
     else:
@@ -350,6 +370,9 @@ def evaluate_underwriting_rules(
                 explanation=(
                     f"Bureau score is {bureau_report.bureau_score}; "
                     f"the minimum is {limits.min_bureau_score}."
+                ),
+                decision_effect=(
+                    "hard_decline" if bureau_report.bureau_score < 450 else "none"
                 ),
             )
         )
@@ -391,6 +414,9 @@ def evaluate_underwriting_rules(
                 ),
                 source="underwriting_request, bureau_reports.csv",
                 explanation=thin_file_explanation,
+                decision_effect=(
+                    "manual_review" if thin_file_status == "fail" else "none"
+                ),
             )
         )
         past_delinquency = (
@@ -417,6 +443,7 @@ def evaluate_underwriting_rules(
                     if past_delinquency
                     else "No 90-day delinquency or threshold-level write-off was reported."
                 ),
+                decision_effect=("manual_review" if past_delinquency else "none"),
             )
         )
 
