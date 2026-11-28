@@ -178,7 +178,52 @@ class UnderwritingAgent:
                             tools=[handoff_schema],
                             tool_choice="auto",
                         )
+
+                        # An insufficient-evidence result is an application-owned
+                        # safety condition. Give the analyst one explicit retry to
+                        # invoke the handoff tool before accepting any final analysis.
+                        if (
+                            not handoff_response.tool_calls
+                            and evidence_sufficiency.status == "insufficient"
+                        ):
+                            if handoff_response.content:
+                                messages.append(
+                                    {
+                                        "role": "assistant",
+                                        "content": handoff_response.content,
+                                    }
+                                )
+                            messages.append(
+                                {
+                                    "role": "user",
+                                    "content": (
+                                        "MANDATORY SAFETY ESCALATION: the application "
+                                        "has determined that evidence sufficiency is "
+                                        "'insufficient'. You must invoke the "
+                                        "request_human_review tool now with "
+                                        "reason_code='insufficient_evidence' and a "
+                                        "concise explanation of the missing evidence. "
+                                        "Do not return a final risk analysis without "
+                                        "requesting human review."
+                                    ),
+                                }
+                            )
+                            handoff_response = self.llm.complete(
+                                messages,
+                                tools=[handoff_schema],
+                                tool_choice="auto",
+                            )
+
                         handoff_decision_checked = True
+
+                        if (
+                            not handoff_response.tool_calls
+                            and evidence_sufficiency.status == "insufficient"
+                        ):
+                            raise UnderwritingAgentError(
+                                "Mandatory human review was not requested despite "
+                                "insufficient evidence."
+                            )
 
                         if handoff_response.tool_calls:
                             assistant_message = {
@@ -281,7 +326,7 @@ class UnderwritingAgent:
                         response_format=_risk_analysis_response_format(),
                     )
 
-            except LLMClientError:
+            except (LLMClientError, UnderwritingAgentError):
                 raise
             except Exception as exc:
                 logger.exception(
