@@ -1076,12 +1076,22 @@ def _risk_analysis_response_format() -> dict:
     # The model must never generate authoritative policy findings.
     schema["properties"].pop("policy_checks", None)
     schema["properties"].pop("evidence_sufficiency", None)
+    schema["properties"].pop("human_review_requested", None)
+    schema["properties"].pop("human_review_reason_code", None)
+    schema["properties"].pop("human_review_reason", None)
 
+    application_generated_fields = {
+        "policy_checks",
+        "evidence_sufficiency",
+        "human_review_requested",
+        "human_review_reason_code",
+        "human_review_reason",
+    }
     if "required" in schema:
         schema["required"] = [
             field
             for field in schema["required"]
-            if field not in {"policy_checks", "evidence_sufficiency"}
+            if field not in application_generated_fields
         ]
 
     return {
