@@ -1,0 +1,70 @@
+{
+  "schema_version": "1.0",
+  "evaluation_type": "fair_lending_guardrail_threshold_calibration",
+  "created_at": "2026-11-28T12:49:42.657666+00:00",
+  "source_fixture": "evals/underwriting/cases/fair_lending_guardrail_cases.json",
+  "guardrail": "scan_fair_lending_rationale",
+  "threshold_name": "FAIR_LENDING_NEGATION_WINDOW_CHARS",
+  "selection_method": "Sweep the committed candidate context windows. Weight a false accept (missed prohibited reference) 5x a false reject (unnecessary escalation), then select the smallest window among ties.",
+  "selected_threshold": 40,
+  "configured_threshold": 40,
+  "case_count": 20,
+  "selected_result": {
+    "window_chars": 40,
+    "case_count": 20,
+    "passed_cases": 20,
+    "false_accepts": 0,
+    "false_rejects": 0,
+    "weighted_error": 0,
+    "pass_rate": 1
+  },
+  "candidate_results": [
+    {
+      "window_chars": 16,
+      "case_count": 20,
+      "passed_cases": 16,
+      "false_accepts": 0,
+      "false_rejects": 4,
+      "weighted_error": 4,
+      "pass_rate": 0.8
+    },
+    {
+      "window_chars": 20,
+      "case_count": 20,
+      "passed_cases": 17,
+      "false_accepts": 0,
+      "false_rejects": 3,
+      "weighted_error": 3,
+      "pass_rate": 0.85
+    },
+    {
+      "window_chars": 40,
+      "case_count": 20,
+      "passed_cases": 20,
+      "false_accepts": 0,
+      "false_rejects": 0,
+      "weighted_error": 0,
+      "pass_rate": 1
+    },
+    {
+      "window_chars": 60,
+      "case_count": 20,
+      "passed_cases": 20,
+      "false_accepts": 0,
+      "false_rejects": 0,
+      "weighted_error": 0,
+      "pass_rate": 1
+    }
+  ],
+  "passed": true,
+  "interpretation": {
+    "scope": "Calibration of the lexical explicit-exclusion context window used by the deterministic fair-lending rationale scanner.",
+    "not_a_claim": "This does not establish semantic fairness, detect every paraphrased or indirect proxy, calibrate lending-policy thresholds, or validate credit-risk performance.",
+    "decision_boundary": "A detected protected-attribute/proxy reference remains a human-review concern; the LLM judge cannot override the deterministic guardrail."
+  },
+  "limitations": [
+    "The fixture is synthetic and intentionally small.",
+    "The scanner is lexical; it does not infer attributes or understand every context.",
+    "Matched-pair agreement and live fairness probes remain separate complementary evidence."
+  ]
+}
