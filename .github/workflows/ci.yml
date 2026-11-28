@@ -4,9 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches:
-      - main
-      - feat/m8-calibration-docker
+    branches: [main]
   workflow_dispatch:
 
 permissions:
