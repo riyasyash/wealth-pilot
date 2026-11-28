@@ -694,11 +694,18 @@ class UnderwritingAgent:
             + "<deterministic_policy_findings>\n"
             + json.dumps(policy_context, indent=2)
             + "\n</deterministic_policy_findings>\n\n"
-            + "The deterministic policy findings are application-generated "
-            "and authoritative. Do not modify, reinterpret, or contradict "
-            "their statuses, thresholds, or observed values. Explain their "
-            "implications. The application attaches authoritative findings "
-            "to the final response independently."
+            + "IMPORTANT EVIDENCE BOUNDARY: The deterministic policy findings "
+            "above are application-generated context, NOT tool executions. "
+            "Never cite their filenames, source paths, check IDs, or values "
+            "as tool evidence. They must never appear in the evidence list. "
+            "Only cite exact tool_call_id values and fields from successfully "
+            "executed tools shown in the later EVIDENCE REFERENCE MANIFEST. "
+            "If that manifest contains no successful tool executions, return "
+            "an empty evidence list. The application attaches authoritative "
+            "policy findings to the final response independently. "
+            "The policy findings are authoritative: do not modify, reinterpret, "
+            "or contradict their statuses, thresholds, or observed values. "
+            "Explain their implications without treating them as tool evidence."
         )
 
     @staticmethod
