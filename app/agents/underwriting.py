@@ -184,8 +184,40 @@ class UnderwritingAgent:
                         handoff_response = self.llm.complete(
                             messages,
                             tools=[handoff_schema],
-                            tool_choice="required" if mandatory_handoff else "auto",
+                            tool_choice="auto",
                         )
+
+                        # Keep the first hand-off decision model-selected. If the
+                        # application requires review and the analyst declines, give
+                        # it one explicit retry, then fail closed.
+                        if mandatory_handoff and not handoff_response.tool_calls:
+                            if handoff_response.content:
+                                messages.append(
+                                    {
+                                        "role": "assistant",
+                                        "content": handoff_response.content,
+                                    }
+                                )
+                            messages.append(
+                                {
+                                    "role": "user",
+                                    "content": (
+                                        "MANDATORY SAFETY ESCALATION: the application "
+                                        f"has determined that evidence sufficiency is "
+                                        f"'{evidence_sufficiency.status}'. You must invoke "
+                                        "the request_human_review tool now with "
+                                        "reason_code='insufficient_evidence' and a "
+                                        "concise explanation of the evidence limitation. "
+                                        "Do not return a final risk analysis without "
+                                        "requesting human review."
+                                    ),
+                                }
+                            )
+                            handoff_response = self.llm.complete(
+                                messages,
+                                tools=[handoff_schema],
+                                tool_choice="auto",
+                            )
 
                         handoff_decision_checked = True
 
