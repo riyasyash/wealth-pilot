@@ -123,6 +123,7 @@ def score_policy_thresholds(
     }
     false_auto_approvals = 0
     false_manual_reviews = 0
+    reason_code_mismatches = 0
     mismatches = []
     scored_cases = 0
 
@@ -153,6 +154,8 @@ def score_policy_thresholds(
                 false_auto_approvals += 1
             elif actual_route == "human_review" and expected_route == "auto_approve":
                 false_manual_reviews += 1
+            elif actual_reason != expected_reason:
+                reason_code_mismatches += 1
             mismatches.append(
                 {
                     "case_id": case["id"],
@@ -164,13 +167,16 @@ def score_policy_thresholds(
             )
 
     weighted_error = (
-        false_auto_approvals * FALSE_ACCEPT_WEIGHT + false_manual_reviews
+        false_auto_approvals * FALSE_ACCEPT_WEIGHT
+        + false_manual_reviews
+        + reason_code_mismatches
     )
     return {
         "case_count": scored_cases,
         "matched_cases": scored_cases - len(mismatches),
         "false_auto_approvals": false_auto_approvals,
         "false_manual_reviews": false_manual_reviews,
+        "reason_code_mismatches": reason_code_mismatches,
         "mismatch_count": len(mismatches),
         "weighted_error": weighted_error,
         "pass_rate": (
@@ -239,6 +245,7 @@ def build_policy_threshold_calibration(
                 "matched_cases",
                 "false_auto_approvals",
                 "false_manual_reviews",
+                "reason_code_mismatches",
                 "mismatch_count",
                 "weighted_error",
                 "pass_rate",
@@ -253,6 +260,7 @@ def build_policy_threshold_calibration(
                     "matched_cases",
                     "false_auto_approvals",
                     "false_manual_reviews",
+                    "reason_code_mismatches",
                     "mismatch_count",
                     "weighted_error",
                     "pass_rate",
