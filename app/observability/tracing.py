@@ -43,6 +43,11 @@ def tracing_enabled() -> bool:
     return bool(os.getenv("LANGFUSE_PUBLIC_KEY") and os.getenv("LANGFUSE_SECRET_KEY"))
 
 
+def trace_id_for_thread(thread_id: str) -> str:
+    """Return the deterministic Langfuse trace ID for an underwriting session."""
+    return Langfuse.create_trace_id(seed=thread_id)
+
+
 def flush_tracing() -> None:
     """Flush buffered Langfuse observations before a demo process exits."""
     if not tracing_enabled():
@@ -163,7 +168,7 @@ def underwriting_trace(
         yield None
         return
 
-    trace_id = Langfuse.create_trace_id(seed=thread_id)
+    trace_id = trace_id_for_thread(thread_id)
 
     attributes = {
         "session_id": pseudonymize(thread_id),

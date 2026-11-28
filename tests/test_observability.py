@@ -91,3 +91,21 @@ def test_flush_tracing_is_noop_when_disabled(monkeypatch):
     )
 
     tracing.flush_tracing()
+
+
+def test_trace_id_for_thread_uses_seeded_langfuse_id(monkeypatch):
+    calls = []
+
+    def fake_create_trace_id(*, seed):
+        calls.append(seed)
+        return "trace-id-for-test"
+
+    monkeypatch.setattr(
+        tracing.Langfuse,
+        "create_trace_id",
+        fake_create_trace_id,
+    )
+
+    assert tracing.trace_id_for_thread("session-001") == "trace-id-for-test"
+    assert calls == ["session-001"]
+
