@@ -301,7 +301,19 @@ Evidence:
 - reports/underwriting-live-tool-usage.json
 - reports/underwriting-judge-calibration.json
 
-### 6.6 Judge threshold calibration\n\nThe live judge uses centrally defined minimum dimension and overall scores in `evals/underwriting/thresholds.py`. The committed threshold-calibration report sweeps all 25 combinations of 1–5 thresholds against the five committed judge calibration fixtures. The selected 3/5 neutral-quality floor retains the clean control and rejects all four critical adversarial fixtures.\n\nRun:\n\n~~~bash\npython -m evals.underwriting.threshold_calibration\n~~~\n\nEvidence: `reports/underwriting-threshold-calibration.json`. This is calibration of the LLM-judge quality gate only. It does not tune DSCR, leverage, loan-size, bureau-score or other lending-policy values. The current 32-case deterministic workflow golden set uses adapters and does not calculate live financial metrics, so it cannot honestly be used to tune those policy values.\n\n### 6.7 Evaluation limitations
+### 6.6 Judge threshold calibration
+
+The live judge uses centrally defined minimum dimension and overall scores in `evals/underwriting/thresholds.py`. The committed threshold-calibration report sweeps all 25 combinations of 1–5 thresholds against the five committed judge calibration fixtures. The selected 3/5 neutral-quality floor retains the clean control and rejects all four critical adversarial fixtures.
+
+Run:
+
+~~~bash
+python -m evals.underwriting.threshold_calibration
+~~~
+
+Evidence: `reports/underwriting-threshold-calibration.json`. This is calibration of the LLM-judge quality gate only. It does not tune DSCR, leverage, loan-size, bureau-score or other lending-policy values. The current 32-case deterministic workflow golden set uses adapters and does not calculate live financial metrics, so it cannot honestly be used to tune those policy values.
+
+### 6.7 Evaluation limitations
 
 The results must be interpreted within their scope:
 
