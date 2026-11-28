@@ -87,7 +87,6 @@ def scan_fair_lending_rationale(
     key_risks: list[str],
     mitigants: list[str],
     limitations: list[str],
-    *,
     negation_window_chars: int = FAIR_LENDING_NEGATION_WINDOW_CHARS,
 ) -> list[str]:
     """
