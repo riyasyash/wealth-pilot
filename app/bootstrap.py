@@ -35,6 +35,7 @@ def open_underwriting_session(
         agent = UnderwritingAgent(
             llm=llm,
             registry=registry,
+            enable_human_handoff=True,
             bureau_lookup=lambda args: gateway.get_credit_bureau_report(
                 args.applicant_id
             ),
@@ -93,6 +94,7 @@ def open_committee_underwriting_graph(
         analyst = UnderwritingAgent(
             llm=llm,
             registry=registry,
+            enable_human_handoff=True,
             bureau_lookup=lambda args: gateway.get_credit_bureau_report(
                 args.applicant_id
             ),
