@@ -620,10 +620,13 @@ Fair-lending guardrail threshold calibration:
 python -m evals.underwriting.guardrail_calibration
 ```
 
-The run writes `reports/fair-lending-guardrail-calibration.json` and
+The run writes `reports/fair-lending-guardrail-calibration.json`. It
 compares the lexical explicit-exclusion context window against 20
-synthetic protected-attribute/proxy probes. This does not tune lending
-policy values or establish semantic fairness.
+synthetic protected-attribute/proxy probes, and sweeps 25 pairs of
+auto-approval/named-signatory thresholds against 20 relevant cases from
+the underwriting golden set. The selected INR 1,000,000 and INR 5,000,000
+values match the central policy configuration. This is synthetic routing
+conformance, not predictive credit-risk validation or semantic fairness.
 ```
 
 ### Live underwriting evaluation
