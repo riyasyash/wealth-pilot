@@ -66,6 +66,11 @@ def test_underwriting_request_prompt_uses_an_explicit_allowlist():
 
     agent = object.__new__(UnderwritingAgent)
     agent.policies = load_policy_bundle()
+    # This test bypasses __init__; supply the initialized agent's default
+    # required-tool configuration used by the prompt builder.
+    from app.agents.underwriting import DEFAULT_REQUIRED_TOOL_NAMES
+
+    agent.required_tool_names = set(DEFAULT_REQUIRED_TOOL_NAMES)
 
     prompt = agent._build_request_prompt(
         request,
