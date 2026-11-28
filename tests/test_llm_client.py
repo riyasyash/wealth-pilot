@@ -42,7 +42,7 @@ def test_llm_client_calls_litellm():
     mock.assert_called_once()
 
     call_kwargs = mock.call_args.kwargs
-    assert call_kwargs["model"] == "reflection/beem"
+    assert call_kwargs["model"] == "openai/reflection/beem"
     assert call_kwargs["temperature"] == 0
     assert call_kwargs["max_tokens"] == 500
 
@@ -310,3 +310,82 @@ def test_llm_client_rejects_empty_response_without_tool_calls():
     ):
         with pytest.raises(LLMClientError, match="empty or non-text content"):
             client.complete(messages=[{"role": "user", "content": "Hello"}])
+
+
+def test_direct_mode_routes_vercel_model_through_openai_compatible_adapter():
+    config = LLMConfig(
+        model="google/gemini-2.5-flash-lite",
+        api_key="vercel-test-key",
+        api_base="https://ai-gateway.vercel.sh/v1",
+        llm_mode="direct",
+    )
+    client = LLMClient(config)
+    fake_response = SimpleNamespace(
+        model="google/gemini-2.5-flash-lite",
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(content="Hello from Vercel"),
+                finish_reason="stop",
+            )
+        ],
+        usage=None,
+    )
+
+    with patch(
+        "app.core.llm.litellm.completion",
+        return_value=fake_response,
+    ) as mock:
+        result = client.complete([{"role": "user", "content": "Hello"}])
+
+    assert result.content == "Hello from Vercel"
+    kwargs = mock.call_args.kwargs
+    assert kwargs["model"] == "openai/google/gemini-2.5-flash-lite"
+    assert kwargs["api_base"] == "https://ai-gateway.vercel.sh/v1"
+    assert kwargs["api_key"] == "vercel-test-key"
+    assert kwargs["num_retries"] == 0
+
+
+def test_gateway_mode_routes_proxy_alias_through_openai_compatible_adapter():
+    config = LLMConfig(
+        model="wealthpilot-gemini",
+        api_key="proxy-test-key",
+        api_base="https://litellm.example.test/v1",
+        llm_mode="gateway",
+    )
+    client = LLMClient(config)
+    fake_response = SimpleNamespace(
+        model="wealthpilot-gemini",
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(content="Hello from proxy"),
+                finish_reason="stop",
+            )
+        ],
+        usage=None,
+    )
+
+    with patch(
+        "app.core.llm.litellm.completion",
+        return_value=fake_response,
+    ) as mock:
+        result = client.complete([{"role": "user", "content": "Hello"}])
+
+    assert result.content == "Hello from proxy"
+    kwargs = mock.call_args.kwargs
+    assert kwargs["model"] == "openai/wealthpilot-gemini"
+    assert kwargs["api_base"] == "https://litellm.example.test/v1"
+    assert kwargs["api_key"] == "proxy-test-key"
+
+
+def test_transient_http_statuses_are_retryable_but_client_errors_are_not():
+    from app.core.llm import is_transient_error
+
+    class ProviderError(Exception):
+        def __init__(self, status_code):
+            super().__init__("provider error")
+            self.status_code = status_code
+
+    assert is_transient_error(ProviderError(503))
+    assert is_transient_error(ProviderError(429))
+    assert not is_transient_error(ProviderError(401))
+    assert not is_transient_error(ProviderError(400))
