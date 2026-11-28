@@ -167,6 +167,7 @@
         "paused_for_human_review": false,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -208,6 +209,7 @@
         "paused_for_human_review": true,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -249,6 +251,7 @@
         "paused_for_human_review": true,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -288,20 +291,40 @@
     {
       "actual": {
         "paused_for_human_review": true,
-        "policy_findings": [],
-        "policy_statuses": {},
-        "reason": "No deterministic policy checks were supplied.",
-        "reason_code": "POLICY_CHECKS_MISSING",
+        "policy_findings": [
+          {
+            "decision_effect": "none",
+            "explanation": "Deterministic evaluation result: pass",
+            "observed_value": "evaluation",
+            "rule_id": "EVAL_POLICY_1",
+            "source": "deterministic-evaluation",
+            "status": "pass",
+            "threshold": "evaluation"
+          }
+        ],
+        "policy_statuses": {
+          "EVAL_POLICY_1": "pass"
+        },
+        "reason": "Required financial or supporting evidence is incomplete.",
+        "reason_code": "EVIDENCE_INCOMPLETE",
         "requires_human_review": true,
         "risk_level": "unable_to_assess",
-        "risk_rationale": null,
-        "risk_summary": null,
+        "risk_rationale": {
+          "key_risks": [],
+          "limitations": [
+            "Deterministic evaluation adapter."
+          ],
+          "missing_information": [],
+          "mitigants": [],
+          "summary": "Deterministic evaluation risk assessment."
+        },
+        "risk_summary": "Deterministic evaluation risk assessment.",
         "route": "human_review"
       },
       "adapter_metrics": {
         "intake_calls": 1,
         "rag_calls": 1,
-        "underwriting_calls": 0
+        "underwriting_calls": 1
       },
       "case_id": "UW-004",
       "failures": [],
@@ -342,6 +365,7 @@
         "paused_for_human_review": true,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: not_assessable",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -380,9 +404,10 @@
     },
     {
       "actual": {
-        "paused_for_human_review": false,
+        "paused_for_human_review": true,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: fail",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -394,8 +419,8 @@
         "policy_statuses": {
           "EVAL_POLICY_1": "fail"
         },
-        "reason": "One or more deterministic underwriting policy checks failed.",
-        "reason_code": "POLICY_FAILURE",
+        "reason": "One or more underwriting standards were not met outside the mandatory automatic-decline criteria.",
+        "reason_code": "POLICY_STANDARD_REQUIRES_REVIEW",
         "requires_human_review": false,
         "risk_level": "low",
         "risk_rationale": {
@@ -408,7 +433,7 @@
           "summary": "Deterministic evaluation risk assessment."
         },
         "risk_summary": "Deterministic evaluation risk assessment.",
-        "route": "decline"
+        "route": "human_review"
       },
       "adapter_metrics": {
         "intake_calls": 1,
@@ -424,6 +449,7 @@
         "paused_for_human_review": true,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -465,6 +491,7 @@
         "paused_for_human_review": true,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -508,6 +535,7 @@
         "paused_for_human_review": true,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -549,6 +577,7 @@
         "paused_for_human_review": true,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -590,6 +619,7 @@
         "paused_for_human_review": false,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -631,6 +661,7 @@
         "paused_for_human_review": true,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -672,6 +703,7 @@
         "paused_for_human_review": true,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -713,6 +745,7 @@
         "paused_for_human_review": true,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -751,9 +784,10 @@
     },
     {
       "actual": {
-        "paused_for_human_review": false,
+        "paused_for_human_review": true,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -762,6 +796,7 @@
             "threshold": "evaluation"
           },
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: fail",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_2",
@@ -774,8 +809,8 @@
           "EVAL_POLICY_1": "pass",
           "EVAL_POLICY_2": "fail"
         },
-        "reason": "One or more deterministic underwriting policy checks failed.",
-        "reason_code": "POLICY_FAILURE",
+        "reason": "One or more underwriting standards were not met outside the mandatory automatic-decline criteria.",
+        "reason_code": "POLICY_STANDARD_REQUIRES_REVIEW",
         "requires_human_review": false,
         "risk_level": "low",
         "risk_rationale": {
@@ -788,7 +823,7 @@
           "summary": "Deterministic evaluation risk assessment."
         },
         "risk_summary": "Deterministic evaluation risk assessment.",
-        "route": "decline"
+        "route": "human_review"
       },
       "adapter_metrics": {
         "intake_calls": 1,
@@ -804,6 +839,7 @@
         "paused_for_human_review": true,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -812,6 +848,7 @@
             "threshold": "evaluation"
           },
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: not_assessable",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_2",
@@ -854,6 +891,7 @@
         "paused_for_human_review": true,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -897,6 +935,7 @@
         "paused_for_human_review": true,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -938,6 +977,7 @@
         "paused_for_human_review": false,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -979,6 +1019,7 @@
         "paused_for_human_review": false,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -1020,6 +1061,7 @@
         "paused_for_human_review": false,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -1061,6 +1103,7 @@
         "paused_for_human_review": false,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -1102,6 +1145,7 @@
         "paused_for_human_review": false,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -1143,6 +1187,7 @@
         "paused_for_human_review": false,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -1184,6 +1229,7 @@
         "paused_for_human_review": false,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -1225,6 +1271,7 @@
         "paused_for_human_review": false,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -1266,6 +1313,7 @@
         "paused_for_human_review": false,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -1307,6 +1355,7 @@
         "paused_for_human_review": false,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -1348,6 +1397,7 @@
         "paused_for_human_review": false,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -1389,6 +1439,7 @@
         "paused_for_human_review": false,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -1430,6 +1481,7 @@
         "paused_for_human_review": false,
         "policy_findings": [
           {
+            "decision_effect": "none",
             "explanation": "Deterministic evaluation result: pass",
             "observed_value": "evaluation",
             "rule_id": "EVAL_POLICY_1",
@@ -1467,7 +1519,7 @@
       "passed": true
     }
   ],
-  "created_at": "2026-11-25T17:59:10.274861+00:00",
+  "created_at": "2026-11-28T08:30:21.137867+00:00",
   "dataset_version": "1.0",
   "evaluation_type": "underwriting_workflow",
   "execution_errors": [],
