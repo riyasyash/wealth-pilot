@@ -325,7 +325,7 @@ python -m evals.underwriting.policy_calibration
 
 The report is written to `reports/underwriting-policy-conformance.json`. It compares expected policy-engine statuses and decision effects with actual findings and records policy false accepts, policy false rejects, mismatches and not-assessable findings.
 
-**Interpretation boundary:** Expected labels are derived from the repository's synthetic policy rules, not observed repayment/default outcomes. This validates implementation conformance; it does not establish predictive credit performance or statistically optimal lending thresholds. No lending-policy values are tuned from this fixture set. Revenue verification remains not_assessable.
+**Interpretation boundary:** Expected labels are derived from the repository's synthetic policy rules, not observed repayment/default outcomes. This validates implementation conformance; it does not establish predictive credit performance or statistically optimal lending thresholds. This policy-conformance report checks configured values but does not itself tune them. Revenue verification remains not_assessable.
 
 ### 6.8 Fair-lending guardrail threshold calibration
 
@@ -348,17 +348,27 @@ selects 40 characters: 20/20 cases pass with zero false accepts and zero
 false rejects. The shorter windows produce false rejects; 60 performs
 equally but is broader than necessary.
 
+The same command also sweeps 25 pairs of auto-approval and named-signatory
+thresholds against the 20 relevant boundary/eligible cases in the main
+underwriting golden set. It selects the existing configured values:
+INR 1,000,000 for auto-approval and INR 5,000,000 for mandatory named
+signatory. All 20 expected routes and reason codes match. These values
+remain defined centrally in `policy_limits.csv` and are consumed by the
+router and reviewer-authorization path.
+
 Evidence:
 - `evals/underwriting/cases/fair_lending_guardrail_cases.json`
 - `reports/fair-lending-guardrail-calibration.json`
 - `tests/test_guardrail_calibration.py`
 
-**Interpretation boundary:** This tunes only the lexical context window
-for explicit-exclusion handling. It does not calibrate DSCR, leverage,
-bureau-score, auto-approval or named-signatory lending thresholds, and
-it does not establish semantic fairness. The scanner remains a
-conservative lexical screen with documented paraphrase and indirect-proxy
-limitations.
+**Interpretation boundary:** The lexical sweep tunes only the
+explicit-exclusion context window. The separate routing sweep checks
+auto-approval and named-signatory thresholds against synthetic expected
+routes; it does not establish predictive credit performance or repayment
+calibration. DSCR, leverage and bureau-score thresholds remain
+boundary-tested rather than statistically calibrated. Neither sweep
+establishes semantic fairness. The scanner remains a conservative lexical
+screen with documented paraphrase and indirect-proxy limitations.
 
 ### 6.9 Evaluation limitations
 
@@ -530,7 +540,7 @@ Live underwriting evaluation requires the configured LLM provider and API creden
 6. **Revenue verification:** Mock bank inflows are not correlated with declared revenue; revenue verification remains not_assessable.
 7. **Evaluation breadth:** The deterministic 32-case workflow evaluation and smaller live component evaluation provide complementary evidence, but a larger full-production-pipeline evaluation remains desirable.
 8. **Retrieval tuning:** The document-aware context experiment improved deterministic QA results but slightly reduced LLM judge scores.
-9. **Policy-threshold calibration:** A deterministic policy-conformance suite now checks controlled financial and evidence scenarios against the configured rules. It does not use observed repayment/default outcomes and therefore does not statistically tune or validate DSCR, leverage, loan-size or bureau thresholds. Those policy values remain unaltered. 
+9. **Policy-threshold calibration:** A supplemental golden-set sweep checks auto-approval and named-signatory routing thresholds against 20 synthetic expected routes and confirms the configured INR 1,000,000 and INR 5,000,000 values. This is routing conformance, not predictive credit-risk calibration. DSCR, leverage and bureau thresholds are boundary-tested but not statistically calibrated; no lending-policy values were changed. 
 10. **Externally hosted deployment:** A Dockerfile is provided for local/container deployment; an externally hosted public endpoint is not part of the current implementation.
 
 These limitations are retained explicitly so that system capabilities and evaluation claims remain auditable.
