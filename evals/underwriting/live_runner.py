@@ -17,7 +17,7 @@ from app.domain.models import Sector
 from app.domain.underwriting_models import UnderwritingRequest
 
 from app.tools.registry import ToolRegistry
-from evals.underwriting.judge import UnderwritingAnalysisJudge
+from evals.underwriting.judge import UnderwritingAnalysisJudge\nfrom evals.underwriting.thresholds import (\n    MIN_DIMENSION_SCORE,\n    MIN_OVERALL_SCORE,\n)
 
 logger = logging.getLogger(__name__)
 
