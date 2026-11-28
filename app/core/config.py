@@ -41,8 +41,11 @@ class LLMConfig:
         if not api_base:
             raise ValueError(
                 "LLM_API_BASE is required when LLM_MODE=gateway; "
-                "set it to your LiteLLM Proxy /v1 endpoint"
+                "set it to your LiteLLM Proxy root URL (without /v1)"
             )
+        if llm_mode == "gateway" and api_base.rstrip("/").endswith("/v1"):
+            # LiteLLM's SDK provider expects the proxy root, not its /v1 path.
+            api_base = api_base.rstrip("/")[:-3]
 
         return cls(
             model=model,
