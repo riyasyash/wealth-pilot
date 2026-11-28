@@ -10,6 +10,7 @@ from app.agents.underwriting import (
     UnderwritingAgent,
     UnderwritingAgentError,
     _merge_limitations,
+    _risk_analysis_response_format,
 )
 from app.core.llm import LLMResult, LLMToolCall
 from app.domain.models import Sector
@@ -355,6 +356,20 @@ def test_agent_prompt_does_not_include_proxy_attributes():
             )
             is None
         ), f"Forbidden attribute {forbidden!r} found in reviewer prompt"
+
+
+def test_handoff_metadata_is_application_generated_not_in_llm_schema():
+    schema = _risk_analysis_response_format()["json_schema"]["schema"]
+
+    for field in (
+        "policy_checks",
+        "evidence_sufficiency",
+        "human_review_requested",
+        "human_review_reason_code",
+        "human_review_reason",
+    ):
+        assert field not in schema["properties"]
+        assert field not in schema.get("required", [])
 
 
 def test_agent_can_select_human_handoff_tool():
