@@ -62,6 +62,7 @@ class UnderwritingGraphState(TypedDict, total=False):
         "unable_to_assess",
     ]
     requires_human_review: bool
+    compliance_guardrail_triggered: bool
 
     # Deterministic policy evaluation
     policy_checks: list[RuleEvaluation]

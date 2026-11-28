@@ -1,6 +1,7 @@
 from app.domain.committee_models import (
     CommitteeCritique,
     CommitteeRoutingDecision,
+    ComplianceReview,
 )
 
 DEFAULT_MAX_COMMITTEE_REVISIONS = 2
@@ -62,4 +63,39 @@ def decide_committee_route(
         reason_code=reason_code,
         revision_count=revision_count,
         max_revisions=max_revisions,
+    )
+
+
+def enforce_compliance_guardrail(
+    *,
+    routing: CommitteeRoutingDecision,
+    compliance_review: ComplianceReview,
+) -> CommitteeRoutingDecision:
+    """
+    Compliance findings take precedence over the LLM critic's verdict.
+
+    Any non-pass review, concern, or evidence gap blocks progression and
+    requires a human reviewer. The critic cannot override this decision.
+    """
+    if not isinstance(routing, CommitteeRoutingDecision):
+        raise TypeError("routing must be a validated CommitteeRoutingDecision")
+
+    if not isinstance(compliance_review, ComplianceReview):
+        raise TypeError("compliance_review must be a validated ComplianceReview")
+
+    blocked = (
+        compliance_review.status != "pass"
+        or bool(compliance_review.fair_lending_concerns)
+        or bool(compliance_review.policy_concerns)
+        or bool(compliance_review.evidence_gaps)
+    )
+
+    if not blocked:
+        return routing
+
+    return CommitteeRoutingDecision(
+        route="human_review",
+        reason_code="compliance_guardrail_triggered",
+        revision_count=routing.revision_count,
+        max_revisions=routing.max_revisions,
     )

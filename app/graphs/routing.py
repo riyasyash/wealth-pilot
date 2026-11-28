@@ -44,6 +44,7 @@ def decide_underwriting_route(state: Mapping) -> RoutingDecision:
 
     policy_checks: Sequence[RuleEvaluation | dict] = state.get("policy_checks", [])
 
+
     if not policy_checks:
         return RoutingDecision(
             route="human_review",
@@ -71,6 +72,16 @@ def decide_underwriting_route(state: Mapping) -> RoutingDecision:
                 "One or more mandatory automatic-decline conditions "
                 "were met. Human sign-off is required before the "
                 "decline is finalized."
+            ),
+        )
+
+    if state.get("compliance_guardrail_triggered", False):
+        return RoutingDecision(
+            route="human_review",
+            reason_code="COMPLIANCE_GUARDRAIL_TRIGGERED",
+            reason=(
+                "The fair-lending compliance guardrail identified a concern "
+                "or could not establish compliance. Human review is mandatory."
             ),
         )
 
