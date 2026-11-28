@@ -483,7 +483,8 @@ Live underwriting evaluation requires the configured LLM provider and API creden
 6. **Revenue verification:** Mock bank inflows are not correlated with declared revenue; revenue verification remains not_assessable.
 7. **Evaluation breadth:** The deterministic 32-case workflow evaluation and smaller live component evaluation provide complementary evidence, but a larger full-production-pipeline evaluation remains desirable.
 8. **Retrieval tuning:** The document-aware context experiment improved deterministic QA results but slightly reduced LLM judge scores.
-9. **Policy-threshold tuning:** Policy values are centralized in the policy bundle and applied consistently, but the current deterministic workflow golden set uses adapters and does not calculate live financial metrics. It therefore cannot honestly be used to tune DSCR, leverage, loan-size or bureau thresholds. These values have not been changed merely to improve golden-set scores.\n10. **Externally hosted deployment:** A Dockerfile is provided for local/container deployment; an externally hosted public endpoint is not part of the current implementation.
+9. **Policy-threshold tuning:** Policy values are centralized in the policy bundle and applied consistently, but the current deterministic workflow golden set uses adapters and does not calculate live financial metrics. It therefore cannot honestly be used to tune DSCR, leverage, loan-size or bureau thresholds. These values have not been changed merely to improve golden-set scores. 
+10. **Externally hosted deployment:** A Dockerfile is provided for local/container deployment; an externally hosted public endpoint is not part of the current implementation.
 
 These limitations are retained explicitly so that system capabilities and evaluation claims remain auditable.
 
