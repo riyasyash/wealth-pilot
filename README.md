@@ -345,9 +345,10 @@ import or call the OpenAI Python SDK directly.
 - `LLM_MODE=direct`: call Vercel AI Gateway. Keep the Vercel endpoint and key,
   and set `LLM_MODEL` to a Vercel model ID such as
   `google/gemini-2.5-flash-lite`.
-- `LLM_MODE=gateway`: call your LiteLLM Proxy. Set `LLM_API_BASE` to the
-  proxy root URL (for example, `http://localhost:4000`, without `/v1`), `LLM_API_KEY` to its proxy key, and
-  `LLM_MODEL` to a model alias configured on that proxy.
+- `LLM_MODE=gateway`: call your LiteLLM Proxy using LiteLLM SDK's
+  `use_litellm_proxy` routing. Set `LLM_API_BASE` to the proxy root URL
+  (for example, `http://localhost:4000`, without `/v1`), `LLM_API_KEY` to
+  its proxy key, and `LLM_MODEL` to a model alias configured on that proxy.
 
 Switching modes changes the endpoint and credentials, not the application
 adapter or agent code.
