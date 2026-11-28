@@ -370,7 +370,7 @@ WEALTHPILOT_QDRANT_PATH=data/wealthpilot/runtime/qdrant
 WEALTHPILOT_API_OWNER_ID=wealthpilot-api
 ```
 
-`LLM_MODEL` is required. The remaining LLM and observability settings depend on the selected provider and integrations.
+`LLM_MODEL` defaults to `google/gemini-2.5-flash-lite` in direct mode and is required in gateway mode. `LLM_API_KEY` must contain the credential for the selected endpoint. The remaining LLM and observability settings depend on the selected provider and integrations.
 
 Set `LLM_TLS_COMPAT_MODE=true` only when a TLS-inspecting network causes the default HTTPS transport to fail. This opts LiteLLM into the operating-system trust store and a shared HTTPX client with certificate verification enabled, TLS 1.2 or newer, and HTTP/1.1. Its timeout follows `LLM_TIMEOUT`. The default is `false`.
 
