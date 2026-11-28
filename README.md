@@ -598,8 +598,15 @@ The default output path is:
 
 `reports/underwriting-live-evaluation.json`
 
-This evaluation requires a working LLM provider configuration and may incur provider usage costs.\n\nCalibrate the live judge acceptance thresholds against the committed clean and adversarial calibration fixtures:\n\n```bash\npython -m evals.underwriting.threshold_calibration\n```\n\nThe sweep report is written to `reports/underwriting-threshold-calibration.json`. It calibrates the LLM-judge quality gate; it does not change lending-policy values.
+This evaluation requires a working LLM provider configuration and may incur provider usage costs.
 
+Calibrate the live judge acceptance thresholds against the committed clean and adversarial calibration fixtures:
+
+```bash
+python -m evals.underwriting.threshold_calibration
+```
+
+The sweep report is written to `reports/underwriting-threshold-calibration.json`. It calibrates the LLM-judge quality gate; it does not change lending-policy values.
 ### Automated tests
 
 Run the complete test suite:
