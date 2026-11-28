@@ -357,13 +357,13 @@ class LLMClient:
 
             if schema:
                 json_schema["schema"] = normalize_json_schema(schema)
-        # Both configured endpoints (Vercel AI Gateway and LiteLLM Proxy)
-        # expose the OpenAI-compatible Chat Completions API. Force LiteLLM's
-        # OpenAI-compatible adapter so provider prefixes in model IDs (e.g.
-        # google/gemini-...) are passed through as gateway model names rather
-        # than selecting a native provider and bypassing api_base.
+        # Vercel exposes an OpenAI-compatible endpoint. LiteLLM Proxy has
+        # its own SDK provider route and expects the litellm_proxy/ prefix.
         model = self.config.model
-        if not model.startswith("openai/"):
+        if self.config.llm_mode == "gateway":
+            if not model.startswith("litellm_proxy/"):
+                model = f"litellm_proxy/{model}"
+        elif not model.startswith("openai/"):
             model = f"openai/{model}"
         kwargs = {
             "model": model,
