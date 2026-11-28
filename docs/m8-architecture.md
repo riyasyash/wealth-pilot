@@ -405,7 +405,17 @@ To index both Markdown and PDF sources:
 python -m scripts.index_corpus --formats markdown pdf
 ~~~
 
-### 9.4 Start the API
+### 9.4 Container deployment
+
+The repository includes a Dockerfile and a first-start entrypoint. The entrypoint creates the Qdrant policy index when the persistent store is empty, then starts the FastAPI service. Mount the runtime directory as a persistent volume so the Qdrant index, working memory and LangGraph checkpoints survive container replacement.
+
+~~~bash
+docker build -t wealth-pilot:local .
+docker volume create wealthpilot-runtime
+docker run --rm --name wealth-pilot --env-file .env -p 8000:8000 -v wealthpilot-runtime:/app/data/wealthpilot/runtime wealth-pilot:local
+~~~
+
+### 9.5 Start the API without Docker
 
 ~~~bash
 uvicorn app.api.main:app --host 0.0.0.0 --port 8000
@@ -419,7 +429,7 @@ uvicorn app.api.main:app --host 0.0.0.0 --port 8000
 
 The health endpoint reports a degraded state with HTTP 503 when required runtime initialization is unavailable.
 
-### 9.5 Run automated tests
+### 9.6 Run automated tests
 
 ~~~bash
 pytest -q
@@ -429,7 +439,7 @@ The repository includes tests for intake and schema validation, financial tools,
 
 GitHub Actions runs the Python test suite on pull requests and pushes to main.
 
-### 9.6 Run evaluation suites
+### 9.7 Run evaluation suites
 
 Underwriting golden-set evaluation:
 
@@ -461,7 +471,7 @@ Live underwriting evaluation requires the configured LLM provider and API creden
 6. **Revenue verification:** Mock bank inflows are not correlated with declared revenue; revenue verification remains not_assessable.
 7. **Evaluation breadth:** The deterministic 32-case workflow evaluation and smaller live component evaluation provide complementary evidence, but a larger full-production-pipeline evaluation remains desirable.
 8. **Retrieval tuning:** The document-aware context experiment improved deterministic QA results but slightly reduced LLM judge scores.
-9. **Deployment packaging:** The repository provides a FastAPI service and reproducible Python setup; a Docker image and externally hosted deployment are not part of the current implementation.
+9. **Externally hosted deployment:** A Dockerfile is provided for local/container deployment; an externally hosted public endpoint is not part of the current implementation.
 
 These limitations are retained explicitly so that system capabilities and evaluation claims remain auditable.
 
