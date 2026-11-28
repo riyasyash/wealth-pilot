@@ -82,6 +82,14 @@ def inspect_trace(observations: list[dict[str, Any]]) -> dict[str, Any]:
         row for row in spans
         if str(value(row, "name", default="")).startswith("node.")
     ]
+    parented_node_spans = [
+        row for row in node_spans
+        if value(row, "parentObservationId", "parent_observation_id")
+    ]
+    parented_generations = [
+        row for row in generations
+        if value(row, "parentObservationId", "parent_observation_id")
+    ]
     tool_spans = [
         row for row in observations
         if str(value(row, "type", default="")).upper() == "TOOL"
@@ -153,6 +161,8 @@ def inspect_trace(observations: list[dict[str, Any]]) -> dict[str, Any]:
         "spans": {
             "total": len(spans),
             "node_spans": len(node_spans),
+            "parented_node_spans": len(parented_node_spans),
+            "parented_generations": len(parented_generations),
             "tool_or_mcp_spans": len(tool_spans),
             "node_names": sorted({
                 str(value(row, "name")) for row in node_spans
@@ -234,7 +244,8 @@ def main() -> int:
 
     report["checks"] = {
         "trace_root_found": root["found"],
-        "nested_node_spans_found": s["node_spans"] > 0,
+        "nested_node_spans_found": s["parented_node_spans"] > 0,
+        "nested_llm_generations_found": s["parented_generations"] > 0,
         "llm_generations_found": g["count"] > 0,
         "generation_model_names_present": g["all_have_model"],
         "input_and_output_token_usage_present": (
