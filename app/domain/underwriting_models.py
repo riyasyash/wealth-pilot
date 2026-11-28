@@ -93,6 +93,37 @@ class EvidenceItem(BaseModel):
     finding: str = Field(min_length=1)
 
 
+class HumanReviewHandoffInput(BaseModel):
+    """Structured request for the workflow to pause for authorised human review."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason_code: Literal[
+        "borderline_risk",
+        "insufficient_evidence",
+        "policy_uncertainty",
+        "compliance_concern",
+        "analyst_uncertainty",
+    ]
+    reason: str = Field(min_length=5, max_length=500)
+
+
+class HumanReviewHandoff(BaseModel):
+    """Tool result consumed by the graph; this is not an approval or decline."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    requested: Literal[True] = True
+    reason_code: Literal[
+        "borderline_risk",
+        "insufficient_evidence",
+        "policy_uncertainty",
+        "compliance_concern",
+        "analyst_uncertainty",
+    ]
+    reason: str = Field(min_length=5, max_length=500)
+
+
 class RiskAnalysis(BaseModel):
     """Evidence-backed risk assessment. Not a lending decision."""
 
@@ -116,6 +147,9 @@ class RiskAnalysis(BaseModel):
     limitations: list[str] = Field(default_factory=list)
     policy_checks: list[RuleEvaluation] = Field(default_factory=list)
     evidence_sufficiency: EvidenceSufficiency | None = None
+    human_review_requested: bool = False
+    human_review_reason_code: str | None = None
+    human_review_reason: str | None = None
 
 
 class HumanReviewDecision(BaseModel):
