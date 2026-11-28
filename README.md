@@ -169,7 +169,7 @@ The workflow separates analysis from decision authority.
 For additional implementation details, see:
 
 - [M5 — LangGraph Underwriting Architecture](docs/m5-architecture.md)
-- [M6 — Multi-Agent Underwriting Committee and MCP Architecture](docs/m6-architecture.md)
+- [M6 — Multi-Agent Underwriting Committee and MCP Architecture](docs/m6-architecture.md)\n- [M8 — Evaluation, Guardrails and Deployment Architecture](docs/m8-architecture.md)
 
 ---
 
@@ -238,9 +238,9 @@ The committed manifest describes:
 
 | Dataset | Records |
 |---|---:|
-| Applicants | 350 |
-| Credit bureau reports | 350 |
-| Bank statements | 1,200 |
+| Applicants | 351 |
+| Credit bureau reports | 351 |
+| Bank statements | 1,218 |
 | Past decisions | 220 |
 | Loan applications | 350 |
 | Underwriting reference records | 350 |
