@@ -231,8 +231,9 @@ def build_policy_threshold_calibration(
         "source_fixture": "evals/underwriting/cases/golden_cases.json",
         "selection_method": (
             "Sweep 25 pairs of candidate auto-approval and named-signatory thresholds. "
-            f"Weight a false auto-approval {FALSE_ACCEPT_WEIGHT}x a false manual review; "
-            "break ties by proximity to the centrally configured policy values."
+            f"Weight a false auto-approval {FALSE_ACCEPT_WEIGHT}x a false manual review, "
+            "and a reason-code mismatch 1x; break ties by proximity to the centrally "
+            "configured policy values."
         ),
         "configured_thresholds": configured_thresholds,
         "selected_thresholds": selected_thresholds,
