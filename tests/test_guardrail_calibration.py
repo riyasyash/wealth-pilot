@@ -36,3 +36,20 @@ def test_calibration_exposes_false_reject_tradeoff_for_short_windows():
         for window, result in by_window.items()
         if result["weighted_error"] == 0
     )
+
+def test_committed_guardrail_calibration_report_matches_recomputed_results(tmp_path):
+    import json
+    from pathlib import Path
+
+    report_path = (
+        Path(__file__).resolve().parents[1]
+        / "reports"
+        / "fair-lending-guardrail-calibration.json"
+    )
+    committed = json.loads(report_path.read_text(encoding="utf-8"))
+    recomputed = build_calibration_report(load_cases())
+
+    assert committed["selected_threshold"] == recomputed["selected_threshold"]
+    assert committed["selected_result"] == recomputed["selected_result"]
+    assert committed["candidate_results"] == recomputed["candidate_results"]
+    assert committed["passed"] is True
