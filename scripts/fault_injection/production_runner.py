@@ -3,6 +3,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Callable
+from types import SimpleNamespace
 
 import litellm
 
@@ -123,32 +124,34 @@ def run_policy(scenario: Scenario, *, hardened: bool) -> dict[str, Any]:
         if provider_calls <= (scenario.failures_before_success or 0):
             raise _transient_error()
 
-        return {
-            "model": "test-model",
-            "usage": {"prompt_tokens": 10, "completion_tokens": 5},
-            "_hidden_params": {"response_cost": 0.001},
-            "choices": [
-                {
-                    "message": {
-                        "content": "Deterministic test response",
-                        "tool_calls": None,
-                    },
-                    "finish_reason": "stop",
-                }
+        return SimpleNamespace(
+            model="test-model",
+            usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5),
+            _hidden_params={"response_cost": 0.001},
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content="Deterministic test response",
+                        tool_calls=None,
+                    ),
+                    finish_reason="stop",
+                )
             ],
-        }
+        )
 
     original_completion = llm_module.litellm.completion
     original_observation = llm_module.start_observation
     original_metric = llm_module.record_llm_metric
-    original_sleep = client._call_provider.retry.sleep
+    original_call_provider = client._call_provider
+    retry_controller = original_call_provider.retry
+    original_sleep = retry_controller.sleep
 
     llm_module.litellm.completion = fake_provider
     llm_module.start_observation = fake_observation
     llm_module.record_llm_metric = lambda **event: metric_events.append(event)
 
     if hardened:
-        client._call_provider.retry.sleep = lambda _: None
+        retry_controller.sleep = lambda _: None
     else:
         client.circuit_breaker = NoOpCircuitBreaker()
         client._call_provider = lambda **kwargs: llm_module.litellm.completion(**kwargs)
@@ -205,7 +208,8 @@ def run_policy(scenario: Scenario, *, hardened: bool) -> dict[str, Any]:
         llm_module.litellm.completion = original_completion
         llm_module.start_observation = original_observation
         llm_module.record_llm_metric = original_metric
-        client._call_provider.retry.sleep = original_sleep
+        retry_controller.sleep = original_sleep
+        client._call_provider = original_call_provider
 
 
 def run_scenario(scenario: Scenario) -> dict[str, Any]:
