@@ -647,6 +647,18 @@ python -m evals.underwriting.threshold_calibration
 
 The sweep report is written to `reports/underwriting-threshold-calibration.json`. It calibrates the LLM-judge quality gate; it does not change lending-policy values.
 
+### Deterministic underwriting policy conformance
+
+The policy conformance suite runs controlled scenarios through the deterministic financial rules engine. It covers policy pass/fail outcomes, decision effects, missing evidence and threshold boundaries. Its expected labels are derived from the configured synthetic policy; they are not observed repayment/default outcomes.
+
+Run:
+
+```bash
+python -m evals.underwriting.policy_calibration
+```
+
+The report is written to `reports/underwriting-policy-conformance.json`. It records case-level findings, policy false-accept/false-reject counts and unassessable evidence. This is policy conformance evidence, not predictive credit-risk validation or statistical tuning of lending thresholds.
+
 ### Automated tests
 
 Run the complete test suite:
