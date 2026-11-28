@@ -301,3 +301,64 @@ def test_concurrent_requests_keep_retry_attempt_counts_isolated(monkeypatch):
 
     assert metrics_by_thread["llm-test_0"]["attempts"] == 2
     assert metrics_by_thread["llm-test_1"]["attempts"] == 3
+
+
+def make_fallback_client():
+    client = LLMClient(
+        LLMConfig(model="primary-model", fallback_model="secondary-model")
+    )
+    client._call_provider.retry.sleep = lambda _: None
+    client._fallback_client._call_provider.retry.sleep = lambda _: None
+    return client
+
+
+def test_llm_fallback_used_when_primary_fails_transiently(monkeypatch):
+    client = make_fallback_client()
+    install_observability_fakes(monkeypatch)
+    models = []
+    metrics = []
+
+    def fake_provider(**kwargs):
+        models.append(kwargs["model"])
+        if kwargs["model"] == "primary-model":
+            raise make_transient_error()
+        return make_response()
+
+    monkeypatch.setattr("app.core.llm.litellm.completion", fake_provider)
+    monkeypatch.setattr(
+        "app.core.llm.record_llm_metric", lambda **kw: metrics.append(kw)
+    )
+
+    result = client.complete(messages=[{"role": "user", "content": "x"}])
+
+    assert result.used_fallback is True
+    assert models[-1] == "secondary-model"
+    assert metrics[-1]["fallback_used"] is True
+    assert metrics[-1]["success"] is True
+
+
+def test_llm_fallback_not_used_for_permanent_errors(monkeypatch):
+    client = make_fallback_client()
+    install_observability_fakes(monkeypatch)
+    models = []
+
+    def fake_provider(**kwargs):
+        models.append(kwargs["model"])
+        raise ValueError("bad request")
+
+    monkeypatch.setattr("app.core.llm.litellm.completion", fake_provider)
+
+    with pytest.raises(LLMClientError):
+        client.complete(messages=[{"role": "user", "content": "x"}])
+
+    assert models == ["primary-model"]
+
+
+def test_llm_no_fallback_flag_on_primary_success(monkeypatch):
+    client = make_fallback_client()
+    install_observability_fakes(monkeypatch)
+    monkeypatch.setattr(
+        "app.core.llm.litellm.completion", lambda **kw: make_response()
+    )
+    result = client.complete(messages=[{"role": "user", "content": "x"}])
+    assert result.used_fallback is False

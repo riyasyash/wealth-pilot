@@ -36,18 +36,20 @@ from app.services.reviewer_authorization import (  # noqa: E402
 )
 
 
-def build_dependencies():
+def build_dependencies(risk_level: str = "medium"):
     """Build fresh service instances for this process."""
 
     intake = FakeIntakeAgent()
     rag = FakeDocumentRAG()
-    session = FakeUnderwritingSession(risk_level="medium")
+    session = FakeUnderwritingSession(risk_level=risk_level)
 
     return intake, rag, session
 
 
-def start_review(database_path: str, thread_id: str) -> dict:
-    intake, rag, session = build_dependencies()
+def start_review(
+    database_path: str, thread_id: str, risk_level: str = "medium"
+) -> dict:
+    intake, rag, session = build_dependencies(risk_level)
 
     state = {
         **graph_input(),
@@ -67,6 +69,7 @@ def start_review(database_path: str, thread_id: str) -> dict:
 
         return {
             "paused": "__interrupt__" in result,
+            "terminal_status": result.get("terminal_status"),
             "next": list(snapshot.next),
             "application_id": snapshot.values["application_id"],
             "intake_calls": len(intake.calls),
@@ -75,7 +78,9 @@ def start_review(database_path: str, thread_id: str) -> dict:
         }
 
 
-def resume_review(database_path: str, thread_id: str) -> dict:
+def resume_review(
+    database_path: str, thread_id: str, decision: str = "approve"
+) -> dict:
     # These are deliberately new instances. They have no in-memory
     # knowledge of Process A's execution.
     intake, rag, session = build_dependencies()
@@ -99,7 +104,7 @@ def resume_review(database_path: str, thread_id: str) -> dict:
             graph,
             thread_id=thread_id,
             decision={
-                "decision": "approve",
+                "decision": decision,
                 "reason": (
                     "Reviewed the persisted financial evidence and "
                     "underwriting risk assessment."
@@ -126,18 +131,21 @@ def resume_review(database_path: str, thread_id: str) -> dict:
 
 
 def main():
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         raise SystemExit(
             "Usage: checkpoint_process_worker.py "
-            "<start|resume> <database_path> <thread_id>"
+            "<start|resume> <database_path> <thread_id> [approve|reject]"
         )
 
-    action, database_path, thread_id = sys.argv[1:]
+    action, database_path, thread_id = sys.argv[1:4]
+    decision = sys.argv[4] if len(sys.argv) == 5 else "approve"
 
     if action == "start":
         output = start_review(database_path, thread_id)
+    elif action == "start_low_risk":
+        output = start_review(database_path, thread_id, "low")
     elif action == "resume":
-        output = resume_review(database_path, thread_id)
+        output = resume_review(database_path, thread_id, decision)
     else:
         raise SystemExit(f"Unsupported action: {action}")
 

@@ -119,7 +119,9 @@ def start_review(database_path: str, thread_id: str) -> dict:
         }
 
 
-def resume_review(database_path: str, thread_id: str) -> dict:
+def resume_review(
+    database_path: str, thread_id: str, decision: str = "approve"
+) -> dict:
     # These are fresh dependencies. Process B has no in-memory state
     # from Process A.
     dependencies = build_dependencies()
@@ -139,7 +141,7 @@ def resume_review(database_path: str, thread_id: str) -> dict:
             graph,
             thread_id=thread_id,
             decision={
-                "decision": "approve",
+                "decision": decision,
                 "reason": (
                     "Reviewed the persisted committee assessment, "
                     "risk review, compliance review and supporting evidence."
@@ -164,18 +166,19 @@ def resume_review(database_path: str, thread_id: str) -> dict:
 
 
 def main():
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         raise SystemExit(
             "Usage: committee_checkpoint_process_worker.py "
-            "<start|resume> <database_path> <thread_id>"
+            "<start|resume> <database_path> <thread_id> [approve|reject]"
         )
 
-    action, database_path, thread_id = sys.argv[1:]
+    action, database_path, thread_id = sys.argv[1:4]
+    decision = sys.argv[4] if len(sys.argv) == 5 else "approve"
 
     if action == "start":
         output = start_review(database_path, thread_id)
     elif action == "resume":
-        output = resume_review(database_path, thread_id)
+        output = resume_review(database_path, thread_id, decision)
     else:
         raise SystemExit(f"Unsupported action: {action}")
 

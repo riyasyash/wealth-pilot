@@ -19,6 +19,7 @@ class Scenario:
     logical_requests: int
     failure_mode: str
     failures_before_success: int | None = None
+    fallback_model: str | None = None
 
 
 SCENARIOS = (
@@ -41,6 +42,16 @@ SCENARIOS = (
         logical_requests=5,
         failure_mode="transient_then_success",
         failures_before_success=9,
+    ),
+    Scenario(
+        name="provider_fallback",
+        description=(
+            "Primary model is persistently unavailable; hardened policy fails "
+            "over to a configured secondary model and flags used_fallback."
+        ),
+        logical_requests=5,
+        failure_mode="primary_down",
+        fallback_model="fallback-model",
     ),
     Scenario(
         name="permanent_error",
@@ -103,6 +114,7 @@ def run_policy(scenario: Scenario, *, hardened: bool) -> dict[str, Any]:
             temperature=0,
             max_tokens=128,
             timeout=5,
+            fallback_model=scenario.fallback_model if hardened else None,
         )
     )
     clock = FakeClock()
@@ -117,6 +129,11 @@ def run_policy(scenario: Scenario, *, hardened: bool) -> dict[str, Any]:
 
         if scenario.failure_mode == "permanent":
             raise ValueError("Injected permanent provider error")
+
+        if scenario.failure_mode == "primary_down" and (
+            kwargs.get("model") == "test-model"
+        ):
+            raise _transient_error()
 
         if scenario.failure_mode == "persistent_transient":
             raise _transient_error()
@@ -150,8 +167,15 @@ def run_policy(scenario: Scenario, *, hardened: bool) -> dict[str, Any]:
     llm_module.start_observation = fake_observation
     llm_module.record_llm_metric = lambda **event: metric_events.append(event)
 
+    fallback_retry = (
+        client._fallback_client._call_provider.retry
+        if client._fallback_client
+        else None
+    )
     if hardened:
         retry_controller.sleep = lambda _: None
+        if fallback_retry is not None:
+            fallback_retry.sleep = lambda _: None
     else:
         client.circuit_breaker = NoOpCircuitBreaker()
         client._call_provider = lambda **kwargs: llm_module.litellm.completion(**kwargs)
@@ -201,6 +225,9 @@ def run_policy(scenario: Scenario, *, hardened: bool) -> dict[str, Any]:
             "provider_attempts": provider_calls,
             "retries": retries,
             "circuit_breaker_rejections": rejections,
+            "fallback_used_count": sum(
+                bool(event.get("fallback_used")) for event in metric_events
+            ),
             "final_circuit_state": final_state,
             "error_types": errors,
         }
@@ -228,13 +255,13 @@ def run_all_scenarios() -> dict[str, Any]:
             "max_attempts": 3,
             "failure_threshold": 3,
             "recovery_timeout_seconds": 30.0,
-            "llm_provider_fallback_implemented": False,
+            "llm_provider_fallback_implemented": True,
             "live_provider_calls": False,
             "latency_measurements_included": False,
             "limitations": [
                 "Provider responses and failures are deterministic fakes.",
                 "No live provider latency or availability is measured.",
-                "LLM provider fallback is not implemented by this harness.",
+                "Fallback scenario uses a fake secondary model, not a live one.",
             ],
         },
         "scenarios": [run_scenario(scenario) for scenario in SCENARIOS],

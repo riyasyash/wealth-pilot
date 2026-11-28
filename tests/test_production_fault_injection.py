@@ -1,4 +1,4 @@
-from scripts.fault_injection.production_runner import run_all_scenarios
+from scripts.fault_injection.production_runner import SCENARIOS, run_all_scenarios, run_policy
 
 
 def test_transient_recovery_uses_production_retries():
@@ -61,7 +61,7 @@ def test_report_discloses_mock_provider_and_missing_latency_measurements():
 
     assert report["harness"]["live_provider_calls"] is False
     assert report["harness"]["latency_measurements_included"] is False
-    assert report["harness"]["llm_provider_fallback_implemented"] is False
+    assert report["harness"]["llm_provider_fallback_implemented"] is True
 
 
 def test_baseline_disables_retries_and_circuit_breaking():
@@ -72,3 +72,13 @@ def test_baseline_disables_retries_and_circuit_breaking():
         assert baseline["retries"] == 0
         assert baseline["circuit_breaker_rejections"] == 0
         assert baseline["final_circuit_state"] == "disabled"
+
+
+def test_fallback_scenario_recovers_all_requests_and_flags_usage():
+    scenario = next(s for s in SCENARIOS if s.name == "provider_fallback")
+    baseline = run_policy(scenario, hardened=False)
+    hardened = run_policy(scenario, hardened=True)
+
+    assert baseline["success_rate"] == 0.0
+    assert hardened["success_rate"] == 1.0
+    assert hardened["fallback_used_count"] == scenario.logical_requests

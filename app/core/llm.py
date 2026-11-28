@@ -3,7 +3,7 @@ import logging
 import time
 from contextvars import ContextVar
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from app.core.config import LLMConfig
@@ -47,6 +47,7 @@ def record_llm_metric(
     cost_usd: float | None = None,
     cost_source: str = "unavailable",
     circuit_breaker_rejected: bool = False,
+    fallback_used: bool = False,
 ) -> None:
     """Record safe, aggregated LLM metrics without affecting the request."""
     try:
@@ -63,7 +64,7 @@ def record_llm_metric(
             output_tokens=output_tokens,
             cost_usd=cost_usd,
             circuit_breaker_rejected=circuit_breaker_rejected,
-            fallback_used=False,
+            fallback_used=fallback_used,
             cost_source=cost_source,
         )
     except Exception as exc:
@@ -217,6 +218,7 @@ class LLMResult:
     cost_usd: float | None = None
     tool_calls: tuple[LLMToolCall, ...] = ()
     reasoning_content: Any | None = None
+    used_fallback: bool = False
 
 
 def _read_field(value: Any, field: str, default=None):
@@ -265,8 +267,21 @@ def _parse_tool_calls(message: Any) -> tuple[LLMToolCall, ...]:
 
 
 class LLMClient:
-    def __init__(self, config: LLMConfig):
+    def __init__(self, config: LLMConfig, *, is_fallback: bool = False):
         self.config = config
+        self.is_fallback = is_fallback
+        self._fallback_client: "LLMClient | None" = None
+        if not is_fallback and config.fallback_model:
+            self._fallback_client = LLMClient(
+                replace(
+                    config,
+                    model=config.fallback_model,
+                    fallback_model=None,
+                    api_key=config.fallback_api_key or config.api_key,
+                    api_base=config.fallback_api_base or config.api_base,
+                ),
+                is_fallback=True,
+            )
         self.circuit_breaker = CircuitBreaker(
             failure_threshold=3,
             recovery_timeout=30.0,
@@ -288,6 +303,34 @@ class LLMClient:
         return litellm.completion(**kwargs)
 
     def complete(
+        self,
+        messages: list[dict[str, Any]],
+        response_format: Any | None = None,
+        tools: list[dict] | None = None,
+        tool_choice: str | dict | None = None,
+    ) -> LLMResult:
+        """Call the primary model; on a transient/breaker failure use the
+        configured secondary model and flag the result with used_fallback."""
+        try:
+            return self._complete_once(messages, response_format, tools, tool_choice)
+        except LLMClientError as exc:
+            fallback = self._fallback_client
+            if fallback is None or not (
+                exc.retryable or exc.provider_error_type == "CircuitBreakerOpenError"
+            ):
+                raise
+            logger.warning(
+                "LLM fallback engaged: primary=%s fallback=%s error_type=%s",
+                self.config.model,
+                fallback.config.model,
+                exc.provider_error_type,
+            )
+            result = fallback._complete_once(
+                messages, response_format, tools, tool_choice
+            )
+            return replace(result, used_fallback=True)
+
+    def _complete_once(
         self,
         messages: list[dict[str, Any]],
         response_format: Any | None = None,
@@ -375,7 +418,7 @@ class LLMClient:
                     "llm_client": "litellm_sdk",
                     "llm_mode": self.config.llm_mode,
                     "retry_count": 0,
-                    "fallback_used": False,
+                    "fallback_used": self.is_fallback,
                     "circuit_breaker_state": "closed",
                 },
             ) as generation:
@@ -443,7 +486,7 @@ class LLMClient:
                         "llm_client": "litellm_sdk",
                         "llm_mode": self.config.llm_mode,
                         "retry_count": max(0, _attempt_count.get() - 1),
-                        "fallback_used": False,
+                        "fallback_used": self.is_fallback,
                         "circuit_breaker_state": self.circuit_breaker.state.value,
                     },
                 )
@@ -499,6 +542,7 @@ class LLMClient:
             attempts = getattr(response, "_llm_attempts", 1)
 
             record_llm_metric(
+                fallback_used=self.is_fallback,
                 model=result.model,
                 latency_ms=result.latency_ms,
                 success=True,
@@ -516,11 +560,12 @@ class LLMClient:
                 generation,
                 metadata={
                     "retry_count": max(0, _attempt_count.get() - 1),
-                    "fallback_used": False,
+                    "fallback_used": self.is_fallback,
                     "circuit_breaker_state": self.circuit_breaker.state.value,
                 },
             )
             record_llm_metric(
+                fallback_used=self.is_fallback,
                 model=self.config.model,
                 latency_ms=(time.perf_counter() - start) * 1000,
                 success=False,
@@ -541,11 +586,12 @@ class LLMClient:
                 generation,
                 metadata={
                     "retry_count": max(0, _attempt_count.get() - 1),
-                    "fallback_used": False,
+                    "fallback_used": self.is_fallback,
                     "circuit_breaker_state": "open",
                 },
             )
             record_llm_metric(
+                fallback_used=self.is_fallback,
                 model=self.config.model,
                 latency_ms=(time.perf_counter() - start) * 1000,
                 success=False,
@@ -577,11 +623,12 @@ class LLMClient:
                 generation,
                 metadata={
                     "retry_count": max(0, _attempt_count.get() - 1),
-                    "fallback_used": False,
+                    "fallback_used": self.is_fallback,
                     "circuit_breaker_state": self.circuit_breaker.state.value,
                 },
             )
             record_llm_metric(
+                fallback_used=self.is_fallback,
                 model=self.config.model,
                 latency_ms=(time.perf_counter() - start) * 1000,
                 success=False,

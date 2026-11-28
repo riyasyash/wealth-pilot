@@ -1,0 +1,91 @@
+{
+  "underwriting_graph": [
+    {
+      "decision": "approve",
+      "decision_recorded_exactly_once": true,
+      "paused_before_restart": true,
+      "pending_node": [
+        "human_review"
+      ],
+      "resumed_in_new_process": "approved_by_human",
+      "audit_event_types": [
+        "intake_completed",
+        "document_evidence_retrieved",
+        "risk_assessment_completed",
+        "routing_decided",
+        "human_review_decision_recorded"
+      ],
+      "graph_finished": true,
+      "intake_calls_after_restart": 0
+    },
+    {
+      "decision": "reject",
+      "decision_recorded_exactly_once": true,
+      "paused_before_restart": true,
+      "pending_node": [
+        "human_review"
+      ],
+      "resumed_in_new_process": "rejected_by_human",
+      "audit_event_types": [
+        "intake_completed",
+        "document_evidence_retrieved",
+        "risk_assessment_completed",
+        "routing_decided",
+        "human_review_decision_recorded"
+      ],
+      "graph_finished": true,
+      "intake_calls_after_restart": 0
+    }
+  ],
+  "committee_graph": [
+    {
+      "decision": "approve",
+      "decision_recorded_exactly_once": true,
+      "paused_before_restart": true,
+      "pending_node": [
+        "human_review"
+      ],
+      "resumed_in_new_process": "approved_by_human",
+      "audit_event_types": [
+        "intake_completed",
+        "document_evidence_retrieved",
+        "risk_assessment_completed",
+        "committee_risk_review_completed",
+        "committee_compliance_review_completed",
+        "committee_critic_completed",
+        "committee_escalated_to_human",
+        "routing_decided",
+        "human_review_decision_recorded"
+      ],
+      "graph_finished": true,
+      "intake_calls_after_restart": 0
+    },
+    {
+      "decision": "reject",
+      "decision_recorded_exactly_once": true,
+      "paused_before_restart": true,
+      "pending_node": [
+        "human_review"
+      ],
+      "resumed_in_new_process": "rejected_by_human",
+      "audit_event_types": [
+        "intake_completed",
+        "document_evidence_retrieved",
+        "risk_assessment_completed",
+        "committee_risk_review_completed",
+        "committee_compliance_review_completed",
+        "committee_critic_completed",
+        "committee_escalated_to_human",
+        "routing_decided",
+        "human_review_decision_recorded"
+      ],
+      "graph_finished": true,
+      "intake_calls_after_restart": 0
+    }
+  ],
+  "low_risk_no_pause": {
+    "paused": false,
+    "terminal_status": "auto_approval_candidate",
+    "did_not_pause": true
+  }
+}
