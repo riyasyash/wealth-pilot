@@ -37,12 +37,16 @@ def _configure_litellm():
 
         ssl_context = ssl.create_default_context()
         ssl_context.minimum_version = ssl.TLSVersion.TLSv1_2
-        ssl_context.maximum_version = ssl.TLSVersion.TLSv1_2
         ssl_context.set_alpn_protocols(["http/1.1"])
 
+        configured_timeout = float(os.getenv("LLM_TIMEOUT", "60"))
         http_client = httpx.Client(
             verify=ssl_context,
-            timeout=httpx.Timeout(30.0, connect=10.0),
+            timeout=httpx.Timeout(
+                configured_timeout,
+                connect=min(10.0, configured_timeout),
+            ),
+            http2=False,
         )
 
     import litellm
@@ -134,14 +138,32 @@ def is_transient_error(exc: BaseException) -> bool:
     if is_daily_quota_exceeded(exc):
         return False
 
-    return isinstance(
-        exc,
-        (
-            litellm.ServiceUnavailableError,
-            litellm.RateLimitError,
-            litellm.Timeout,
-        ),
+    status_code = get_status_code(exc)
+    if status_code is not None and (
+        status_code in {408, 409, 425, 429} or status_code >= 500
+    ):
+        return True
+
+    transient_types = tuple(
+        error_type
+        for error_type in (
+            getattr(litellm, "ServiceUnavailableError", None),
+            getattr(litellm, "RateLimitError", None),
+            getattr(litellm, "Timeout", None),
+            getattr(litellm, "APIConnectionError", None),
+        )
+        if isinstance(error_type, type)
     )
+    if isinstance(exc, transient_types):
+        return True
+
+    return type(exc).__name__ in {
+        "ConnectError",
+        "ConnectTimeout",
+        "ReadTimeout",
+        "WriteTimeout",
+        "RemoteProtocolError",
+    }
 
 
 def get_status_code(exc: BaseException) -> int | None:
@@ -309,6 +331,8 @@ class LLMClient:
         reraise=True,
     )
     def _call_provider(self, **kwargs):
+        # Tenacity owns retries so LiteLLM cannot silently multiply attempts.
+        kwargs.setdefault("num_retries", 0)
         return litellm.completion(**kwargs)
 
     def complete(
@@ -333,9 +357,13 @@ class LLMClient:
 
             if schema:
                 json_schema["schema"] = normalize_json_schema(schema)
+        # Both configured endpoints (Vercel AI Gateway and LiteLLM Proxy)
+        # expose the OpenAI-compatible Chat Completions API. Force LiteLLM's
+        # OpenAI-compatible adapter so provider prefixes in model IDs (e.g.
+        # google/gemini-...) are passed through as gateway model names rather
+        # than selecting a native provider and bypassing api_base.
         model = self.config.model
-
-        if self.config.llm_mode == "gateway":
+        if not model.startswith("openai/"):
             model = f"openai/{model}"
         kwargs = {
             "model": model,
