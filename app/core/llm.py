@@ -395,6 +395,12 @@ class LLMClient:
         if tool_choice is not None:
             kwargs["tool_choice"] = tool_choice
 
+        endpoint_name = (
+            "vercel_ai_gateway"
+            if self.config.llm_mode == "direct"
+            else "litellm_proxy"
+        )
+
         try:
             logger.info(
                 "LLM request diagnostics: model=%s messages=%d "
@@ -417,7 +423,8 @@ class LLMClient:
                     "timeout": self.config.timeout,
                 },
                 metadata={
-                    "provider": "litellm",
+                    "provider": endpoint_name,
+                    "llm_client": "litellm_sdk",
                     "llm_mode": self.config.llm_mode,
                     "retry_count": 0,
                     "fallback_used": False,
@@ -484,7 +491,8 @@ class LLMClient:
                     },
                     cost_details={"total": cost_usd} if cost_usd is not None else None,
                     metadata={
-                        "provider": "litellm",
+                        "provider": endpoint_name,
+                    "llm_client": "litellm_sdk",
                         "llm_mode": self.config.llm_mode,
                         "retry_count": max(0, _attempt_count.get() - 1),
                         "fallback_used": False,
