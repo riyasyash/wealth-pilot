@@ -74,3 +74,55 @@ def test_calibration_report_records_selected_threshold_and_limitations():
     assert report["selected_result"]["passed"] is True
     assert len(report["candidate_sweep"]) == 25
     assert any("does not tune lending-policy values" in item for item in report["limitations"])
+
+
+def test_threshold_calibration_rejects_invalid_or_incomplete_sets():
+    import pytest
+
+    from evals.underwriting.threshold_calibration import score_passes
+
+    with pytest.raises(ValueError, match="invalid dimensions"):
+        score_passes(
+            {"case_id": "bad", "overall_score": 5, "dimensions": {}},
+            min_dimension=3,
+            min_overall=3,
+        )
+
+    with pytest.raises(ValueError, match="at least one clean"):
+        evaluate_candidate(
+            [{"case_id": "only-clean", "expected": "clean", "overall_score": 5,
+              "dimensions": calibration_fixture()["results"][0]["dimensions"]}],
+            min_dimension=3,
+            min_overall=3,
+        )
+
+
+def test_threshold_calibration_fails_if_selected_gate_does_not_separate_cases():
+    import pytest
+
+    fixture = calibration_fixture()
+    for result in fixture["results"]:
+        result["overall_score"] = 5
+        result["dimensions"] = fixture["results"][0]["dimensions"]
+
+    with pytest.raises(ValueError, match="do not separate"):
+        build_report(fixture)
+
+
+def test_threshold_calibration_cli_writes_report(tmp_path, monkeypatch):
+    import json
+    import sys
+
+    import evals.underwriting.threshold_calibration as module
+
+    input_path = tmp_path / "judge-calibration.json"
+    output_path = tmp_path / "threshold-calibration.json"
+    input_path.write_text(json.dumps(calibration_fixture()), encoding="utf-8")
+
+    monkeypatch.setattr(module, "DEFAULT_INPUT", input_path)
+    monkeypatch.setattr(module, "DEFAULT_OUTPUT", output_path)
+    monkeypatch.setattr(sys, "argv", ["threshold_calibration"])
+
+    assert module.main() == 0
+    written = json.loads(output_path.read_text(encoding="utf-8"))
+    assert written["selected_result"]["passed"] is True
