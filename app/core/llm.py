@@ -285,7 +285,6 @@ class LLMClient:
         wait=wait_exponential(multiplier=1, min=2, max=8),
         before=record_attempt_start,
         before_sleep=log_retry,
-        after=record_attempt,
         reraise=True,
     )
     def _call_provider(self, **kwargs):
@@ -664,7 +663,8 @@ class LLMClient:
                 retryable=False,
             ) from exc
         except Exception as exc:
-            attempts = getattr(exc, "_llm_attempts", 1)
+            attempts = max(1, _attempt_count.get())
+            total_attempts = attempts
             status_code = get_status_code(exc)
             retryable = is_transient_error(exc)
 
