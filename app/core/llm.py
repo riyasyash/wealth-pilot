@@ -357,23 +357,19 @@ class LLMClient:
 
             if schema:
                 json_schema["schema"] = normalize_json_schema(schema)
-        # Vercel exposes an OpenAI-compatible endpoint. Use LiteLLM's
-        # OpenAI-compatible provider adapter for Vercel model IDs.
-        # LiteLLM Proxy routing uses use_litellm_proxy=True here because the
-        # pinned 1.108.3 SDK predates the litellm_proxy/ model prefix.
+        # Preserve LiteLLM's native model routing in direct mode. The
+        # working main-branch Vercel configuration passes the configured
+        # model ID unchanged; adding an openai/ prefix changes the provider
+        # adapter and transport path.
         model = self.config.model
-        if self.config.llm_mode == "gateway":
-            kwargs_proxy_route = True
-        else:
-            kwargs_proxy_route = False
-            if not model.startswith("openai/"):
-                model = f"openai/{model}"
         kwargs = {
             "model": model,
             "messages": messages,
             "timeout": self.config.timeout,
-            "use_litellm_proxy": kwargs_proxy_route,
         }
+        if self.config.llm_mode == "gateway":
+            # LiteLLM Proxy mode is distinct from direct provider/gateway mode.
+            kwargs["use_litellm_proxy"] = True
         if self.config.max_tokens is not None:
             kwargs["max_tokens"] = self.config.max_tokens
         if self.config.llm_mode == "gateway" or not self.config.model.startswith(
