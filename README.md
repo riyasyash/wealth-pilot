@@ -689,6 +689,8 @@ python -m scripts.verify_langfuse_trace \
 
 The verifier checks nested node/tool spans, LLM generations, model/token/cost fields, pseudonymized session/user context and the allowlisted degradation metadata (`retry_count`, `fallback_used`, `circuit_breaker_state`). The verifier exits non-zero when required trace evidence is missing. Keep the resulting JSON report with the submission evidence.
 
+The metrics snapshot also evaluates initial operational warning thresholds defined in `app/observability/thresholds.py`: LLM error rate above 5%, LLM p95 latency above 10 seconds, fully-known LLM cost above $0.02 per request, credit-bureau error rate above 5%, and credit-bureau p95 latency above 5 seconds. These are service-observability warning defaults, not lending-policy thresholds or production SLO commitments. Unknown LLM cost is not treated as zero and does not trigger a cost alert.
+
 ---
 
 ## 12. Evaluation Results
