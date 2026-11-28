@@ -2,8 +2,8 @@
   "schema_version": "1.0",
   "evaluation_type": "policy_qa",
   "created_at": "2026-11-26T14:47:35.167801+00:00",
-  "dataset": "/Users/riyasyash/Documents/Workspace/hobby/WealthPilot/wealth-pilot/data/wealthpilot/eval/golden_set.json",
-  "qdrant_path": "/Users/riyasyash/Documents/Workspace/hobby/WealthPilot/wealth-pilot/data/wealthpilot/runtime/qdrant",
+  "dataset": "data/wealthpilot/eval/golden_set.json",
+  "qdrant_path": "data/wealthpilot/runtime/qdrant",
   "judge_enabled": true,
   "summary": {
     "total_cases": 20,
