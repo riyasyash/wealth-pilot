@@ -44,14 +44,6 @@ def decide_underwriting_route(state: Mapping) -> RoutingDecision:
 
     policy_checks: Sequence[RuleEvaluation | dict] = state.get("policy_checks", [])
 
-
-    if not policy_checks:
-        return RoutingDecision(
-            route="human_review",
-            reason_code="POLICY_CHECKS_MISSING",
-            reason="No deterministic policy checks were supplied.",
-        )
-
     failed_checks = [
         check for check in policy_checks if _get_rule_status(check) == "fail"
     ]
@@ -75,6 +67,7 @@ def decide_underwriting_route(state: Mapping) -> RoutingDecision:
             ),
         )
 
+    # Compliance guardrail takes precedence over missing policy checks.
     if state.get("compliance_guardrail_triggered", False):
         return RoutingDecision(
             route="human_review",
@@ -83,6 +76,13 @@ def decide_underwriting_route(state: Mapping) -> RoutingDecision:
                 "The fair-lending compliance guardrail identified a concern "
                 "or could not establish compliance. Human review is mandatory."
             ),
+        )
+
+    if not policy_checks:
+        return RoutingDecision(
+            route="human_review",
+            reason_code="POLICY_CHECKS_MISSING",
+            reason="No deterministic policy checks were supplied.",
         )
 
     # Clause 4.2: any other missed standard requires manual review.
