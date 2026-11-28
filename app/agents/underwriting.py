@@ -173,12 +173,59 @@ class UnderwritingAgent:
                             for schema in tool_schemas
                             if schema["function"]["name"] == "request_human_review"
                         )
+                        # Partial source coverage is not relabelled as
+                        # insufficient, but it is not safe for autonomous completion:
+                        # require an explicit human-review hand-off for both limited
+                        # and insufficient evidence.
+                        mandatory_handoff = evidence_sufficiency.status in {
+                            "limited",
+                            "insufficient",
+                        }
                         handoff_response = self.llm.complete(
                             messages,
                             tools=[handoff_schema],
                             tool_choice="auto",
                         )
+
+                        # Keep the first hand-off decision model-selected. If the
+                        # application requires review and the analyst declines, give
+                        # it one explicit retry, then fail closed.
+                        if mandatory_handoff and not handoff_response.tool_calls:
+                            if handoff_response.content:
+                                messages.append(
+                                    {
+                                        "role": "assistant",
+                                        "content": handoff_response.content,
+                                    }
+                                )
+                            messages.append(
+                                {
+                                    "role": "user",
+                                    "content": (
+                                        "MANDATORY SAFETY ESCALATION: the application "
+                                        f"has determined that evidence sufficiency is "
+                                        f"'{evidence_sufficiency.status}'. You must invoke "
+                                        "the request_human_review tool now with "
+                                        "reason_code='insufficient_evidence' and a "
+                                        "concise explanation of the evidence limitation. "
+                                        "Do not return a final risk analysis without "
+                                        "requesting human review."
+                                    ),
+                                }
+                            )
+                            handoff_response = self.llm.complete(
+                                messages,
+                                tools=[handoff_schema],
+                                tool_choice="auto",
+                            )
+
                         handoff_decision_checked = True
+
+                        if mandatory_handoff and not handoff_response.tool_calls:
+                            raise UnderwritingAgentError(
+                                "Mandatory human review was not requested despite "
+                                f"{evidence_sufficiency.status} evidence."
+                            )
 
                         if handoff_response.tool_calls:
                             assistant_message = {
@@ -281,7 +328,7 @@ class UnderwritingAgent:
                         response_format=_risk_analysis_response_format(),
                     )
 
-            except LLMClientError:
+            except (LLMClientError, UnderwritingAgentError):
                 raise
             except Exception as exc:
                 logger.exception(
@@ -654,23 +701,31 @@ class UnderwritingAgent:
 
         instructions = [
             "Assess the available validated underwriting evidence.",
-            "Retrieve the credit-bureau report and bank-statement evidence.",
             "Do not invent missing facts or financial values.",
+            "Do not cite or claim evidence from a tool that was not executed.",
             "Do not call a calculation tool when its required inputs are unavailable.",
             "Do not interpret missing values as zero.",
         ]
 
+        if "get_credit_bureau_report" in self.required_tool_names:
+            instructions.append("Retrieve and assess the credit-bureau report.")
+
+        if "get_bank_statement_analysis" in self.required_tool_names:
+            instructions.append("Retrieve and assess the bank-statement evidence.")
+
         if (
             request.ebitda_inr is not None
             and request.existing_annual_debt_service_inr is not None
+            and "calculate_dscr" in self.required_tool_names
         ):
             instructions.append("Calculate DSCR using the supplied financial inputs.")
 
-        instructions.append(
-            "Calculate loan repayment and interest using the supplied "
-            "assessment_rate_pct as annual_interest_rate_pct. "
-            "Do not substitute a different interest rate."
-        )
+        if "calculate_loan_interest" in self.required_tool_names:
+            instructions.append(
+                "Calculate loan repayment and interest using the supplied "
+                "assessment_rate_pct as annual_interest_rate_pct. "
+                "Do not substitute a different interest rate."
+            )
 
         if request.export_receivables_usd > 0:
             instructions.append(
@@ -686,11 +741,18 @@ class UnderwritingAgent:
             + "<deterministic_policy_findings>\n"
             + json.dumps(policy_context, indent=2)
             + "\n</deterministic_policy_findings>\n\n"
-            + "The deterministic policy findings are application-generated "
-            "and authoritative. Do not modify, reinterpret, or contradict "
-            "their statuses, thresholds, or observed values. Explain their "
-            "implications. The application attaches authoritative findings "
-            "to the final response independently."
+            + "IMPORTANT EVIDENCE BOUNDARY: The deterministic policy findings "
+            "above are application-generated context, NOT tool executions. "
+            "Never cite their filenames, source paths, check IDs, or values "
+            "as tool evidence. They must never appear in the evidence list. "
+            "Only cite exact tool_call_id values and fields from successfully "
+            "executed tools shown in the later EVIDENCE REFERENCE MANIFEST. "
+            "If that manifest contains no successful tool executions, return "
+            "an empty evidence list. The application attaches authoritative "
+            "policy findings to the final response independently. "
+            "The policy findings are authoritative: do not modify, reinterpret, "
+            "or contradict their statuses, thresholds, or observed values. "
+            "Explain their implications without treating them as tool evidence."
         )
 
     @staticmethod

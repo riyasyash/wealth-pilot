@@ -1,7 +1,7 @@
 # Wealth Pilot — Capstone Evidence Tracker
 
 **Assessment snapshot:** 2026-11-28  
-**Branch:** `main`  
+**Branch:** `evidence/m2-human-handoff-live-run`  
 **Assessment basis:** `Capstone-Evaluation-Criteria.txt`, PS3 WealthPilot in `Problem-statements.txt`  
 **Purpose:** Working evidence index and gap tracker. This is not an evaluator score or a claim that documentation alone satisfies a criterion.
 
@@ -18,13 +18,13 @@
 | Milestone | Core evidence snapshot | Provisional level | Confidence / open issue |
 |---|---|---:|---|
 | M1 — Provider-agnostic client + intake | Adapter/config, Pydantic extraction and validation, downstream typed-object use; two committed 5-record provider runs in `reports/m1/` | 3 | Core coverage appears strong. Provider runs are not a latency/token/cost comparison: do not count M1.A2. Verify cross-field validators and advanced items before awarding Level 4. |
-| M2 — Tool-enabled agent | Typed financial tools, bounded tool loop, structured results/errors and safe argument validation. `request_human_review` is allowlisted and integrated with the Analyst. | 2–3 | **M2.C1 is the main uncertainty:** the live tool-use report `reports/underwriting-live-evaluation.json` records the five financial tools but not `request_human_review`. PR #4 tests cover agent tool selection and graph hand-off, but add a committed run artifact showing the Analyst choosing the hand-off tool to make the criterion unambiguous. |
+| M2 — Tool-enabled agent | Typed financial tools, bounded tool loop, structured results/errors and safe argument validation. Live synthetic run `reports/m2/human-handoff-tool-run-20261128.json` records the Analyst selecting and executing `request_human_review`; evaluation status is passed. Latest CI also runs the full Python suite. | 3 likely | The previous hand-off gap is closed by committed live evidence. This run proves tool selection/execution, not the graph's pause/resume; M5/M6 restart behaviour remains a separate check. |
 | M3 — Persistent memory + semantic index | Working, episodic, semantic and procedural memory; SQLite persistence and owner/entity isolation tests; Qdrant semantic index | 3 | Behavioural tests cover recall after restart and isolation. Level 4 depends on confirming at least two advanced items from test/code evidence; privacy deletion path is not implemented. |
 | M4 — Production RAG + evaluation | Ingestion, hybrid retrieval/reranking, grounded citations/abstention, 20-question policy QA set, baseline and same-set document-aware improvement | 3–4 | Strong committed before/after evidence in `docs/evaluation-results.md` and `reports/`. The deterministic score improved 12/20 to 14/20 while LLM judge scores declined; trade-off is disclosed. Verify advanced-item evidence before scoring 4. |
 | M5 — LangGraph workflow + checkpointing | Typed StateGraph, deterministic conditional routing, bounded loops, SQLite checkpointing, interrupt/resume, approve/reject, audit and tool/memory integration | 3–4 | Restart, reviewer authorization and resume behaviour are covered by tests. Confirm the exact standard restart transcript/artifact is committed; CI test execution supports reproducibility but is not a substitute for checking the specified scenario. |
 | M6 — Multi-agent team + MCP | Analyst/Risk Reviewer/Compliance Reviewer/Critic topology, scoped agent capabilities, bounded revision/critic loop, MCP tools and policy resource consumed by client | 3 | Team-level pause/resume and MCP tool/resource behaviour have integration tests. Confirm evaluator-facing committed output for a real MCP client tool call and resource read if tests are not rerun by the evaluator. |
 | M7 — Observability + reliability | Live nested Langfuse trace, generation model/token/cost, IDs, KPI evidence, retries/backoff/breaker and fault-injection report | 2–3 | **M7.C5 is the likely core gap:** the fault report explicitly says LLM provider fallback is not implemented. Credit-bureau fallback exists, but the rubric asks for LLM and domain API hardening with a flagged fallback path. Decide whether the criterion is met only after inspecting both wrappers against the exact wording. |
-| M8 — Evaluation, guardrails + deployment | 32-case end-to-end set with 6 matched pairs; component eval and LLM judge; code-enforced input/retrieved-content/schema/fair-lending controls; FastAPI and health; architecture doc | 2–3 | **M8.C5 remains unverified:** clean-clone README execution has not been recorded in this tracker. CI tests and Docker build are positive evidence, but the rubric explicitly asks for a fresh environment following README steps. |
+| M8 — Evaluation, guardrails + deployment | 32-case end-to-end set with 6 matched pairs; component eval and LLM judge; code-enforced input/retrieved-content/schema/fair-lending controls; FastAPI and health; architecture doc; user-confirmed clean-clone dependency install, full `pytest -q`, and Docker image build | 2–3 | Clean-clone tests and Docker build are now confirmed by the user. Full README path, including API health and any external-service-dependent indexing/evaluation steps, is not separately evidenced; do not overstate M8.C5. |
 
 ## High-value evidence index
 
@@ -37,7 +37,7 @@
 - `app/tools/registry.py`
 - `app/agents/underwriting.py` (Analyst tool selection / hand-off integration)
 - `tests/` — hand-off tool schema, selection, fail-closed validation and graph interrupt tests
-- `reports/underwriting-live-evaluation.json` — five financial tool calls recorded; human hand-off call not yet represented in this report
+- `reports/underwriting-live-evaluation.json` — five financial tool calls recorded; hand-off evidence is generated separately by `scripts/run_human_handoff_tool_evaluation.py`
 
 ### M3
 - `app/services/underwriting_session.py`
@@ -82,13 +82,12 @@
 
 ## Priority gaps to close
 
-1. **M2.C1 — Commit a hand-off tool-selection run.** Produce a deterministic or live run artifact in which the Analyst selects `request_human_review`, records its structured result, and the graph pauses at the human-review interrupt. Include the selected tool name/arguments/result and the resulting interrupt/thread identifier; redact applicant data.
-2. **M7.C5 — Resolve the LLM fallback requirement.** Either implement a configured secondary LiteLLM provider/model fallback with a `used_fallback` flag and tests, or document why the existing primary-only LLM wrapper cannot satisfy the rubric. Do not label retries/circuit breaking as fallback.
-3. **M8.C5 — Perform a clean-clone verification.** In a fresh directory/environment, follow the README from clone through dependency install, configuration, tests, indexing/evaluation and API startup/health. Commit a concise transcript/report with commands, Python version, outcome and any external-service caveats.
-4. Re-check all advanced criteria against code and committed outputs before claiming any Level 4. Do not add optional features until these three core risks are resolved.
+1. **M7.C5 — LLM fallback remains the clearest code-level gap.** The current fault report explicitly records that provider fallback is not implemented. Do not claim retries/circuit breaking are fallback. If time permits, add a configured secondary model and a `used_fallback` test; otherwise preserve an honest Level-2 target for M7 rather than destabilising the working client at submission time.
+2. **M8.C5 — Clean-clone verification partially completed.** User confirmed a fresh clone, dependency installation, full `pytest -q`, and Docker image build all passed. The full README path (especially API health and any external-service-dependent indexing/evaluation steps) has not been separately confirmed; avoid claiming those steps passed.
+3. **M5/M6 — Preserve the full-suite CI evidence and, if time permits, run the pause–kill–restart–resume test** for approve and reject. Do not spend remaining time on advanced items until these core risks are resolved.
 
 ## Provisional score interpretation
 
-The current evidence supports a **working estimate around 21–24/32**, not a guaranteed grade. The strict conservative floor is 21 if M2.C1, M7.C5 and M8.C5 are all marked not met and no advanced upgrades are awarded. A Proficient band requires 22+ with every milestone at least Level 2. Distinction is not currently defensible while M2, M7 and M8 have unresolved Level-3 core evidence.
+The latest branch has a passing GitHub Actions run (full Python test suite and Docker image build both succeeded), committed live M2 hand-off evidence, and user-confirmed clean-clone test-suite and Docker-build success. The earlier working estimate was 21–24/32 before that M2 evidence. A cautious current target is **Proficient**, subject to M7 and M8 each retaining at least Level 2 under evaluator inspection. Distinction is not defensible until every core item in all eight milestones is evidenced. Do not present this estimate as an evaluator score.
 
 Update this tracker only after new committed outputs, successful runs or code inspection. A status of "likely" is not the same as evaluator-confirmed.

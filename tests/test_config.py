@@ -2,7 +2,9 @@ import pytest
 from app.core.config import LLMConfig
 
 
-def test_config_requires_model(monkeypatch):
+def test_gateway_config_requires_model(monkeypatch):
+    monkeypatch.setenv("LLM_MODE", "gateway")
+    monkeypatch.setenv("LLM_API_BASE", "https://proxy.example.test")
     monkeypatch.delenv("LLM_MODEL", raising=False)
 
     with pytest.raises(ValueError, match="LLM_MODEL"):
@@ -10,6 +12,7 @@ def test_config_requires_model(monkeypatch):
 
 
 def test_config_loads_environment_variables(monkeypatch):
+    monkeypatch.setenv("LLM_MODE", "direct")
     monkeypatch.setenv("LLM_MODEL", "gemini/gemini-test")
     monkeypatch.setenv("LLM_API_KEY", "test-key")
     monkeypatch.setenv("LLM_TEMPERATURE", "0.2")
@@ -28,6 +31,7 @@ def test_config_loads_environment_variables(monkeypatch):
 
 
 def test_config_uses_defaults(monkeypatch):
+    monkeypatch.setenv("LLM_MODE", "direct")
     monkeypatch.setenv("LLM_MODEL", "gemini/gemini-test")
 
     for key in [
@@ -44,4 +48,4 @@ def test_config_uses_defaults(monkeypatch):
     assert config.temperature == 0
     assert config.timeout == 60
     assert config.api_key is None
-    assert config.api_base is None
+    assert config.api_base == "https://ai-gateway.vercel.sh/v1"

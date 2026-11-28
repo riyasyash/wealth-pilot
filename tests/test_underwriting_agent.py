@@ -19,6 +19,7 @@ from app.domain.underwriting_models import (
     RiskAnalysis,
     UnderwritingRequest,
 )
+from app.domain.evidence_models import EvidenceSufficiency
 from app.tools import financial
 from datetime import date
 from app.domain.external_data_models import CreditBureauReport
@@ -1667,3 +1668,78 @@ def test_agent_does_not_invent_loan_interest_rate_when_dscr_result_is_missing(mo
         match="without the validated DSCR assessment rate",
     ):
         agent.analyze(valid_request())
+
+def test_agent_requires_handoff_for_limited_evidence():
+    handoff_call = LLMToolCall(
+        id="call_handoff_limited",
+        name="request_human_review",
+        arguments=json.dumps(
+            {
+                "reason_code": "insufficient_evidence",
+                "reason": "One requested bank statement month is missing.",
+            }
+        ),
+    )
+    llm = FakeLLM(
+        [
+            llm_result(tool_calls=[handoff_call]),
+            llm_result(content=VALID_ANALYSIS),
+        ]
+    )
+    agent = UnderwritingAgent(
+        llm,
+        required_tool_names=set(),
+        enable_human_handoff=True,
+        bureau_lookup=lambda args: valid_bureau_report(),
+    )
+    agent._evaluate_evidence_sufficiency = lambda request, results: EvidenceSufficiency(
+        status="limited",
+        bureau_report_available=True,
+        bank_statement_coverage_status="partial",
+        requested_month_count=18,
+        available_month_count=17,
+        coverage_pct="94.44",
+        missing_sources=[],
+        reasons=["One requested statement month is missing."],
+    )
+
+    result = agent.analyze(valid_request())
+
+    assert result.human_review_requested is True
+    assert len(llm.calls) == 2
+    assert llm.calls[0]["kwargs"]["tool_choice"] == "auto"
+    assert llm.calls[0]["kwargs"]["tools"][0]["function"]["name"] == "request_human_review"
+
+
+def test_agent_fails_closed_if_model_omits_mandatory_handoff():
+    # The model declines both the initial handoff request and the one bounded
+    # safety-escalation retry. The agent must then fail closed.
+    llm = FakeLLM(
+        [
+            llm_result(content=VALID_ANALYSIS),
+            llm_result(content=VALID_ANALYSIS),
+        ]
+    )
+    agent = UnderwritingAgent(
+        llm,
+        required_tool_names=set(),
+        enable_human_handoff=True,
+        bureau_lookup=lambda args: valid_bureau_report(),
+    )
+    agent._evaluate_evidence_sufficiency = lambda request, results: EvidenceSufficiency(
+        status="insufficient",
+        bureau_report_available=False,
+        bank_statement_coverage_status="unavailable",
+        missing_sources=["credit_bureau_report", "bank_statement_analysis"],
+    )
+
+    with pytest.raises(
+        UnderwritingAgentError,
+        match="Mandatory human review was not requested despite insufficient evidence",
+    ):
+        agent.analyze(valid_request())
+
+    assert len(llm.calls) == 2
+    assert all(call["kwargs"]["tool_choice"] == "auto" for call in llm.calls)
+    assert "MANDATORY SAFETY ESCALATION" in llm.calls[1]["messages"][-1]["content"]
+

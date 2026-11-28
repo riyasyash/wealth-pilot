@@ -324,17 +324,34 @@ pip install -r requirements-dev.txt
 cp .env.example .env
 ```
 
-Configure the LLM provider in `.env`:
+Configure the LLM provider in `.env`. The default is Vercel AI Gateway:
 
 ```dotenv
-LLM_MODEL=your-litellm-model
-LLM_API_KEY=your-provider-api-key
-LLM_API_BASE=
+LLM_MODE=direct
+LLM_MODEL=google/gemini-2.5-flash-lite
+LLM_API_BASE=https://ai-gateway.vercel.sh/v1
+LLM_API_KEY=your-vercel-ai-gateway-key
 
 LLM_TEMPERATURE=0
 LLM_MAX_TOKENS=2048
 LLM_TIMEOUT=60
+LLM_TLS_COMPAT_MODE=false
 ```
+
+The application uses the LiteLLM Python SDK for both modes. Both endpoints are
+accessed through LiteLLM's OpenAI-compatible adapter; the application does not
+import or call the OpenAI Python SDK directly.
+
+- `LLM_MODE=direct`: call Vercel AI Gateway. Keep the Vercel endpoint and key,
+  and set `LLM_MODEL` to a Vercel model ID such as
+  `google/gemini-2.5-flash-lite`.
+- `LLM_MODE=gateway`: call your LiteLLM Proxy using LiteLLM SDK's
+  `use_litellm_proxy` routing. Set `LLM_API_BASE` to the proxy root URL
+  (for example, `http://localhost:4000`, without `/v1`), `LLM_API_KEY` to
+  its proxy key, and `LLM_MODEL` to a model alias configured on that proxy.
+
+Switching modes changes the endpoint and credentials, not the application
+adapter or agent code.
 
 For Langfuse tracing, configure:
 
@@ -353,7 +370,9 @@ WEALTHPILOT_QDRANT_PATH=data/wealthpilot/runtime/qdrant
 WEALTHPILOT_API_OWNER_ID=wealthpilot-api
 ```
 
-`LLM_MODEL` is required. The remaining LLM and observability settings depend on the selected provider and integrations.
+`LLM_MODEL` defaults to `google/gemini-2.5-flash-lite` in direct mode and is required in gateway mode. `LLM_API_KEY` must contain the credential for the selected endpoint. The remaining LLM and observability settings depend on the selected provider and integrations.
+
+Set `LLM_TLS_COMPAT_MODE=true` only when a TLS-inspecting network causes the default HTTPS transport to fail. This opts LiteLLM into the operating-system trust store and a shared HTTPX client with certificate verification enabled, TLS 1.2 or newer, and HTTP/1.1. Its timeout follows `LLM_TIMEOUT`. The default is `false`.
 
 Never commit `.env` or provider credentials.
 
@@ -662,6 +681,34 @@ python -m evals.underwriting.threshold_calibration
 ```
 
 The sweep report is written to `reports/underwriting-threshold-calibration.json`. It calibrates the LLM-judge quality gate; it does not change lending-policy values.
+
+### Live Analyst human hand-off tool evidence
+
+The Analyst can select the typed `request_human_review` tool when evidence is
+insufficient, the case is borderline, policy interpretation is uncertain, or
+a compliance concern prevents a safe conclusion. Run the dedicated live
+evaluation with a configured LLM provider:
+
+```bash
+python -m scripts.run_human_handoff_tool_evaluation
+```
+
+The script uses a synthetic incomplete-evidence fixture and records the
+model-selected tool name, structured arguments, tool execution result and
+application-generated hand-off metadata. It deliberately does not persist
+prompts, completions or applicant payloads. The command exits non-zero unless
+the model selects and successfully executes the hand-off tool.
+
+The report is written to
+`reports/underwriting-human-handoff-tool-run.json`. Review the output,
+confirm that it contains no sensitive data, and commit it as evaluation
+evidence. This live run proves Analyst tool selection and execution; the
+LangGraph interrupt, reviewer authorization and resume path are covered
+separately by the underwriting graph human-review tests.
+
+This evaluation requires a working LLM provider configuration and may incur
+provider usage costs. A failed run must not be replaced with a fabricated
+success report.
 
 ### Deterministic underwriting policy conformance
 

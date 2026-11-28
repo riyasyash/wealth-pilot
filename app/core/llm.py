@@ -1,10 +1,12 @@
+import json
 import logging
 import time
-import json
+from contextvars import ContextVar
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
-from copy import deepcopy
 
+from app.core.config import LLMConfig
 from app.core.circuit_breaker import CircuitBreaker, CircuitBreakerOpenError
 from app.core.pricing import estimate_cost
 import litellm
@@ -15,14 +17,12 @@ from tenacity import (
     wait_exponential,
 )
 
-from app.core.config import LLMConfig
 from app.observability.tracing import (
     current_observability_context,
     start_observation,
     _safe_update,
 )
 from app.observability.metrics import metrics_collector
-from contextvars import ContextVar
 
 _attempt_count = ContextVar("llm_attempt_count", default=1)
 
@@ -90,14 +90,32 @@ def is_transient_error(exc: BaseException) -> bool:
     if is_daily_quota_exceeded(exc):
         return False
 
-    return isinstance(
-        exc,
-        (
-            litellm.ServiceUnavailableError,
-            litellm.RateLimitError,
-            litellm.Timeout,
-        ),
+    status_code = get_status_code(exc)
+    if status_code is not None and (
+        status_code in {408, 409, 425, 429} or status_code >= 500
+    ):
+        return True
+
+    transient_types = tuple(
+        error_type
+        for error_type in (
+            getattr(litellm, "ServiceUnavailableError", None),
+            getattr(litellm, "RateLimitError", None),
+            getattr(litellm, "Timeout", None),
+            getattr(litellm, "APIConnectionError", None),
+        )
+        if isinstance(error_type, type)
     )
+    if isinstance(exc, transient_types):
+        return True
+
+    return type(exc).__name__ in {
+        "ConnectError",
+        "ConnectTimeout",
+        "ReadTimeout",
+        "WriteTimeout",
+        "RemoteProtocolError",
+    }
 
 
 def get_status_code(exc: BaseException) -> int | None:
@@ -265,6 +283,8 @@ class LLMClient:
         reraise=True,
     )
     def _call_provider(self, **kwargs):
+        # Tenacity owns retries so LiteLLM cannot silently multiply attempts.
+        kwargs.setdefault("num_retries", 0)
         return litellm.completion(**kwargs)
 
     def complete(
@@ -289,15 +309,19 @@ class LLMClient:
 
             if schema:
                 json_schema["schema"] = normalize_json_schema(schema)
+        # Preserve LiteLLM's native model routing in direct mode. The
+        # working main-branch Vercel configuration passes the configured
+        # model ID unchanged; adding an openai/ prefix changes the provider
+        # adapter and transport path.
         model = self.config.model
-
-        if self.config.llm_mode == "gateway":
-            model = f"openai/{model}"
         kwargs = {
             "model": model,
             "messages": messages,
             "timeout": self.config.timeout,
         }
+        if self.config.llm_mode == "gateway":
+            # LiteLLM Proxy mode is distinct from direct provider/gateway mode.
+            kwargs["use_litellm_proxy"] = True
         if self.config.max_tokens is not None:
             kwargs["max_tokens"] = self.config.max_tokens
         if self.config.llm_mode == "gateway" or not self.config.model.startswith(
@@ -319,6 +343,12 @@ class LLMClient:
         if tool_choice is not None:
             kwargs["tool_choice"] = tool_choice
 
+        endpoint_name = (
+            "vercel_ai_gateway"
+            if self.config.llm_mode == "direct"
+            else "litellm_proxy"
+        )
+
         try:
             logger.info(
                 "LLM request diagnostics: model=%s messages=%d "
@@ -334,14 +364,15 @@ class LLMClient:
             with start_observation(
                 name="llm.completion",
                 as_type="generation",
-                model=model,
+                model=self.config.model,
                 model_parameters={
                     "temperature": self.config.temperature,
                     "max_tokens": self.config.max_tokens,
                     "timeout": self.config.timeout,
                 },
                 metadata={
-                    "provider": "litellm",
+                    "provider": endpoint_name,
+                    "llm_client": "litellm_sdk",
                     "llm_mode": self.config.llm_mode,
                     "retry_count": 0,
                     "fallback_used": False,
@@ -401,14 +432,15 @@ class LLMClient:
 
                 _safe_update(
                     generation,
-                    model=model,
+                    model=self.config.model,
                     usage_details={
                         "input_tokens": prompt_tokens,
                         "output_tokens": completion_tokens,
                     },
                     cost_details={"total": cost_usd} if cost_usd is not None else None,
                     metadata={
-                        "provider": "litellm",
+                        "provider": endpoint_name,
+                        "llm_client": "litellm_sdk",
                         "llm_mode": self.config.llm_mode,
                         "retry_count": max(0, _attempt_count.get() - 1),
                         "fallback_used": False,

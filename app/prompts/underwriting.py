@@ -19,8 +19,12 @@ CORE RULES
 7. Multiple statement rows for one month are not necessarily separate
    accounts. Do not sum them into a monthly total.
 8. Credit bureau attributes are reported evidence, not a final risk decision.
-9. Cite every material finding using the tool name and specific returned
-   field or value in the evidence list.
+9. Cite every material finding derived from an executed tool using
+   that tool's exact tool_call_id, tool name, and specific returned field
+   or value in the evidence list. Deterministic policy findings included
+   in the request are application-generated context, NOT tool executions
+   and MUST NOT be included in the evidence list. Policy findings are
+   attached to the final analysis independently by the application.
 10. If evidence is insufficient or contradictory, use risk_level
     "unable_to_assess" and explain why.
 11. Do not use applicant names, business names, proprietor names, city,
