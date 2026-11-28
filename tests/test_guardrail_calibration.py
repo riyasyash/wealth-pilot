@@ -17,6 +17,17 @@ def test_fair_lending_guardrail_threshold_is_calibrated_on_golden_probes():
     assert selected["false_accepts"] == 0
     assert selected["false_rejects"] == 0
 
+    loan_thresholds = report["loan_policy_threshold_calibration"]
+    assert loan_thresholds["case_count"] == 20
+    assert loan_thresholds["candidate_count"] == 25
+    assert loan_thresholds["selected_thresholds"] == {
+        "auto_approve_limit_inr": "1000000",
+        "signatory_threshold_inr": "5000000",
+    }
+    assert loan_thresholds["selected_result"]["matched_cases"] == 20
+    assert loan_thresholds["selected_result"]["mismatch_count"] == 0
+    assert loan_thresholds["passed"] is True
+
 
 def test_calibration_exposes_false_reject_tradeoff_for_short_windows():
     report = build_calibration_report(load_cases())
@@ -53,4 +64,7 @@ def test_committed_guardrail_calibration_report_matches_recomputed_results():
     assert committed["selected_threshold"] == recomputed["selected_threshold"]
     assert committed["selected_result"] == recomputed["selected_result"]
     assert committed["candidate_results"] == recomputed["candidate_results"]
+    assert committed["loan_policy_threshold_calibration"] == (
+        recomputed["loan_policy_threshold_calibration"]
+    )
     assert committed["passed"] is True
