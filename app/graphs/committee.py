@@ -2,12 +2,14 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from app.core.guardrails import scan_fair_lending_rationale
 from app.domain.committee_models import (
     CommitteeAssessment,
 )
 from app.graphs.committee_routing import (
     DEFAULT_MAX_COMMITTEE_REVISIONS,
     decide_committee_route,
+    enforce_compliance_guardrail,
 )
 
 
@@ -101,6 +103,25 @@ def compliance_reviewer_node(
         retrieved_policy_context=policy_context,
     )
 
+    deterministic_findings = scan_fair_lending_rationale(
+        summary=state["risk_analysis"].summary,
+        key_risks=state["risk_analysis"].key_risks,
+        mitigants=state["risk_analysis"].mitigants,
+        limitations=state["risk_analysis"].limitations,
+    )
+
+    if deterministic_findings:
+        review = review.model_copy(
+            update={
+                "status": "concern",
+                "fair_lending_concerns": list(
+                    dict.fromkeys(
+                        review.fair_lending_concerns + deterministic_findings
+                    )
+                ),
+            }
+        )
+
     return {
         "compliance_review": review,
         "audit_events": [
@@ -108,6 +129,7 @@ def compliance_reviewer_node(
                 "event_type": "committee_compliance_review_completed",
                 "application_id": state["application_id"],
                 "status": review.status,
+                "deterministic_guardrail_findings": len(deterministic_findings),
                 "occurred_at": _now(),
             }
         ],
@@ -133,6 +155,10 @@ def committee_critic_node(
         critique=critique,
         revision_count=revision_count,
         max_revisions=max_revisions,
+    )
+    routing = enforce_compliance_guardrail(
+        routing=routing,
+        compliance_review=state["compliance_review"],
     )
 
     evidence_sufficiency = state["risk_analysis"].evidence_sufficiency
@@ -164,6 +190,10 @@ def committee_critic_node(
                 "verdict": critique.verdict,
                 "route": routing.route,
                 "reason_code": routing.reason_code,
+                "compliance_guardrail_triggered": (
+                    routing.reason_code == "compliance_guardrail_triggered"
+                ),
+                "compliance_review_status": state["compliance_review"].status,
                 "revision_count": revision_count,
                 "occurred_at": _now(),
             }
@@ -228,15 +258,17 @@ def analyst_revision_node(
 
 
 def committee_escalation_node(state) -> dict:
-    # The existing deterministic route node will convert this
-    # into a human-review routing decision.
+    # The deterministic router preserves the explicit compliance reason.
+    reason_code = state["committee_routing_decision"].reason_code
+    guardrail_triggered = reason_code == "compliance_guardrail_triggered"
     return {
         "requires_human_review": True,
+        "compliance_guardrail_triggered": guardrail_triggered,
         "audit_events": [
             {
                 "event_type": "committee_escalated_to_human",
                 "application_id": state["application_id"],
-                "reason_code": (state["committee_routing_decision"].reason_code),
+                "reason_code": reason_code,
                 "occurred_at": _now(),
             }
         ],

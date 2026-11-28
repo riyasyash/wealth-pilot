@@ -126,6 +126,7 @@ class CommitteeAssessment(BaseModel):
         default_factory=list,
     )
 
+
 CommitteeRoute = Literal[
     "continue",
     "revise_analyst",
@@ -137,6 +138,7 @@ CommitteeRouteReason = Literal[
     "critic_requested_revision",
     "revision_limit_reached",
     "critic_escalated",
+    "compliance_guardrail_triggered",
 ]
 
 
