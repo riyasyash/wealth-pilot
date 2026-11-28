@@ -663,6 +663,34 @@ python -m evals.underwriting.threshold_calibration
 
 The sweep report is written to `reports/underwriting-threshold-calibration.json`. It calibrates the LLM-judge quality gate; it does not change lending-policy values.
 
+### Live Analyst human hand-off tool evidence
+
+The Analyst can select the typed `request_human_review` tool when evidence is
+insufficient, the case is borderline, policy interpretation is uncertain, or
+a compliance concern prevents a safe conclusion. Run the dedicated live
+evaluation with a configured LLM provider:
+
+```bash
+python -m scripts.run_human_handoff_tool_evaluation
+```
+
+The script uses a synthetic incomplete-evidence fixture and records the
+model-selected tool name, structured arguments, tool execution result and
+application-generated hand-off metadata. It deliberately does not persist
+prompts, completions or applicant payloads. The command exits non-zero unless
+the model selects and successfully executes the hand-off tool.
+
+The report is written to
+`reports/underwriting-human-handoff-tool-run.json`. Review the output,
+confirm that it contains no sensitive data, and commit it as evaluation
+evidence. This live run proves Analyst tool selection and execution; the
+LangGraph interrupt, reviewer authorization and resume path are covered
+separately by the underwriting graph human-review tests.
+
+This evaluation requires a working LLM provider configuration and may incur
+provider usage costs. A failed run must not be replaced with a fabricated
+success report.
+
 ### Deterministic underwriting policy conformance
 
 The policy conformance suite runs controlled scenarios through the deterministic financial rules engine. It covers policy pass/fail outcomes, decision effects, missing evidence and threshold boundaries. Its expected labels are derived from the configured synthetic policy; they are not observed repayment/default outcomes.
