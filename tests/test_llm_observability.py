@@ -83,7 +83,7 @@ def test_llm_generation_records_model_usage_and_cost(monkeypatch):
 
     assert observation_args["name"] == "llm.completion"
     assert observation_args["as_type"] == "generation"
-    assert observation_args["model"] == "test-model"
+    assert observation_args["model"] == "openai/test-model"
     assert observation_args["model_parameters"]["temperature"] == 0.2
 
     assert observation.updates == [
@@ -95,7 +95,8 @@ def test_llm_generation_records_model_usage_and_cost(monkeypatch):
             },
             "cost_details": {"total": 0.0025},
             "metadata": {
-                "provider": "litellm",
+                "provider": "vercel_ai_gateway",
+                "llm_client": "litellm_sdk",
                 "llm_mode": client.config.llm_mode,
                 "retry_count": 0,
                 "fallback_used": False,
@@ -249,7 +250,8 @@ def test_generation_records_degradation_metadata(monkeypatch):
 
     assert metadata_updates == [
         {
-            "provider": "litellm",
+            "provider": "vercel_ai_gateway",
+            "llm_client": "litellm_sdk",
             "llm_mode": "direct",
             "retry_count": 0,
             "fallback_used": False,
