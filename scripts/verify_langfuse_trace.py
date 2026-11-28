@@ -133,14 +133,50 @@ def inspect_trace(observations: list[dict[str, Any]]) -> dict[str, Any]:
             total_cost += cost_value
             cost_values_found += 1
 
+        metadata = as_dict(value(row, "metadata", default={}))
+        retry_count = as_number(get_value(metadata, "retry_count"))
+        fallback_used = get_value(metadata, "fallback_used")
+        breaker_state = get_value(metadata, "circuit_breaker_state")
+
         generation_details.append({
             "name": value(row, "name"),
             "model_present": bool(model),
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
             "cost": cost_value,
-            "metadata_keys": sorted(as_dict(value(row, "metadata", default={})).keys()),
+            "metadata_keys": sorted(metadata.keys()),
+            # Export only the three explicitly approved degradation fields.
+            # Never include arbitrary metadata, prompts, completions or inputs.
+            "retry_count": int(retry_count) if retry_count is not None else None,
+            "fallback_used": fallback_used if isinstance(fallback_used, bool) else None,
+            "circuit_breaker_state": (
+                str(breaker_state).lower()
+                if str(breaker_state).lower() in {"closed", "open", "half_open"}
+                else None
+            ),
         })
+
+    degradation = {
+        "retry_count_available": bool(generations) and all(
+            item["retry_count"] is not None for item in generation_details
+        ),
+        "fallback_flag_available": bool(generations) and all(
+            item["fallback_used"] is not None for item in generation_details
+        ),
+        "breaker_state_available": bool(generations) and all(
+            item["circuit_breaker_state"] is not None for item in generation_details
+        ),
+        "retry_generations": sum(
+            1 for item in generation_details if (item["retry_count"] or 0) > 0
+        ),
+        "fallback_generations": sum(
+            1 for item in generation_details if item["fallback_used"] is True
+        ),
+        "breaker_state_counts": {
+            state: sum(1 for item in generation_details if item["circuit_breaker_state"] == state)
+            for state in ("closed", "open", "half_open")
+        },
+    }
 
     trace_context = as_dict(value(root, "traceContext", "trace_context", default={}))
     session_id = value(root, "sessionId", "session_id")
@@ -184,6 +220,7 @@ def inspect_trace(observations: list[dict[str, Any]]) -> dict[str, Any]:
             "cost_total": round(total_cost, 10),
             "items": generation_details,
         },
+        "degradation": degradation,
     }
 
 
@@ -255,6 +292,9 @@ def main() -> int:
         "pseudonymized_session_id_present": root["session_id_present"],
         "pseudonymized_user_id_present": root["user_id_present"],
         "explicit_tool_or_mcp_spans_found": s["tool_or_mcp_spans"] > 0,
+        "retry_count_metadata_verified": v["degradation"]["retry_count_available"],
+        "fallback_metadata_verified": v["degradation"]["fallback_flag_available"],
+        "circuit_breaker_state_metadata_verified": v["degradation"]["breaker_state_available"],
     }
     report["passed"] = all(report["checks"].values())
 
