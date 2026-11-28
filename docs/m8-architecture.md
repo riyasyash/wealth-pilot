@@ -327,6 +327,39 @@ The report is written to `reports/underwriting-policy-conformance.json`. It comp
 
 **Interpretation boundary:** Expected labels are derived from the repository's synthetic policy rules, not observed repayment/default outcomes. This validates implementation conformance; it does not establish predictive credit performance or statistically optimal lending thresholds. No lending-policy values are tuned from this fixture set. Revenue verification remains not_assessable.
 
+### 6.8 Fair-lending guardrail threshold calibration
+
+The deterministic fair-lending rationale scanner uses the named
+`FAIR_LENDING_NEGATION_WINDOW_CHARS` constant to recognize explicit
+exclusions without allowing a distant negation to exempt a protected
+attribute/proxy reference. The value is evaluated against a separate
+20-case fair-lending guardrail golden fixture.
+
+Run the calibration:
+
+~~~bash
+python -m evals.underwriting.guardrail_calibration
+~~~
+
+The sweep compares 16, 20, 40 and 60 character windows. It weights a
+missed prohibited reference more heavily than an unnecessary escalation
+and breaks ties by choosing the smallest window. The committed result
+selects 40 characters: 20/20 cases pass with zero false accepts and zero
+false rejects. The shorter windows produce false rejects; 60 performs
+equally but is broader than necessary.
+
+Evidence:
+- `evals/underwriting/cases/fair_lending_guardrail_cases.json`
+- `reports/fair-lending-guardrail-calibration.json`
+- `tests/test_guardrail_calibration.py`
+
+**Interpretation boundary:** This tunes only the lexical context window
+for explicit-exclusion handling. It does not calibrate DSCR, leverage,
+bureau-score, auto-approval or named-signatory lending thresholds, and
+it does not establish semantic fairness. The scanner remains a
+conservative lexical screen with documented paraphrase and indirect-proxy
+limitations.
+
 ### 6.8 Evaluation limitations
 
 The results must be interpreted within their scope:
@@ -508,7 +541,7 @@ These limitations are retained explicitly so that system capabilities and evalua
 |---|---|
 | M8.C1 — 20+ end-to-end cases | evals/underwriting/cases/golden_cases.json |
 | M8.C2 — Component evaluation and LLM judge | evals/underwriting/, evals/policy_qa/, reports/ |
-| M8.C3 — Code-enforced guardrails and evaluation evidence | app/core/guardrails.py, app/graphs/committee.py, app/graphs/committee_routing.py, app/graphs/routing.py, evals/underwriting/thresholds.py, evals/underwriting/policy_calibration.py, reports/underwriting-threshold-calibration.json, reports/underwriting-policy-conformance.json |
+| M8.C3 — Code-enforced guardrails and evaluation evidence | app/core/guardrails.py, app/graphs/committee.py, app/graphs/committee_routing.py, app/graphs/routing.py, evals/underwriting/guardrail_calibration.py, evals/underwriting/cases/fair_lending_guardrail_cases.json, reports/fair-lending-guardrail-calibration.json |
 | M8.C4 — FastAPI service and health | app/api/main.py, tests/test_api.py |
 | M8.C5 — Reproducible setup | README.md, .env.example, requirements.txt, requirements-dev.txt, .github/workflows/ci.yml |
 | M8.C6 — Architecture document | docs/m8-architecture.md |
