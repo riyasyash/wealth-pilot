@@ -59,7 +59,7 @@
   "passed": true,
   "loan_policy_threshold_calibration": {
     "source_fixture": "evals/underwriting/cases/golden_cases.json",
-    "selection_method": "Sweep 25 pairs of candidate auto-approval and named-signatory thresholds. Weight a false auto-approval 5x a false manual review; break ties by proximity to the centrally configured policy values.",
+    "selection_method": "Sweep 25 pairs of candidate auto-approval and named-signatory thresholds. Weight a false auto-approval 5x a false manual review, and a reason-code mismatch 1x; break ties by proximity to the centrally configured policy values.",
     "configured_thresholds": {
       "auto_approve_limit_inr": "1000000",
       "signatory_threshold_inr": "5000000"
