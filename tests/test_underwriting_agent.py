@@ -1465,3 +1465,116 @@ def test_validate_evidence_normalizes_content_data_prefix():
 
     assert validated[0].source == "bureau_score"
     assert validated[0].finding == "bureau_score = 782"
+
+
+def test_agent_executes_required_loan_interest_from_validated_dscr_inputs(monkeypatch):
+    executed_interest = []
+
+    def fake_calculate_dscr(args):
+        return {
+            "assessment_rate_pct": "13.5",
+            "dscr": "1.42",
+            "currency": "INR",
+        }
+
+    def fake_calculate_loan_interest(args):
+        executed_interest.append(args)
+        return {
+            "principal_inr": str(args.principal_inr),
+            "annual_interest_rate_pct": str(args.annual_interest_rate_pct),
+            "tenor_months": args.tenor_months,
+            "monthly_emi_inr": "30500.00",
+            "total_repayment_inr": "1098000.00",
+            "total_interest_inr": "198000.00",
+            "repayment_method": "monthly_reducing_balance",
+            "currency": "INR",
+        }
+
+    monkeypatch.setattr(financial, "calculate_dscr", fake_calculate_dscr)
+    monkeypatch.setattr(financial, "calculate_loan_interest", fake_calculate_loan_interest)
+
+    dscr_call = LLMToolCall(
+        id="call_dscr_required",
+        name="calculate_dscr",
+        arguments=json.dumps(
+            {
+                "ebitda_inr": "2633000",
+                "existing_annual_debt_service_inr": "296000",
+                "proposed_loan_amount_inr": "900000",
+                "tenor_months": 36,
+            }
+        ),
+    )
+    llm = FakeLLM(
+        [
+            llm_result(tool_calls=[dscr_call]),
+            # Simulate a provider returning a final response despite tool_choice=required.
+            llm_result(content=VALID_ANALYSIS),
+            llm_result(content=VALID_ANALYSIS),
+        ]
+    )
+
+    agent = make_agent(
+        llm,
+        required_tool_names=("calculate_dscr", "calculate_loan_interest"),
+        bureau_lookup=lambda args: valid_bureau_report(),
+    )
+    result = agent.analyze(valid_request())
+
+    assert len(executed_interest) == 1
+    assert executed_interest[0].principal_inr == valid_request().requested_amount_inr
+    assert executed_interest[0].annual_interest_rate_pct == Decimal("13.5")
+    assert executed_interest[0].tenor_months == valid_request().requested_tenor_months
+    assert result.risk_level == "unable_to_assess"
+
+    final_messages = llm.calls[2]["messages"]
+    app_tool_call = next(
+        message for message in final_messages
+        if message.get("role") == "assistant"
+        and message.get("tool_calls")
+        and message["tool_calls"][0]["id"].startswith("app_required_")
+    )
+    app_tool_result = next(
+        message for message in final_messages
+        if message.get("role") == "tool"
+        and message.get("tool_call_id", "").startswith("app_required_")
+    )
+    assert app_tool_call["tool_calls"][0]["function"]["name"] == "calculate_loan_interest"
+    assert json.loads(app_tool_result["content"])["ok"] is True
+
+
+def test_agent_does_not_invent_loan_interest_rate_when_dscr_result_is_missing(monkeypatch):
+    monkeypatch.setattr(
+        financial,
+        "calculate_dscr",
+        lambda args: {"dscr": "1.35", "currency": "INR"},
+    )
+    dscr_call = LLMToolCall(
+        id="call_dscr_without_rate",
+        name="calculate_dscr",
+        arguments=json.dumps(
+            {
+                "ebitda_inr": "2633000",
+                "existing_annual_debt_service_inr": "296000",
+                "proposed_loan_amount_inr": "900000",
+                "tenor_months": 36,
+            }
+        ),
+    )
+    llm = FakeLLM(
+        [
+            llm_result(tool_calls=[dscr_call]),
+            llm_result(content=VALID_ANALYSIS),
+        ]
+    )
+    agent = make_agent(
+        llm,
+        required_tool_names=("calculate_dscr", "calculate_loan_interest"),
+        bureau_lookup=lambda args: valid_bureau_report(),
+    )
+
+    with pytest.raises(
+        UnderwritingAgentError,
+        match="without the validated DSCR assessment rate",
+    ):
+        agent.analyze(valid_request())
