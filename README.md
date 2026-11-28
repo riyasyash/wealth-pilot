@@ -74,6 +74,8 @@ A deterministic LangGraph workflow coordinates the agents and controls execution
 
 ### Human-in-the-loop review
 
+- The Analyst can invoke the typed `request_human_review` tool when the assessment is borderline, evidence is insufficient or a compliance concern prevents a safe conclusion.
+- The tool returns a structured hand-off request only; the existing LangGraph interrupt performs the pause and the reviewer-authorization service controls resumption.
 - Uses LangGraph interrupts to pause underwriting workflows.
 - Persists workflow state through SQLite checkpointing.
 - Validates reviewer authorisation before accepting review decisions.
