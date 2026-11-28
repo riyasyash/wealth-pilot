@@ -350,13 +350,14 @@ def build_calibration_report(
         "loan_policy_threshold_calibration": policy_calibration,
         "interpretation": {
             "scope": (
-                "Calibration of the lexical explicit-exclusion context window used "
-                "by the deterministic fair-lending rationale scanner."
+                "Calibration of the lexical explicit-exclusion context window and "
+                "synthetic golden-set conformance sweep for auto-approval and "
+                "named-signatory routing thresholds."
             ),
             "not_a_claim": (
                 "This does not establish semantic fairness, detect every paraphrased "
-                "or indirect proxy, calibrate lending-policy thresholds, or validate "
-                "credit-risk performance."
+                "or indirect proxy, calibrate DSCR, leverage or bureau-score thresholds, "
+                "or validate predictive credit-risk performance."
             ),
             "decision_boundary": (
                 "A detected protected-attribute/proxy reference remains a human-review "
@@ -389,6 +390,9 @@ def main() -> int:
                 "selected_threshold": report["selected_threshold"],
                 "case_count": report["case_count"],
                 "selected_result": report["selected_result"],
+                "loan_policy_threshold_calibration": report[
+                    "loan_policy_threshold_calibration"
+                ]["selected_thresholds"],
                 "report": str(args.output),
             },
             indent=2,
