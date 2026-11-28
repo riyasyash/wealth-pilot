@@ -4,6 +4,9 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+VERCEL_AI_GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh/v1"
+DEFAULT_VERCEL_MODEL = "google/gemini-2.5-flash-lite"
+
 
 @dataclass(frozen=True)
 class LLMConfig:
@@ -17,10 +20,29 @@ class LLMConfig:
 
     @classmethod
     def from_env(cls) -> "LLMConfig":
-        model = os.getenv("LLM_MODEL")
+        llm_mode = os.getenv("LLM_MODE", "direct").strip().lower()
+        if llm_mode not in {"direct", "gateway"}:
+            raise ValueError(
+                "LLM_MODE must be either 'direct' (Vercel AI Gateway) "
+                "or 'gateway' (LiteLLM Proxy)"
+            )
 
+        model = os.getenv("LLM_MODEL") or (
+            DEFAULT_VERCEL_MODEL if llm_mode == "direct" else None
+        )
         if not model:
-            raise ValueError("LLM_MODEL environment variable is required")
+            raise ValueError(
+                "LLM_MODEL environment variable is required when LLM_MODE=gateway"
+            )
+
+        api_base = os.getenv("LLM_API_BASE") or (
+            VERCEL_AI_GATEWAY_BASE_URL if llm_mode == "direct" else None
+        )
+        if not api_base:
+            raise ValueError(
+                "LLM_API_BASE is required when LLM_MODE=gateway; "
+                "set it to your LiteLLM Proxy /v1 endpoint"
+            )
 
         return cls(
             model=model,
@@ -32,6 +54,6 @@ class LLMConfig:
             ),
             timeout=int(os.getenv("LLM_TIMEOUT", "60")),
             api_key=os.getenv("LLM_API_KEY"),
-            api_base=os.getenv("LLM_API_BASE"),
-            llm_mode=os.getenv("LLM_MODE", "direct"),
+            api_base=api_base.rstrip("/"),
+            llm_mode=llm_mode,
         )
