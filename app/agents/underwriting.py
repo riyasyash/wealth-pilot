@@ -173,56 +173,26 @@ class UnderwritingAgent:
                             for schema in tool_schemas
                             if schema["function"]["name"] == "request_human_review"
                         )
+                        # Partial source coverage is not relabelled as
+                        # insufficient, but it is not safe for autonomous completion:
+                        # require an explicit human-review hand-off for both limited
+                        # and insufficient evidence.
+                        mandatory_handoff = evidence_sufficiency.status in {
+                            "limited",
+                            "insufficient",
+                        }
                         handoff_response = self.llm.complete(
                             messages,
                             tools=[handoff_schema],
-                            tool_choice="auto",
+                            tool_choice="required" if mandatory_handoff else "auto",
                         )
-
-                        # An insufficient-evidence result is an application-owned
-                        # safety condition. Give the analyst one explicit retry to
-                        # invoke the handoff tool before accepting any final analysis.
-                        if (
-                            not handoff_response.tool_calls
-                            and evidence_sufficiency.status == "insufficient"
-                        ):
-                            if handoff_response.content:
-                                messages.append(
-                                    {
-                                        "role": "assistant",
-                                        "content": handoff_response.content,
-                                    }
-                                )
-                            messages.append(
-                                {
-                                    "role": "user",
-                                    "content": (
-                                        "MANDATORY SAFETY ESCALATION: the application "
-                                        "has determined that evidence sufficiency is "
-                                        "'insufficient'. You must invoke the "
-                                        "request_human_review tool now with "
-                                        "reason_code='insufficient_evidence' and a "
-                                        "concise explanation of the missing evidence. "
-                                        "Do not return a final risk analysis without "
-                                        "requesting human review."
-                                    ),
-                                }
-                            )
-                            handoff_response = self.llm.complete(
-                                messages,
-                                tools=[handoff_schema],
-                                tool_choice="auto",
-                            )
 
                         handoff_decision_checked = True
 
-                        if (
-                            not handoff_response.tool_calls
-                            and evidence_sufficiency.status == "insufficient"
-                        ):
+                        if mandatory_handoff and not handoff_response.tool_calls:
                             raise UnderwritingAgentError(
                                 "Mandatory human review was not requested despite "
-                                "insufficient evidence."
+                                f"{evidence_sufficiency.status} evidence."
                             )
 
                         if handoff_response.tool_calls:
