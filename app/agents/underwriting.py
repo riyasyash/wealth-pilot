@@ -233,6 +233,17 @@ class UnderwritingAgent:
                                     )
                                     if result.get("ok") is True:
                                         human_review_handoff = result["data"]
+                                    elif call.name == "request_human_review":
+                                        # A malformed hand-off request must not silently
+                                        # become a non-review path.
+                                        human_review_handoff = {
+                                            "requested": True,
+                                            "reason_code": "analyst_uncertainty",
+                                            "reason": (
+                                                "The analyst requested human review, but "
+                                                "the hand-off details could not be validated."
+                                            ),
+                                        }
 
                                 messages.append(
                                     {
