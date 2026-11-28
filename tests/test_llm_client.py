@@ -391,3 +391,39 @@ def test_transient_http_statuses_are_retryable_but_client_errors_are_not():
     assert is_transient_error(ProviderError(429))
     assert not is_transient_error(ProviderError(401))
     assert not is_transient_error(ProviderError(400))
+
+
+def test_config_defaults_to_vercel_ai_gateway(monkeypatch):
+    from app.core.config import (
+        DEFAULT_VERCEL_MODEL,
+        VERCEL_AI_GATEWAY_BASE_URL,
+    )
+
+    for name in (
+        "LLM_MODE",
+        "LLM_MODEL",
+        "LLM_API_BASE",
+        "LLM_API_KEY",
+        "LLM_TEMPERATURE",
+        "LLM_MAX_TOKENS",
+        "LLM_TIMEOUT",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    config = LLMConfig.from_env()
+
+    assert config.llm_mode == "direct"
+    assert config.model == DEFAULT_VERCEL_MODEL
+    assert config.api_base == VERCEL_AI_GATEWAY_BASE_URL
+
+
+def test_gateway_config_normalizes_proxy_root_url(monkeypatch):
+    monkeypatch.setenv("LLM_MODE", "gateway")
+    monkeypatch.setenv("LLM_MODEL", "wealthpilot-gemini")
+    monkeypatch.setenv("LLM_API_BASE", "https://litellm.example.test/v1/")
+    monkeypatch.setenv("LLM_API_KEY", "proxy-test-key")
+
+    config = LLMConfig.from_env()
+
+    assert config.llm_mode == "gateway"
+    assert config.api_base == "https://litellm.example.test"
