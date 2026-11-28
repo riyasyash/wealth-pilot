@@ -492,7 +492,7 @@ class LLMClient:
                     cost_details={"total": cost_usd} if cost_usd is not None else None,
                     metadata={
                         "provider": endpoint_name,
-                    "llm_client": "litellm_sdk",
+                        "llm_client": "litellm_sdk",
                         "llm_mode": self.config.llm_mode,
                         "retry_count": max(0, _attempt_count.get() - 1),
                         "fallback_used": False,
