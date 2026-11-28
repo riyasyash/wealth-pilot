@@ -239,6 +239,7 @@ def analyst_revision_node(
         "risk_level": revised_analysis.risk_level,
         "requires_human_review": (
             revised_analysis.risk_level in {"medium", "high", "unable_to_assess"}
+            or revised_analysis.human_review_requested
         ),
         "policy_checks": revised_analysis.policy_checks,
         "evidence_complete": evidence_complete,
