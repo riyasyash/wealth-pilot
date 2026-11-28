@@ -214,6 +214,15 @@ class UnderwritingAgent:
                                             ),
                                         },
                                     }
+                                    if index == 0:
+                                        human_review_handoff = {
+                                            "requested": True,
+                                            "reason_code": "analyst_uncertainty",
+                                            "reason": (
+                                                "The analyst requested human review, but "
+                                                "the hand-off tool call was not permitted."
+                                            ),
+                                        }
                                 elif executed_tool_calls >= self.max_tool_calls:
                                     result = {
                                         "ok": False,
@@ -224,6 +233,14 @@ class UnderwritingAgent:
                                                 "has been reached."
                                             ),
                                         },
+                                    }
+                                    human_review_handoff = {
+                                        "requested": True,
+                                        "reason_code": "analyst_uncertainty",
+                                        "reason": (
+                                            "The analyst requested human review, but the "
+                                            "tool execution limit was reached."
+                                        ),
                                     }
                                 else:
                                     executed_tool_calls += 1
