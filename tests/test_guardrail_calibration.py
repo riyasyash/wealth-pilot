@@ -37,7 +37,8 @@ def test_calibration_exposes_false_reject_tradeoff_for_short_windows():
         if result["weighted_error"] == 0
     )
 
-def test_committed_guardrail_calibration_report_matches_recomputed_results(tmp_path):
+
+def test_committed_guardrail_calibration_report_matches_recomputed_results():
     import json
     from pathlib import Path
 
