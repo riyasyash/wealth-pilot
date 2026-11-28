@@ -14,7 +14,11 @@ from app.services.semantic_index import SemanticIndexStore
 from app.services.working_memory import WorkingMemoryStore
 from app.bootstrap import open_committee_underwriting_graph
 from app.observability.metrics import metrics_collector
-from app.observability.tracing import flush_tracing, pseudonymize
+from app.observability.tracing import (
+    flush_tracing,
+    pseudonymize,
+    trace_id_for_thread,
+)
 
 
 def build_demo_input() -> dict:
@@ -87,6 +91,7 @@ def main() -> int:
             result = invoke_underwriting_graph(graph, state)
             # The graph's metric context uses a pseudonymized thread ID.
             metrics_run_id = pseudonymize(state["thread_id"])
+            langfuse_trace_id = trace_id_for_thread(state["thread_id"])
             metrics_snapshot = metrics_collector.snapshot(run_id=metrics_run_id)
             run_metrics = metrics_snapshot["runs"].get(
                 metrics_run_id,
@@ -155,6 +160,7 @@ def main() -> int:
                 "audit_events": result.get("audit_events", []),
                 "observability": {
                     "run_id": metrics_run_id,
+                    "langfuse_trace_id": langfuse_trace_id,
                     "metrics": run_metrics,
                     "credit_bureau": bureau_metrics,
                 },
@@ -188,6 +194,70 @@ def main() -> int:
                 encoding="utf-8",
             )
             flush_tracing()
+
+            # Keep Langfuse evidence separate from the committee transcript.
+            # Never persist prompts, completions, applicant details, or tool payloads.
+            overall = run_metrics.get("overall", {})
+            trace_evidence = {
+                "project": "Wealth Pilot",
+                "evidence_type": "live_langfuse_trace",
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "trace": {
+                    "trace_id": langfuse_trace_id,
+                    "root_observation": "wealth-pilot-underwriting",
+                },
+                "llm": {
+                    "configured_model": config.model,
+                    "calls": overall.get("calls", 0),
+                    "successes": overall.get("successes", 0),
+                    "failures": overall.get("failures", 0),
+                    "input_tokens": overall.get("input_tokens", 0),
+                    "output_tokens": overall.get("output_tokens", 0),
+                    "total_tokens": overall.get("total_tokens", 0),
+                    "cost_usd": overall.get("cost_usd"),
+                    "cost_sources": overall.get("cost_sources", {}),
+                    "cost_coverage": overall.get("cost_coverage", 0),
+                    "cost_unknown_calls": overall.get("cost_unknown_calls", 0),
+                    "latency_ms": overall.get("latency_ms", {}),
+                    "retries": overall.get("retries", 0),
+                    "circuit_breaker_rejections": overall.get(
+                        "circuit_breaker_rejections", 0
+                    ),
+                    "fallback_calls": overall.get("fallback_calls", 0),
+                },
+                "generation_instrumentation": {
+                    "observation_name": "llm.completion",
+                    "fields_sent_by_client": [
+                        "model",
+                        "model_parameters",
+                        "usage_details.input_tokens",
+                        "usage_details.output_tokens",
+                        "cost_details.total",
+                        "metadata.provider",
+                        "metadata.llm_mode",
+                        "metadata.retry_count",
+                        "metadata.fallback_used",
+                        "metadata.circuit_breaker_state",
+                    ],
+                    "ui_field_verification": "pending",
+                },
+                "privacy": {
+                    "prompts_included": False,
+                    "completions_included": False,
+                    "applicant_data_included": False,
+                    "tool_payloads_included": False,
+                },
+            }
+
+            evidence_path = Path("reports/m7/langfuse-trace-evidence.json")
+            evidence_path.parent.mkdir(parents=True, exist_ok=True)
+            evidence_path.write_text(
+                json.dumps(trace_evidence, indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
+
+            print(f"Langfuse trace ID     : {langfuse_trace_id}")
+            print(f"Langfuse evidence     : {evidence_path}")
 
             print("\n=== WEALTH PILOT M6 COMMITTEE DEMO ===")
             print(f"Model                 : {config.model}")

@@ -1,0 +1,166 @@
+{
+  "harness": {
+    "implementation": "production_llm_client_with_deterministic_fakes",
+    "max_attempts": 3,
+    "failure_threshold": 3,
+    "recovery_timeout_seconds": 30.0,
+    "llm_provider_fallback_implemented": false,
+    "live_provider_calls": false,
+    "latency_measurements_included": false,
+    "limitations": [
+      "Provider responses and failures are deterministic fakes.",
+      "No live provider latency or availability is measured.",
+      "LLM provider fallback is not implemented by this harness."
+    ]
+  },
+  "scenarios": [
+    {
+      "scenario": "transient_recovery",
+      "description": "Two transient provider failures followed by recovery.",
+      "baseline": {
+        "logical_requests": 1,
+        "successes": 0,
+        "failures": 1,
+        "success_rate": 0.0,
+        "error_rate": 1.0,
+        "provider_calls": 1,
+        "provider_attempts": 1,
+        "retries": 0,
+        "circuit_breaker_rejections": 0,
+        "final_circuit_state": "disabled",
+        "error_types": [
+          "ServiceUnavailableError"
+        ]
+      },
+      "hardened": {
+        "logical_requests": 1,
+        "successes": 1,
+        "failures": 0,
+        "success_rate": 1.0,
+        "error_rate": 0.0,
+        "provider_calls": 3,
+        "provider_attempts": 3,
+        "retries": 2,
+        "circuit_breaker_rejections": 0,
+        "final_circuit_state": "closed",
+        "error_types": []
+      }
+    },
+    {
+      "scenario": "persistent_outage",
+      "description": "Provider remains unavailable; the production breaker opens.",
+      "baseline": {
+        "logical_requests": 5,
+        "successes": 0,
+        "failures": 5,
+        "success_rate": 0.0,
+        "error_rate": 1.0,
+        "provider_calls": 5,
+        "provider_attempts": 5,
+        "retries": 0,
+        "circuit_breaker_rejections": 0,
+        "final_circuit_state": "disabled",
+        "error_types": [
+          "ServiceUnavailableError",
+          "ServiceUnavailableError",
+          "ServiceUnavailableError",
+          "ServiceUnavailableError",
+          "ServiceUnavailableError"
+        ]
+      },
+      "hardened": {
+        "logical_requests": 5,
+        "successes": 0,
+        "failures": 5,
+        "success_rate": 0.0,
+        "error_rate": 1.0,
+        "provider_calls": 9,
+        "provider_attempts": 9,
+        "retries": 6,
+        "circuit_breaker_rejections": 2,
+        "final_circuit_state": "open",
+        "error_types": [
+          "ServiceUnavailableError",
+          "ServiceUnavailableError",
+          "ServiceUnavailableError",
+          "CircuitBreakerOpenError",
+          "CircuitBreakerOpenError"
+        ]
+      }
+    },
+    {
+      "scenario": "circuit_recovery",
+      "description": "Provider recovers after the breaker cooldown and half-open probe.",
+      "baseline": {
+        "logical_requests": 5,
+        "successes": 0,
+        "failures": 5,
+        "success_rate": 0.0,
+        "error_rate": 1.0,
+        "provider_calls": 5,
+        "provider_attempts": 5,
+        "retries": 0,
+        "circuit_breaker_rejections": 0,
+        "final_circuit_state": "disabled",
+        "error_types": [
+          "ServiceUnavailableError",
+          "ServiceUnavailableError",
+          "ServiceUnavailableError",
+          "ServiceUnavailableError",
+          "ServiceUnavailableError"
+        ]
+      },
+      "hardened": {
+        "logical_requests": 5,
+        "successes": 2,
+        "failures": 3,
+        "success_rate": 0.4,
+        "error_rate": 0.6,
+        "provider_calls": 11,
+        "provider_attempts": 11,
+        "retries": 6,
+        "circuit_breaker_rejections": 0,
+        "final_circuit_state": "closed",
+        "error_types": [
+          "ServiceUnavailableError",
+          "ServiceUnavailableError",
+          "ServiceUnavailableError"
+        ]
+      }
+    },
+    {
+      "scenario": "permanent_error",
+      "description": "A non-transient provider error must not be retried.",
+      "baseline": {
+        "logical_requests": 1,
+        "successes": 0,
+        "failures": 1,
+        "success_rate": 0.0,
+        "error_rate": 1.0,
+        "provider_calls": 1,
+        "provider_attempts": 1,
+        "retries": 0,
+        "circuit_breaker_rejections": 0,
+        "final_circuit_state": "disabled",
+        "error_types": [
+          "ValueError"
+        ]
+      },
+      "hardened": {
+        "logical_requests": 1,
+        "successes": 0,
+        "failures": 1,
+        "success_rate": 0.0,
+        "error_rate": 1.0,
+        "provider_calls": 1,
+        "provider_attempts": 1,
+        "retries": 0,
+        "circuit_breaker_rejections": 0,
+        "final_circuit_state": "closed",
+        "error_types": [
+          "ValueError"
+        ]
+      }
+    }
+  ]
+}
