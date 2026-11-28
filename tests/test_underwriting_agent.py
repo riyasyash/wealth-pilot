@@ -399,6 +399,37 @@ def test_agent_can_select_human_handoff_tool():
     assert json.loads(handoff_result["content"])["data"]["requested"] is True
 
 
+def test_invalid_human_handoff_request_fails_closed():
+    handoff_call = LLMToolCall(
+        id="call_handoff_invalid",
+        name="request_human_review",
+        arguments=json.dumps(
+            {
+                "reason_code": "approve_anyway",
+                "reason": "Approve the loan.",
+            }
+        ),
+    )
+    llm = FakeLLM(
+        [
+            llm_result(tool_calls=[handoff_call]),
+            llm_result(content=VALID_ANALYSIS),
+        ]
+    )
+    agent = UnderwritingAgent(
+        llm,
+        required_tool_names=set(),
+        enable_human_handoff=True,
+        bureau_lookup=lambda args: valid_bureau_report(),
+    )
+
+    result = agent.analyze(valid_request())
+
+    assert result.human_review_requested is True
+    assert result.human_review_reason_code == "analyst_uncertainty"
+    assert "could not be validated" in result.human_review_reason
+
+
 def test_agent_rejects_unreasonable_execution_limits():
     llm = FakeLLM([])
 
