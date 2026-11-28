@@ -4,6 +4,7 @@ import pytest
 
 from app.domain.external_data_models import CreditBureauReport
 from app.domain.models import Sector
+from app.domain.policy_models import PolicyLimits
 from app.domain.underwriting_models import UnderwritingRequest
 from app.policies.loader import load_policy_bundle
 from app.services.underwriting_rules import evaluate_underwriting_rules
@@ -412,3 +413,62 @@ def test_dscr_below_sector_floor_but_above_one_requires_review(policies):
 
     assert check.status == "fail"
     assert check.decision_effect == "manual_review"
+
+
+def test_dscr_hard_decline_threshold_is_configurable(monkeypatch, policies):
+    custom_limits = PolicyLimits.model_validate(
+        {
+            **policies.limits.model_dump(),
+            "dscr_hard_decline_below": Decimal("1.10"),
+        }
+    )
+
+    custom_policies = policies.model_copy(update={"limits": custom_limits})
+
+    # Isolate the policy threshold from the EMI calculation.
+    monkeypatch.setattr(
+        "app.services.underwriting_rules._calculate_monthly_emi",
+        lambda *args, **kwargs: Decimal("0.00"),
+    )
+
+    request = valid_request(
+        ebitda_inr=Decimal("105000"),
+        existing_annual_debt_service_inr=Decimal("100000"),
+    )
+
+    result = evaluate_underwriting_rules(
+        request,
+        custom_policies,
+        valid_bureau_report(),
+    )
+
+    check = get_check(result, "MIN_DSCR")
+
+    assert check.observed_value == "1.0500"
+    assert check.threshold == "1.25"
+    assert check.status == "fail"
+    assert check.decision_effect == "hard_decline"
+
+
+def test_bureau_hard_decline_uses_configured_minimum_score(policies):
+    custom_limits = PolicyLimits.model_validate(
+        {
+            **policies.limits.model_dump(),
+            "min_bureau_score": 500,
+        }
+    )
+
+    custom_policies = policies.model_copy(update={"limits": custom_limits})
+
+    result = evaluate_underwriting_rules(
+        valid_request(),
+        custom_policies,
+        valid_bureau_report(bureau_score=475),
+    )
+
+    check = get_check(result, "MIN_BUREAU_SCORE")
+
+    assert check.observed_value == "475"
+    assert check.threshold == "500"
+    assert check.status == "fail"
+    assert check.decision_effect == "hard_decline"

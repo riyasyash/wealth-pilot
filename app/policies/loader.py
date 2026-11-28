@@ -146,6 +146,7 @@ def load_policy_limits(
 
     required = {
         "min_dscr",
+        "dscr_hard_decline_below",
         "min_months_operating",
         "max_leverage",
         "min_current_ratio",
@@ -164,6 +165,10 @@ def load_policy_limits(
 
     payload = {
         "min_dscr": _parse_decimal(values["min_dscr"], field_name="min_dscr"),
+        "dscr_hard_decline_below": _parse_decimal(
+            values["dscr_hard_decline_below"],
+            field_name="dscr_hard_decline_below",
+        ),
         "min_months_operating": _parse_int(
             values["min_months_operating"],
             field_name="min_months_operating",

@@ -142,7 +142,7 @@ def evaluate_underwriting_rules(
                         if dscr >= required_dscr
                         else (
                             "hard_decline"
-                            if dscr < Decimal("1.00")
+                            if dscr < limits.dscr_hard_decline_below
                             else "manual_review"
                         )
                     ),
@@ -372,7 +372,9 @@ def evaluate_underwriting_rules(
                     f"the minimum is {limits.min_bureau_score}."
                 ),
                 decision_effect=(
-                    "hard_decline" if bureau_report.bureau_score < 450 else "none"
+                    "hard_decline"
+                    if bureau_report.bureau_score < limits.min_bureau_score
+                    else "none"
                 ),
             )
         )

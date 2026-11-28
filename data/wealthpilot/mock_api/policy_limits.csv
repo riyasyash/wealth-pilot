@@ -1,5 +1,6 @@
 limit,value,unit,description
 min_dscr,1.25,ratio,"Minimum DSCR, unless the sector floor is higher"
+dscr_hard_decline_below,1.00,ratio,"DSCR below this value triggers hard decline"
 min_months_operating,24,months,Minimum operating history
 max_leverage,6.0,x EBITDA,"Existing debt plus the proposed loan, over EBITDA"
 min_current_ratio,1.1,ratio,Current assets over current liabilities

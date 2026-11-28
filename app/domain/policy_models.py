@@ -1,7 +1,7 @@
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.domain.models import Sector
 
@@ -19,6 +19,8 @@ class PolicyModel(BaseModel):
 
 class PolicyLimits(PolicyModel):
     min_dscr: Decimal = Field(gt=0)
+    dscr_hard_decline_below: Decimal = Field(gt=0)
+
     min_months_operating: int = Field(ge=0)
     max_leverage: Decimal = Field(gt=0)
     min_current_ratio: Decimal = Field(gt=0)
@@ -27,6 +29,15 @@ class PolicyLimits(PolicyModel):
     assessment_rate_pct: Decimal = Field(ge=0, le=100)
     auto_approve_limit_inr: Decimal = Field(ge=0)
     signatory_threshold_inr: Decimal = Field(ge=0)
+
+    @model_validator(mode="after")
+    def validate_dscr_thresholds(self):
+        if self.dscr_hard_decline_below >= self.min_dscr:
+            raise ValueError(
+                "DSCR hard-decline threshold must be below the minimum DSCR"
+            )
+
+        return self
 
 
 class SectorPolicy(PolicyModel):

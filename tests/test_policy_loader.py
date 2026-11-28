@@ -1,8 +1,10 @@
 from decimal import Decimal
 
+from pydantic import ValidationError
 import pytest
 
 from app.domain.models import Sector
+from app.domain.policy_models import PolicyLimits
 from app.policies.loader import (
     PolicyDataError,
     load_policy_bundle,
@@ -23,6 +25,7 @@ def test_load_policy_limits_from_repository_dataset():
     assert limits.assessment_rate_pct == Decimal("14.0")
     assert limits.auto_approve_limit_inr == Decimal("1000000")
     assert limits.signatory_threshold_inr == Decimal("5000000")
+    assert limits.dscr_hard_decline_below == Decimal("1.00")
 
 
 def test_load_sector_policies_from_repository_dataset():
@@ -108,3 +111,18 @@ def test_policy_loader_rejects_missing_sector_policy(tmp_path):
 def test_policy_loader_rejects_missing_file(tmp_path):
     with pytest.raises(PolicyDataError, match="unavailable"):
         load_policy_limits(tmp_path / "missing.csv")
+
+
+def test_policy_limits_reject_hard_decline_threshold_at_or_above_minimum():
+    limits = load_policy_limits()
+
+    payload = {
+        **limits.model_dump(),
+        "dscr_hard_decline_below": limits.min_dscr,
+    }
+
+    with pytest.raises(
+        ValidationError,
+        match="DSCR hard-decline threshold must be below the minimum DSCR",
+    ):
+        PolicyLimits.model_validate(payload)
