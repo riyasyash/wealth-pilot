@@ -98,6 +98,16 @@ def test_operating_history_fails_below_24_months(policies):
     assert get_check(result, "THIN_FILE").status == "fail"
 
 
+def test_operating_history_at_exact_minimum_passes(policies):
+    result = evaluate_underwriting_rules(
+        valid_request(months_operating=24),
+        policies,
+        valid_bureau_report(),
+    )
+
+    assert get_check(result, "MIN_OPERATING_HISTORY").status == "pass"
+
+
 def test_leverage_uses_existing_debt_plus_proposed_loan(policies):
     request = valid_request(
         existing_debt_inr=Decimal("5000000"),
@@ -116,6 +126,22 @@ def test_leverage_uses_existing_debt_plus_proposed_loan(policies):
     assert check.observed_value == "7.0000"
     assert check.threshold == "6.0"
     assert check.status == "fail"
+
+
+def test_leverage_at_exact_maximum_passes(policies):
+    result = evaluate_underwriting_rules(
+        valid_request(
+            existing_debt_inr=Decimal("5500000"),
+            requested_amount_inr=Decimal("500000"),
+            ebitda_inr=Decimal("1000000"),
+        ),
+        policies,
+        valid_bureau_report(),
+    )
+
+    check = get_check(result, "MAX_LEVERAGE")
+    assert check.observed_value == "6.0000"
+    assert check.status == "pass"
 
 
 def test_non_positive_ebitda_makes_leverage_not_assessable(policies):
@@ -143,6 +169,21 @@ def test_current_ratio_fails_below_1_1(policies):
     assert check.observed_value == "1.0000"
     assert check.threshold == "1.1"
     assert check.status == "fail"
+
+
+def test_current_ratio_at_exact_minimum_passes(policies):
+    result = evaluate_underwriting_rules(
+        valid_request(
+            current_assets_inr=Decimal("1100000"),
+            current_liabilities_inr=Decimal("1000000"),
+        ),
+        policies,
+        valid_bureau_report(),
+    )
+
+    check = get_check(result, "MIN_CURRENT_RATIO")
+    assert check.observed_value == "1.1000"
+    assert check.status == "pass"
 
 
 def test_zero_current_liabilities_are_not_assessable(policies):
@@ -214,6 +255,23 @@ def test_zero_active_trade_lines_triggers_thin_file(policies):
     )
 
     assert get_check(result, "THIN_FILE").status == "fail"
+
+
+def test_configured_active_trade_line_minimum_is_enforced(policies):
+    custom_limits = PolicyLimits.model_validate(
+        {**policies.limits.model_dump(), "min_active_trade_lines": 2}
+    )
+    custom_policies = policies.model_copy(update={"limits": custom_limits})
+
+    result = evaluate_underwriting_rules(
+        valid_request(),
+        custom_policies,
+        valid_bureau_report(active_trade_lines=1),
+    )
+
+    check = get_check(result, "THIN_FILE")
+    assert check.status == "fail"
+    assert check.threshold.endswith("active_trade_lines >= 2")
 
 
 def test_missing_operating_history_is_not_assessable_for_thin_file(policies):
@@ -394,6 +452,46 @@ def test_dscr_below_one_is_hard_decline(policies):
 
     assert check.status == "fail"
     assert check.decision_effect == "hard_decline"
+
+
+def test_dscr_exactly_at_hard_decline_boundary_requires_review(monkeypatch, policies):
+    monkeypatch.setattr(
+        "app.services.underwriting_rules._calculate_monthly_emi",
+        lambda *args, **kwargs: Decimal("0.00"),
+    )
+    result = evaluate_underwriting_rules(
+        valid_request(
+            ebitda_inr=Decimal("100000"),
+            existing_annual_debt_service_inr=Decimal("100000"),
+        ),
+        policies,
+        valid_bureau_report(),
+    )
+
+    check = get_check(result, "MIN_DSCR")
+    assert check.observed_value == "1.0000"
+    assert check.status == "fail"
+    assert check.decision_effect == "manual_review"
+
+
+def test_dscr_exactly_at_sector_floor_passes(monkeypatch, policies):
+    monkeypatch.setattr(
+        "app.services.underwriting_rules._calculate_monthly_emi",
+        lambda *args, **kwargs: Decimal("0.00"),
+    )
+    result = evaluate_underwriting_rules(
+        valid_request(
+            sector=Sector.LIGHT_ENGINEERING,
+            ebitda_inr=Decimal("135000"),
+            existing_annual_debt_service_inr=Decimal("100000"),
+        ),
+        policies,
+        valid_bureau_report(),
+    )
+
+    check = get_check(result, "MIN_DSCR")
+    assert check.observed_value == "1.3500"
+    assert check.status == "pass"
 
 
 def test_dscr_below_sector_floor_but_above_one_requires_review(policies):

@@ -35,6 +35,26 @@ def test_calculate_dscr_uses_configured_assessment_rate():
     assert result.dscr == Decimal("1.9342")
 
 
+def test_calculate_dscr_uses_policy_bundle_not_currency_reference_rates(monkeypatch, tmp_path):
+    rates_file = tmp_path / "reference_rates.csv"
+    rates_file.write_text(
+        "rate,value,as_of\\nUSD_INR,83.5,2026-08-01\\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(financial, "DEFAULT_REFERENCE_RATES_PATH", rates_file)
+
+    result = calculate_dscr(
+        CalculateDSCRInput(
+            ebitda_inr=Decimal("1286492"),
+            existing_annual_debt_service_inr=Decimal("296000"),
+            proposed_loan_amount_inr=Decimal("900000"),
+            tenor_months=36,
+        )
+    )
+
+    assert result.assessment_rate_pct == Decimal("14.0")
+
+
 def test_calculate_dscr_allows_negative_ebitda():
     result = calculate_dscr(
         CalculateDSCRInput(

@@ -1,29 +1,29 @@
 {
   "project": "Wealth Pilot",
   "evidence_type": "live_langfuse_trace",
-  "created_at": "2026-11-28T08:38:17.069619+00:00",
+  "created_at": "2026-11-28T12:00:34.336487+00:00",
   "trace": {
-    "trace_id": "1483b5081ed786ed96b3a99cfc588451",
+    "trace_id": "a4c762bf85903fd0715b7b38b064cc9c",
     "root_observation": "wealth-pilot-underwriting"
   },
   "llm": {
     "configured_model": "google/gemini-2.5-flash-lite",
-    "calls": 7,
-    "successes": 7,
+    "calls": 8,
+    "successes": 8,
     "failures": 0,
-    "input_tokens": 30173,
-    "output_tokens": 3508,
-    "total_tokens": 33681,
-    "cost_usd": 0.0044205,
+    "input_tokens": 38849,
+    "output_tokens": 5634,
+    "total_tokens": 44483,
+    "cost_usd": 0.0061385,
     "cost_sources": {
-      "estimated_list_price": 7
+      "estimated_list_price": 8
     },
     "cost_coverage": 1.0,
     "cost_unknown_calls": 0,
     "latency_ms": {
-      "avg": 2307.63,
-      "p95": 4382.24,
-      "max": 4382.24
+      "avg": 2614.59,
+      "p95": 4906.46,
+      "max": 4906.46
     },
     "retries": 0,
     "circuit_breaker_rejections": 0,

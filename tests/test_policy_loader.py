@@ -18,6 +18,7 @@ def test_load_policy_limits_from_repository_dataset():
 
     assert limits.min_dscr == Decimal("1.25")
     assert limits.min_months_operating == 24
+    assert limits.min_active_trade_lines == 1
     assert limits.max_leverage == Decimal("6.0")
     assert limits.min_current_ratio == Decimal("1.1")
     assert limits.min_bureau_score == 450
@@ -55,6 +56,7 @@ def test_policy_loader_rejects_duplicate_policy_limit(tmp_path):
         "min_dscr,1.25,ratio,Minimum DSCR\n"
         "min_dscr,1.30,ratio,Duplicate DSCR\n"
         "min_months_operating,24,months,Operating history\n"
+        "min_active_trade_lines,1,lines,Active trade lines\n"
         "max_leverage,6.0,x EBITDA,Leverage\n"
         "min_current_ratio,1.1,ratio,Current ratio\n"
         "min_bureau_score,450,score,Bureau score\n"

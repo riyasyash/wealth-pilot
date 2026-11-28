@@ -170,6 +170,7 @@ For additional implementation details, see:
 
 - [M5 — LangGraph Underwriting Architecture](docs/m5-architecture.md)
 - [M6 — Multi-Agent Underwriting Committee and MCP Architecture](docs/m6-architecture.md)
+- [M8 — Evaluation, Guardrails and Deployment Architecture](docs/m8-architecture.md)
 
 ---
 
@@ -200,7 +201,8 @@ wealth-pilot/
 ├── docs/
 │   ├── evaluation-results.md
 │   ├── m5-architecture.md
-│   └── m6-architecture.md
+│   ├── m6-architecture.md
+│   └── m8-architecture.md
 │
 ├── evals/
 │   ├── policy_qa/       # Retrieval and policy QA evaluation
@@ -209,11 +211,15 @@ wealth-pilot/
 ├── reports/
 │   ├── evaluation/      # Retrieval and experiment reports
 │   ├── m1/              # Intake evaluation reports
-│   └── m7/              # Fault-injection reports
+│   ├── m7/              # Fault-injection reports
+│   └── underwriting-threshold-calibration.json
 │
 ├── scripts/             # Indexing, demos and evaluation utilities
+│   └── docker_entrypoint.py
 ├── tests/               # Automated test suite
 ├── .env.example
+├── Dockerfile
+├── .dockerignore
 ├── requirements.in
 ├── requirements.txt
 ├── requirements-dev.in
@@ -238,9 +244,9 @@ The committed manifest describes:
 
 | Dataset | Records |
 |---|---:|
-| Applicants | 350 |
-| Credit bureau reports | 350 |
-| Bank statements | 1,200 |
+| Applicants | 351 |
+| Credit bureau reports | 351 |
+| Bank statements | 1,218 |
 | Past decisions | 220 |
 | Loan applications | 350 |
 | Underwriting reference records | 350 |
@@ -383,6 +389,39 @@ The API will report an unavailable runtime if the policy index is empty.
 
 ## 9. Running the Application
 
+### Run with Docker
+
+Build the image from the repository root:
+
+```bash
+docker build -t wealth-pilot:local .
+```
+
+Create a persistent volume for the Qdrant index and SQLite runtime state, then start the API:
+
+```bash
+docker volume create wealthpilot-runtime
+
+docker run --rm \
+  --name wealth-pilot \
+  --env-file .env \
+  -p 8000:8000 \
+  -v wealthpilot-runtime:/app/data/wealthpilot/runtime \
+  wealth-pilot:local
+```
+
+On first startup, the container builds the policy index if the persistent Qdrant store is empty. Subsequent starts reuse the indexed data. The volume also preserves working memory and LangGraph checkpoints. Keep `WEALTHPILOT_RUNTIME_DIR` and `WEALTHPILOT_QDRANT_PATH` aligned with the container paths shown above when overriding the defaults.
+
+Check readiness:
+
+```bash
+curl http://localhost:8000/health
+```
+
+Supply credentials through `.env` using `--env-file`; never bake secrets into the image.
+
+### Run without Docker
+
 ### Start the API server
 
 ```bash
@@ -428,7 +467,7 @@ curl -X POST http://localhost:8000/underwrite \
   -d '{
     "application_id": "ASH-DEMO-001",
     "applicant_id": "ASH-A-00001",
-    "application_text": "Business: Example Auto Components Pvt Ltd. The applicant requests an SME loan to purchase machinery and expand production capacity. Annual revenue is INR 85000000 and EBITDA is INR 16713441. Existing debt is INR 34114701.",
+    "application_text": "Business: Example Auto Components Pvt Ltd. Sector: Auto Components. Location: Pune, Maharashtra. The business requests a term loan of INR 20000000 for a tenor of 48 months. Purpose: Purchase machinery and expand production capacity. Annual revenue is INR 85000000. EBITDA is INR 16713441. Existing debt is INR 34114701.",
     "statement_start_month": "2025-02",
     "statement_end_month": "2026-07",
     "channel": "api",
@@ -600,6 +639,26 @@ The default output path is:
 
 This evaluation requires a working LLM provider configuration and may incur provider usage costs.
 
+Calibrate the live judge acceptance thresholds against the committed clean and adversarial calibration fixtures:
+
+```bash
+python -m evals.underwriting.threshold_calibration
+```
+
+The sweep report is written to `reports/underwriting-threshold-calibration.json`. It calibrates the LLM-judge quality gate; it does not change lending-policy values.
+
+### Deterministic underwriting policy conformance
+
+The policy conformance suite runs controlled scenarios through the deterministic financial rules engine. It covers policy pass/fail outcomes, decision effects, missing evidence and threshold boundaries. Its expected labels are derived from the configured synthetic policy; they are not observed repayment/default outcomes.
+
+Run:
+
+```bash
+python -m evals.underwriting.policy_calibration
+```
+
+The report is written to `reports/underwriting-policy-conformance.json`. It records case-level findings, policy false-accept/false-reject counts and unassessable evidence. This is policy conformance evidence, not predictive credit-risk validation or statistical tuning of lending thresholds.
+
 ### Automated tests
 
 Run the complete test suite:
@@ -609,6 +668,28 @@ pytest -q
 ```
 
 The repository configures branch coverage and a minimum coverage threshold of 80%.
+
+### Observability and reliability evidence
+
+Run the deterministic fault-injection harness against the production LLM client, with provider calls replaced by deterministic fakes:
+
+```bash
+python -m scripts.fault_injection.production_report \
+  --output reports/m7/fault-injection-production.json
+```
+
+The report records baseline versus hardened success rates, retries and circuit-breaker behaviour. It does not call a live provider or claim live latency measurements. The separate `reports/m7/fault-injection.json` report contains explicitly modelled latency assumptions, not production measurements.
+
+After running the multi-agent committee demo with Langfuse configured, verify the emitted trace without exporting prompts, completions or applicant payloads:
+
+```bash
+python -m scripts.verify_langfuse_trace \
+  --output reports/m7/langfuse-verification.json
+```
+
+The verifier checks nested node/tool spans, LLM generations, model/token/cost fields, pseudonymized session/user context and the allowlisted degradation metadata (`retry_count`, `fallback_used`, `circuit_breaker_state`). The verifier exits non-zero when required trace evidence is missing. Keep the resulting JSON report with the submission evidence.
+
+The metrics snapshot also evaluates initial operational warning thresholds defined in `app/observability/thresholds.py`: LLM error rate above 5%, LLM p95 latency above 10 seconds, fully-known LLM cost above $0.02 per request, credit-bureau error rate above 5%, and credit-bureau p95 latency above 5 seconds. These are service-observability warning defaults, not lending-policy thresholds or production SLO commitments. Unknown LLM cost is not treated as zero and does not trigger a cost alert.
 
 ---
 

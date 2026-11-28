@@ -280,6 +280,82 @@ class UnderwritingAgent:
                     )
 
                 continue
+            if "calculate_loan_interest" in pending_tool_names:
+                # Loan-interest inputs are application-owned: principal and tenor
+                # come from the validated request, while the assessment rate
+                # comes from the successful DSCR result. Do not depend on the
+                # model choosing this mandatory calculation tool.
+                dscr_result = next(
+                    (
+                        execution["data"]
+                        for execution in executed_tool_results.values()
+                        if execution["tool_name"] == "calculate_dscr"
+                    ),
+                    None,
+                )
+                if dscr_result is None or dscr_result.get("assessment_rate_pct") is None:
+                    raise UnderwritingAgentError(
+                        "The required loan-interest calculation cannot run "
+                        "without the validated DSCR assessment rate."
+                    )
+
+                application_tool_call_id = (
+                    f"app_required_calculate_loan_interest_{round_number}"
+                )
+                interest_arguments = json.dumps(
+                    {
+                        "principal_inr": str(request.requested_amount_inr),
+                        "annual_interest_rate_pct": str(
+                            dscr_result["assessment_rate_pct"]
+                        ),
+                        "tenor_months": request.requested_tenor_months,
+                    }
+                )
+                if executed_tool_calls >= self.max_tool_calls:
+                    raise UnderwritingAgentError(
+                        "The maximum number of tool executions has been reached."
+                    )
+                executed_tool_calls += 1
+                interest_result = self.registry.execute(
+                    "calculate_loan_interest",
+                    interest_arguments,
+                )
+
+                messages.append(
+                    {
+                        "role": "assistant",
+                        "content": None,
+                        "tool_calls": [
+                            {
+                                "id": application_tool_call_id,
+                                "type": "function",
+                                "function": {
+                                    "name": "calculate_loan_interest",
+                                    "arguments": interest_arguments,
+                                },
+                            }
+                        ],
+                    }
+                )
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": application_tool_call_id,
+                        "content": json.dumps(
+                            interest_result,
+                            ensure_ascii=False,
+                            default=str,
+                        ),
+                    }
+                )
+
+                if interest_result.get("ok") is True:
+                    executed_tool_results[application_tool_call_id] = {
+                        "tool_name": "calculate_loan_interest",
+                        "data": interest_result["data"],
+                    }
+                continue
+
             if pending_tool_names:
                 raise UnderwritingAgentError(
                     "The model returned a final analysis before completing "

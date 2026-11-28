@@ -22,6 +22,7 @@ class PolicyLimits(PolicyModel):
     dscr_hard_decline_below: Decimal = Field(gt=0)
 
     min_months_operating: int = Field(ge=0)
+    min_active_trade_lines: int = Field(ge=1)
     max_leverage: Decimal = Field(gt=0)
     min_current_ratio: Decimal = Field(gt=0)
     min_bureau_score: int = Field(ge=0)

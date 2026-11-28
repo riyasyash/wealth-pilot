@@ -148,6 +148,7 @@ def load_policy_limits(
         "min_dscr",
         "dscr_hard_decline_below",
         "min_months_operating",
+        "min_active_trade_lines",
         "max_leverage",
         "min_current_ratio",
         "min_bureau_score",
@@ -172,6 +173,10 @@ def load_policy_limits(
         "min_months_operating": _parse_int(
             values["min_months_operating"],
             field_name="min_months_operating",
+        ),
+        "min_active_trade_lines": _parse_int(
+            values["min_active_trade_lines"],
+            field_name="min_active_trade_lines",
         ),
         "max_leverage": _parse_decimal(
             values["max_leverage"], field_name="max_leverage"

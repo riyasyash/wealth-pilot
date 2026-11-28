@@ -34,6 +34,16 @@ RETRIEVAL_K = 5
 logger = logging.getLogger(__name__)
 
 
+def portable_report_path(path: Path) -> str:
+    """Return a repository-relative path without leaking host filesystem paths."""
+    resolved = path.expanduser().resolve()
+    try:
+        return resolved.relative_to(PROJECT_ROOT.resolve()).as_posix()
+    except ValueError:
+        # External paths are intentionally represented without host/user details.
+        return f"external/{resolved.name}"
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         description="Evaluate Wealth Pilot policy retrieval."
@@ -151,7 +161,7 @@ def run_evaluation(
         "schema_version": "1.0",
         "evaluation_type": "policy_retrieval_component",
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "dataset": str(dataset_path),
+        "dataset": portable_report_path(dataset_path),
         "dataset_case_count": len(cases),
         "indexed_chunk_count": indexed_chunks,
         "query_expansion_enabled": enable_query_expansion,

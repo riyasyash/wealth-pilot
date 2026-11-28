@@ -37,6 +37,16 @@ DEFAULT_QDRANT_PATH = PROJECT_ROOT / "data" / "wealthpilot" / "runtime" / "qdran
 logger = logging.getLogger(__name__)
 
 
+def portable_report_path(path: Path) -> str:
+    """Return a repository-relative path without leaking host filesystem paths."""
+    resolved = path.expanduser().resolve()
+    try:
+        return resolved.relative_to(PROJECT_ROOT.resolve()).as_posix()
+    except ValueError:
+        # External paths are intentionally represented without host/user details.
+        return f"external/{resolved.name}"
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Evaluate Wealth Pilot policy QA.")
 
@@ -205,8 +215,8 @@ def run_evaluation(
         "schema_version": "1.0",
         "evaluation_type": "policy_qa",
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "dataset": str(dataset_path),
-        "qdrant_path": str(qdrant_path),
+        "dataset": portable_report_path(dataset_path),
+        "qdrant_path": portable_report_path(qdrant_path),
         "judge_enabled": not skip_judge,
         "summary": {
             "total_cases": len(cases),

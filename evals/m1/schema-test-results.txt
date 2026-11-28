@@ -1,8 +1,8 @@
 ============================= test session starts ==============================
-platform darwin -- Python 3.15.0, pytest-9.2.0, pluggy-1.7.0 -- /Users/riyasyash/Documents/Workspace/hobby/WealthPilot/wealth-pilot/.venv/bin/python
+platform darwin -- Python 3.15.0, pytest-9.2.0, pluggy-1.7.0
 cachedir: .pytest_cache
 hypothesis profile 'default'
-rootdir: /Users/riyasyash/Documents/Workspace/hobby/WealthPilot/wealth-pilot
+rootdir: .
 configfile: pytest.ini (WARNING: ignoring pytest config in pyproject.toml!)
 testpaths: tests
 plugins: hypothesis-6.170.15, cov-7.1.0, mock-3.17.0

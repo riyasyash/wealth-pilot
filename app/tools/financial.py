@@ -3,6 +3,8 @@ import logging
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from pathlib import Path
 
+from app.policies.loader import load_policy_limits
+
 from app.domain.financial_models import (
     CalculateDSCRInput,
     CalculateLoanInterestInput,
@@ -172,12 +174,6 @@ def _load_reference_rates(
             "The reference-rate as-of date is invalid.",
         ) from exc
 
-    if "assessment_rate_pct" not in rates:
-        raise FinancialToolError(
-            "MISSING_ASSESSMENT_RATE",
-            "The configured assessment interest rate is missing.",
-        )
-
     return rates, as_of
 
 
@@ -192,8 +188,7 @@ def calculate_dscr(args: CalculateDSCRInput) -> DSCRResult:
     Returns the configured assessment rate, monthly EMI, proposed annual
     debt service, total annual debt service and DSCR.
     """
-    rates, _ = _load_reference_rates()
-    assessment_rate = rates["assessment_rate_pct"]
+    assessment_rate = load_policy_limits().assessment_rate_pct
 
     monthly_emi = _calculate_monthly_emi(
         principal=args.proposed_loan_amount_inr,

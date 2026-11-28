@@ -301,7 +301,33 @@ Evidence:
 - reports/underwriting-live-tool-usage.json
 - reports/underwriting-judge-calibration.json
 
-### 6.6 Evaluation limitations
+### 6.6 Judge threshold calibration
+
+The live judge uses centrally defined minimum dimension and overall scores in `evals/underwriting/thresholds.py`. The committed threshold-calibration report sweeps all 25 combinations of 1–5 thresholds against the five committed judge calibration fixtures. The selected 3/5 neutral-quality floor retains the clean control and rejects all four critical adversarial fixtures.
+
+Run:
+
+~~~bash
+python -m evals.underwriting.threshold_calibration
+~~~
+
+Evidence: `reports/underwriting-threshold-calibration.json`. This is calibration of the LLM-judge quality gate only. It does not tune DSCR, leverage, loan-size, bureau-score or other lending-policy values. The current 32-case deterministic workflow golden set uses adapters and does not calculate live financial metrics, so it cannot honestly be used to tune those policy values.
+
+### 6.7 Deterministic underwriting policy conformance
+
+The separate policy-conformance runner executes controlled scenarios directly against `evaluate_underwriting_rules` and the configured policy bundle. It covers a clean control, DSCR review and hard-decline outcomes, operating history, leverage, current ratio, bureau score, thin-file, delinquency, sector exposure, sector tenor, missing evidence and boundary behavior.
+
+Run:
+
+~~~bash
+python -m evals.underwriting.policy_calibration
+~~~
+
+The report is written to `reports/underwriting-policy-conformance.json`. It compares expected policy-engine statuses and decision effects with actual findings and records policy false accepts, policy false rejects, mismatches and not-assessable findings.
+
+**Interpretation boundary:** Expected labels are derived from the repository's synthetic policy rules, not observed repayment/default outcomes. This validates implementation conformance; it does not establish predictive credit performance or statistically optimal lending thresholds. No lending-policy values are tuned from this fixture set. Revenue verification remains not_assessable.
+
+### 6.8 Evaluation limitations
 
 The results must be interpreted within their scope:
 
@@ -405,7 +431,17 @@ To index both Markdown and PDF sources:
 python -m scripts.index_corpus --formats markdown pdf
 ~~~
 
-### 9.4 Start the API
+### 9.4 Container deployment
+
+The repository includes a Dockerfile and a first-start entrypoint. The entrypoint creates the Qdrant policy index when the persistent store is empty, then starts the FastAPI service. Mount the runtime directory as a persistent volume so the Qdrant index, working memory and LangGraph checkpoints survive container replacement.
+
+~~~bash
+docker build -t wealth-pilot:local .
+docker volume create wealthpilot-runtime
+docker run --rm --name wealth-pilot --env-file .env -p 8000:8000 -v wealthpilot-runtime:/app/data/wealthpilot/runtime wealth-pilot:local
+~~~
+
+### 9.5 Start the API without Docker
 
 ~~~bash
 uvicorn app.api.main:app --host 0.0.0.0 --port 8000
@@ -419,7 +455,7 @@ uvicorn app.api.main:app --host 0.0.0.0 --port 8000
 
 The health endpoint reports a degraded state with HTTP 503 when required runtime initialization is unavailable.
 
-### 9.5 Run automated tests
+### 9.6 Run automated tests
 
 ~~~bash
 pytest -q
@@ -429,7 +465,7 @@ The repository includes tests for intake and schema validation, financial tools,
 
 GitHub Actions runs the Python test suite on pull requests and pushes to main.
 
-### 9.6 Run evaluation suites
+### 9.7 Run evaluation suites
 
 Underwriting golden-set evaluation:
 
@@ -461,7 +497,8 @@ Live underwriting evaluation requires the configured LLM provider and API creden
 6. **Revenue verification:** Mock bank inflows are not correlated with declared revenue; revenue verification remains not_assessable.
 7. **Evaluation breadth:** The deterministic 32-case workflow evaluation and smaller live component evaluation provide complementary evidence, but a larger full-production-pipeline evaluation remains desirable.
 8. **Retrieval tuning:** The document-aware context experiment improved deterministic QA results but slightly reduced LLM judge scores.
-9. **Deployment packaging:** The repository provides a FastAPI service and reproducible Python setup; a Docker image and externally hosted deployment are not part of the current implementation.
+9. **Policy-threshold calibration:** A deterministic policy-conformance suite now checks controlled financial and evidence scenarios against the configured rules. It does not use observed repayment/default outcomes and therefore does not statistically tune or validate DSCR, leverage, loan-size or bureau thresholds. Those policy values remain unaltered. 
+10. **Externally hosted deployment:** A Dockerfile is provided for local/container deployment; an externally hosted public endpoint is not part of the current implementation.
 
 These limitations are retained explicitly so that system capabilities and evaluation claims remain auditable.
 
@@ -471,7 +508,7 @@ These limitations are retained explicitly so that system capabilities and evalua
 |---|---|
 | M8.C1 — 20+ end-to-end cases | evals/underwriting/cases/golden_cases.json |
 | M8.C2 — Component evaluation and LLM judge | evals/underwriting/, evals/policy_qa/, reports/ |
-| M8.C3 — Code-enforced guardrails | app/core/guardrails.py, app/graphs/committee.py, app/graphs/committee_routing.py, app/graphs/routing.py |
+| M8.C3 — Code-enforced guardrails and evaluation evidence | app/core/guardrails.py, app/graphs/committee.py, app/graphs/committee_routing.py, app/graphs/routing.py, evals/underwriting/thresholds.py, evals/underwriting/policy_calibration.py, reports/underwriting-threshold-calibration.json, reports/underwriting-policy-conformance.json |
 | M8.C4 — FastAPI service and health | app/api/main.py, tests/test_api.py |
 | M8.C5 — Reproducible setup | README.md, .env.example, requirements.txt, requirements-dev.txt, .github/workflows/ci.yml |
 | M8.C6 — Architecture document | docs/m8-architecture.md |
@@ -490,4 +527,4 @@ These limitations are retained explicitly so that system capabilities and evalua
 
 ---
 
-**Architecture status:** This document records the M8 architecture and evaluation evidence against the current repository implementation. Clean-clone reproducibility, Langfuse UI verification and remaining operational checks must be independently completed before claiming those items as verified.
+**Architecture status:** This document records the M8 architecture and evaluation evidence against the current repository implementation. The project owner reports that a fresh-clone setup is working. Evaluators should independently repeat the README steps. Langfuse UI field verification remains pending, and lending-policy threshold tuning against live financial golden cases remains a known gap.
