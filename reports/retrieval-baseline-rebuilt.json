@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "evaluation_type": "policy_retrieval_component",
   "created_at": "2026-11-26T14:50:25.810237+00:00",
-  "dataset": "/Users/riyasyash/Documents/Workspace/hobby/WealthPilot/wealth-pilot/data/wealthpilot/eval/golden_set.json",
+  "dataset": "data/wealthpilot/eval/golden_set.json",
   "dataset_case_count": 20,
   "indexed_chunk_count": 62,
   "query_expansion_enabled": false,
