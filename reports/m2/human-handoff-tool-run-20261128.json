@@ -1,0 +1,443 @@
+{
+  "schema_version": "1.1",
+  "evaluation_type": "live_analyst_human_handoff_tool_selection",
+  "created_at": "2026-11-28T15:34:31.927670+00:00",
+  "status": "passed",
+  "passed": true,
+  "fixture": {
+    "synthetic": true,
+    "scenario": "partial_bank_statement_coverage_requires_review",
+    "expected_evidence_sufficiency": "limited",
+    "requested_amount_inr": "20000000",
+    "requested_tenor_months": 48,
+    "financial_fields_provided": []
+  },
+  "model": "vercel_ai_gateway/google/gemini-2.5-flash-lite",
+  "llm_completions": [
+    {
+      "model": "vercel_ai_gateway/google/gemini-2.5-flash-lite",
+      "tool_choice": "required",
+      "offered_tools": [
+        "calculate_loan_interest",
+        "get_credit_bureau_report",
+        "get_bank_statement_analysis"
+      ],
+      "selected_tools": [
+        {
+          "tool_call_id": "fA4eMbwnSFWuqErj",
+          "name": "get_credit_bureau_report",
+          "arguments": {
+            "applicant_id": "ASH-A-00350"
+          }
+        },
+        {
+          "tool_call_id": "7nKHQ64sAqFM8qlO",
+          "name": "get_bank_statement_analysis",
+          "arguments": {
+            "end_month": "2026-06",
+            "applicant_id": "ASH-A-00350",
+            "start_month": "2025-01"
+          }
+        },
+        {
+          "tool_call_id": "X0b21FEhAjdDrKeH",
+          "name": "calculate_loan_interest",
+          "arguments": {
+            "tenor_months": 48,
+            "principal_inr": "20000000",
+            "annual_interest_rate_pct": "14.0"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "model": "vercel_ai_gateway/google/gemini-2.5-flash-lite",
+      "tool_choice": "auto",
+      "offered_tools": [
+        "request_human_review"
+      ],
+      "selected_tools": [],
+      "finish_reason": "stop"
+    },
+    {
+      "model": "vercel_ai_gateway/google/gemini-2.5-flash-lite",
+      "tool_choice": "auto",
+      "offered_tools": [
+        "request_human_review"
+      ],
+      "selected_tools": [
+        {
+          "tool_call_id": "tDb3Ni1CAnCraSaL",
+          "name": "request_human_review",
+          "arguments": {
+            "reason": "Evidence sufficiency is limited due to missing financial data (EBITDA, existing debt, current assets, current liabilities) and inability to verify revenue from bank statements.",
+            "reason_code": "insufficient_evidence"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "model": "vercel_ai_gateway/google/gemini-2.5-flash-lite",
+      "tool_choice": null,
+      "offered_tools": [],
+      "selected_tools": [],
+      "finish_reason": "stop"
+    }
+  ],
+  "llm_attempts": [
+    {
+      "call_number": 1,
+      "attempt_number": 1,
+      "status": "succeeded",
+      "model": "vercel_ai_gateway/google/gemini-2.5-flash-lite",
+      "latency_seconds": 1.42,
+      "error_type": null,
+      "provider_error_type": null,
+      "status_code": null,
+      "provider_attempts": null,
+      "retryable": false
+    },
+    {
+      "call_number": 2,
+      "attempt_number": 1,
+      "status": "succeeded",
+      "model": "vercel_ai_gateway/google/gemini-2.5-flash-lite",
+      "latency_seconds": 3.65,
+      "error_type": null,
+      "provider_error_type": null,
+      "status_code": null,
+      "provider_attempts": null,
+      "retryable": false
+    },
+    {
+      "call_number": 3,
+      "attempt_number": 1,
+      "status": "succeeded",
+      "model": "vercel_ai_gateway/google/gemini-2.5-flash-lite",
+      "latency_seconds": 1.08,
+      "error_type": null,
+      "provider_error_type": null,
+      "status_code": null,
+      "provider_attempts": null,
+      "retryable": false
+    },
+    {
+      "call_number": 4,
+      "attempt_number": 1,
+      "status": "succeeded",
+      "model": "vercel_ai_gateway/google/gemini-2.5-flash-lite",
+      "latency_seconds": 3.83,
+      "error_type": null,
+      "provider_error_type": null,
+      "status_code": null,
+      "provider_attempts": null,
+      "retryable": false
+    }
+  ],
+  "tool_executions": [
+    {
+      "name": "get_credit_bureau_report",
+      "arguments": {
+        "applicant_id": "ASH-A-00350"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "applicant_id": "ASH-A-00350",
+          "bureau_score": 720,
+          "enquiries_last_6m": 2,
+          "active_trade_lines": 8,
+          "dpd_30_last_12m": 0,
+          "dpd_90_ever": false,
+          "written_off_amount_inr": "0",
+          "report_pulled_on": "2026-07-13",
+          "source": "mock_credit_bureau",
+          "provider_id": "secondary",
+          "fallback_used": true,
+          "retrieval_attempts": 2
+        }
+      }
+    },
+    {
+      "name": "get_bank_statement_analysis",
+      "arguments": {
+        "end_month": "2026-06",
+        "applicant_id": "ASH-A-00350",
+        "start_month": "2025-01"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "applicant_id": "ASH-A-00350",
+          "start_month": "2025-01",
+          "end_month": "2026-06",
+          "requested_month_count": 18,
+          "available_month_count": 17,
+          "statement_count": 17,
+          "coverage_pct": "94.44",
+          "coverage_status": "partial",
+          "available_months": [
+            "2025-02",
+            "2025-03",
+            "2025-04",
+            "2025-05",
+            "2025-06",
+            "2025-07",
+            "2025-08",
+            "2025-09",
+            "2025-10",
+            "2025-11",
+            "2025-12",
+            "2026-01",
+            "2026-02",
+            "2026-03",
+            "2026-04",
+            "2026-05",
+            "2026-06"
+          ],
+          "missing_months": [
+            "2025-01"
+          ],
+          "duplicate_months": [],
+          "records": [
+            {
+              "statement_id": "ASH-S-001200",
+              "applicant_id": "ASH-A-00350",
+              "month": "2025-02",
+              "inflow_inr": "5850000",
+              "outflow_inr": "4900000",
+              "closing_balance_inr": "8200000",
+              "bounced_instruments": 0,
+              "avg_daily_balance_inr": "7900000"
+            },
+            {
+              "statement_id": "ASH-S-001201",
+              "applicant_id": "ASH-A-00350",
+              "month": "2025-03",
+              "inflow_inr": "5600000",
+              "outflow_inr": "5100000",
+              "closing_balance_inr": "8700000",
+              "bounced_instruments": 0,
+              "avg_daily_balance_inr": "8400000"
+            },
+            {
+              "statement_id": "ASH-S-001202",
+              "applicant_id": "ASH-A-00350",
+              "month": "2025-04",
+              "inflow_inr": "6150000",
+              "outflow_inr": "5450000",
+              "closing_balance_inr": "9100000",
+              "bounced_instruments": 0,
+              "avg_daily_balance_inr": "8800000"
+            },
+            {
+              "statement_id": "ASH-S-001203",
+              "applicant_id": "ASH-A-00350",
+              "month": "2025-05",
+              "inflow_inr": "5950000",
+              "outflow_inr": "5300000",
+              "closing_balance_inr": "9600000",
+              "bounced_instruments": 0,
+              "avg_daily_balance_inr": "9200000"
+            },
+            {
+              "statement_id": "ASH-S-001204",
+              "applicant_id": "ASH-A-00350",
+              "month": "2025-06",
+              "inflow_inr": "6400000",
+              "outflow_inr": "5800000",
+              "closing_balance_inr": "10200000",
+              "bounced_instruments": 0,
+              "avg_daily_balance_inr": "9800000"
+            },
+            {
+              "statement_id": "ASH-S-001205",
+              "applicant_id": "ASH-A-00350",
+              "month": "2025-07",
+              "inflow_inr": "6100000",
+              "outflow_inr": "5600000",
+              "closing_balance_inr": "10700000",
+              "bounced_instruments": 0,
+              "avg_daily_balance_inr": "10300000"
+            },
+            {
+              "statement_id": "ASH-S-001206",
+              "applicant_id": "ASH-A-00350",
+              "month": "2025-08",
+              "inflow_inr": "5750000",
+              "outflow_inr": "5200000",
+              "closing_balance_inr": "11100000",
+              "bounced_instruments": 0,
+              "avg_daily_balance_inr": "10700000"
+            },
+            {
+              "statement_id": "ASH-S-001207",
+              "applicant_id": "ASH-A-00350",
+              "month": "2025-09",
+              "inflow_inr": "6300000",
+              "outflow_inr": "5900000",
+              "closing_balance_inr": "11500000",
+              "bounced_instruments": 0,
+              "avg_daily_balance_inr": "11100000"
+            },
+            {
+              "statement_id": "ASH-S-001208",
+              "applicant_id": "ASH-A-00350",
+              "month": "2025-10",
+              "inflow_inr": "6050000",
+              "outflow_inr": "5400000",
+              "closing_balance_inr": "12100000",
+              "bounced_instruments": 0,
+              "avg_daily_balance_inr": "11700000"
+            },
+            {
+              "statement_id": "ASH-S-001209",
+              "applicant_id": "ASH-A-00350",
+              "month": "2025-11",
+              "inflow_inr": "6500000",
+              "outflow_inr": "6000000",
+              "closing_balance_inr": "12600000",
+              "bounced_instruments": 0,
+              "avg_daily_balance_inr": "12100000"
+            },
+            {
+              "statement_id": "ASH-S-001210",
+              "applicant_id": "ASH-A-00350",
+              "month": "2025-12",
+              "inflow_inr": "6200000",
+              "outflow_inr": "5700000",
+              "closing_balance_inr": "13100000",
+              "bounced_instruments": 0,
+              "avg_daily_balance_inr": "12600000"
+            },
+            {
+              "statement_id": "ASH-S-001211",
+              "applicant_id": "ASH-A-00350",
+              "month": "2026-01",
+              "inflow_inr": "6700000",
+              "outflow_inr": "6100000",
+              "closing_balance_inr": "13800000",
+              "bounced_instruments": 0,
+              "avg_daily_balance_inr": "13200000"
+            },
+            {
+              "statement_id": "ASH-S-001212",
+              "applicant_id": "ASH-A-00350",
+              "month": "2026-02",
+              "inflow_inr": "6350000",
+              "outflow_inr": "5800000",
+              "closing_balance_inr": "14300000",
+              "bounced_instruments": 0,
+              "avg_daily_balance_inr": "13800000"
+            },
+            {
+              "statement_id": "ASH-S-001213",
+              "applicant_id": "ASH-A-00350",
+              "month": "2026-03",
+              "inflow_inr": "6800000",
+              "outflow_inr": "6200000",
+              "closing_balance_inr": "14900000",
+              "bounced_instruments": 0,
+              "avg_daily_balance_inr": "14300000"
+            },
+            {
+              "statement_id": "ASH-S-001214",
+              "applicant_id": "ASH-A-00350",
+              "month": "2026-04",
+              "inflow_inr": "6450000",
+              "outflow_inr": "5900000",
+              "closing_balance_inr": "15400000",
+              "bounced_instruments": 0,
+              "avg_daily_balance_inr": "14800000"
+            },
+            {
+              "statement_id": "ASH-S-001215",
+              "applicant_id": "ASH-A-00350",
+              "month": "2026-05",
+              "inflow_inr": "6900000",
+              "outflow_inr": "6300000",
+              "closing_balance_inr": "16000000",
+              "bounced_instruments": 0,
+              "avg_daily_balance_inr": "15400000"
+            },
+            {
+              "statement_id": "ASH-S-001216",
+              "applicant_id": "ASH-A-00350",
+              "month": "2026-06",
+              "inflow_inr": "6600000",
+              "outflow_inr": "6000000",
+              "closing_balance_inr": "16600000",
+              "bounced_instruments": 0,
+              "avg_daily_balance_inr": "16000000"
+            }
+          ],
+          "data_quality_notes": [
+            "Statement coverage is incomplete and may be non-contiguous. Use missing_months and coverage_pct when interpreting the evidence.",
+            "Multiple statement rows may exist for one applicant-month. Rows are returned separately and are not automatically summed.",
+            "Mock bank inflows are not correlated with declared revenue. Do not treat them as verified revenue."
+          ],
+          "source": "mock_bank_statements"
+        }
+      }
+    },
+    {
+      "name": "calculate_loan_interest",
+      "arguments": {
+        "tenor_months": 48,
+        "principal_inr": "20000000",
+        "annual_interest_rate_pct": "14.0"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "principal_inr": "20000000",
+          "annual_interest_rate_pct": "14.0",
+          "tenor_months": 48,
+          "monthly_emi_inr": "546529.53",
+          "total_repayment_inr": "26233417.44",
+          "total_interest_inr": "6233417.44",
+          "repayment_method": "monthly_reducing_balance",
+          "currency": "INR"
+        }
+      }
+    },
+    {
+      "name": "request_human_review",
+      "arguments": {
+        "reason": "Evidence sufficiency is limited due to missing financial data (EBITDA, existing debt, current assets, current liabilities) and inability to verify revenue from bank statements.",
+        "reason_code": "insufficient_evidence"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "requested": true,
+          "reason_code": "insufficient_evidence",
+          "reason": "Evidence sufficiency is limited due to missing financial data (EBITDA, existing debt, current assets, current liabilities) and inability to verify revenue from bank statements."
+        }
+      }
+    }
+  ],
+  "analyst_result": {
+    "risk_level": "unable_to_assess",
+    "evidence_sufficiency_status": "limited",
+    "human_review_requested": true,
+    "human_review_reason_code": "insufficient_evidence",
+    "human_review_reason": "Evidence sufficiency is limited due to missing financial data (EBITDA, existing debt, current assets, current liabilities) and inability to verify revenue from bank statements."
+  },
+  "assertions": {
+    "analyst_selected_handoff_tool": true,
+    "handoff_tool_executed": true,
+    "structured_handoff_result_ok": true,
+    "handoff_metadata_attached_to_analysis": true
+  },
+  "failure": null,
+  "privacy": {
+    "prompts_persisted": false,
+    "completions_persisted": false,
+    "applicant_payloads_persisted": false,
+    "only_synthetic_fixture_used": true
+  },
+  "scope_note": "This report proves live LLM tool selection and structured tool execution. A provider/transport failure is reported as inconclusive and is not treated as evidence that the analyst declined the handoff. The graph interrupt/resume path is covered separately by the committed underwriting graph human-review tests; this script does not resume a reviewer decision."
+}
