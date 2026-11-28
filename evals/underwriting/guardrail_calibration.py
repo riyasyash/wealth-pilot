@@ -171,7 +171,6 @@ def build_calibration_report(cases: list[dict[str, Any]]) -> dict[str, Any]:
             "The scanner is lexical; it does not infer attributes or understand every context.",
             "Matched-pair agreement and live fairness probes remain separate complementary evidence.",
         ],
-        "selected_case_results": selected["case_results"],
     }
 
 
