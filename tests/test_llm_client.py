@@ -312,7 +312,7 @@ def test_llm_client_rejects_empty_response_without_tool_calls():
             client.complete(messages=[{"role": "user", "content": "Hello"}])
 
 
-def test_direct_mode_routes_vercel_model_through_openai_compatible_adapter():
+def test_direct_mode_preserves_native_litellm_model_routing_for_vercel():
     config = LLMConfig(
         model="google/gemini-2.5-flash-lite",
         api_key="vercel-test-key",
@@ -339,8 +339,8 @@ def test_direct_mode_routes_vercel_model_through_openai_compatible_adapter():
 
     assert result.content == "Hello from Vercel"
     kwargs = mock.call_args.kwargs
-    assert kwargs["model"] == "openai/google/gemini-2.5-flash-lite"
-    assert kwargs["use_litellm_proxy"] is False
+    assert kwargs["model"] == "google/gemini-2.5-flash-lite"
+    assert "use_litellm_proxy" not in kwargs
     assert kwargs["api_base"] == "https://ai-gateway.vercel.sh/v1"
     assert kwargs["api_key"] == "vercel-test-key"
     assert kwargs["num_retries"] == 0
