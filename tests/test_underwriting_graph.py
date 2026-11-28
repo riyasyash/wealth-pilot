@@ -261,7 +261,7 @@ def test_graph_integrates_intake_rag_and_underwriting():
     assert result["committee_evidence_manifest"] == result["risk_analysis"].evidence
 
 
-def test_not_assessable_policy_check_requires_human_review_even_for_low_risk():
+def test_not_assessable_policy_check_routes_to_review_without_changing_risk_flag():
     unassessed_check = RuleEvaluation(
         rule_id="REVENUE_VERIFICATION",
         status="not_assessable",
@@ -278,9 +278,9 @@ def test_not_assessable_policy_check_requires_human_review_even_for_low_risk():
 
     result = invoke_underwriting_graph(graph, graph_input())
 
-    # Risk classification and review requirement are separate concepts.
+    # This flag describes risk assessment; policy completeness controls routing.
     assert result["risk_analysis"].risk_level == "low"
-    assert result["requires_human_review"] is True
+    assert result["requires_human_review"] is False
     assert result["route"] == "human_review"
     assert result["routing_decision"].reason_code == "POLICY_CHECKS_INCOMPLETE"
 
@@ -290,8 +290,8 @@ def test_not_assessable_policy_check_requires_human_review_even_for_low_risk():
         if event["event_type"] == "risk_assessment_completed"
     )
 
-    assert risk_event["requires_human_review"] is True
-    assert risk_event["review_required_policy_checks"] == [
+    assert risk_event["requires_human_review"] is False
+    assert risk_event["non_passing_policy_checks"] == [
         {
             "rule_id": "REVENUE_VERIFICATION",
             "status": "not_assessable",
@@ -364,7 +364,7 @@ def test_rag_abstention_requires_human_review():
 
     assert len(rag.queries) == 1
     assert result["document_rag_abstained"] is True
-    assert result["requires_human_review"] is True
+    assert result["requires_human_review"] is False
     assert result["route"] == "human_review"
 
 

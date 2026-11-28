@@ -241,7 +241,7 @@ def risk_scoring_node(
         profile_conflicts=profile_conflicts,
         analysis=analysis,
     )
-    review_required_policy_checks = [
+    non_passing_policy_checks = [
         {
             "rule_id": check.rule_id,
             "status": check.status,
@@ -249,11 +249,12 @@ def risk_scoring_node(
         for check in analysis.policy_checks
         if check.status != "pass"
     ]
+    # This flag describes the Analyst's risk assessment, not every
+    # downstream reason the deterministic router may pause for review.
     risk_requires_review = (
         analysis.risk_level in REVIEW_RISK_LEVELS
-        or not evidence_complete
-        or bool(review_required_policy_checks)
-        or state.get("document_rag_abstained", False)
+        or bool(missing_financial_fields)
+        or bool(profile_conflicts)
     )
     audit_events = []
 
@@ -275,7 +276,7 @@ def risk_scoring_node(
             "risk_level": analysis.risk_level,
             "policy_check_count": len(analysis.policy_checks),
             "requires_human_review": risk_requires_review,
-            "review_required_policy_checks": review_required_policy_checks,
+            "non_passing_policy_checks": non_passing_policy_checks,
             "evidence_complete": evidence_complete,
             "document_rag_abstained": state.get(
                 "document_rag_abstained",
