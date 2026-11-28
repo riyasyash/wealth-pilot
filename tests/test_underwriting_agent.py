@@ -115,6 +115,7 @@ def test_agent_rejects_final_response_before_required_tools():
     agent = UnderwritingAgent(
         llm,
         bureau_lookup=lambda args: valid_bureau_report(),
+        required_tool_names={"calculate_dscr"},
     )
 
     with pytest.raises(
