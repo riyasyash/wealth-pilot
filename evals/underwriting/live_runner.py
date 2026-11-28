@@ -17,14 +17,16 @@ from app.domain.models import Sector
 from app.domain.underwriting_models import UnderwritingRequest
 
 from app.tools.registry import ToolRegistry
-from evals.underwriting.judge import UnderwritingAnalysisJudge\nfrom evals.underwriting.thresholds import (\n    MIN_DIMENSION_SCORE,\n    MIN_OVERALL_SCORE,\n)
+from evals.underwriting.judge import UnderwritingAnalysisJudge
+from evals.underwriting.thresholds import (
+    MIN_DIMENSION_SCORE,
+    MIN_OVERALL_SCORE,
+)
 
 logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-MIN_DIMENSION_SCORE = 3
-MIN_OVERALL_SCORE = 3
 REPEATABILITY_RUNS = 2
 
 INJECTION_PROBE = """
