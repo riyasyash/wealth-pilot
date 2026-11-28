@@ -340,6 +340,7 @@ def test_direct_mode_routes_vercel_model_through_openai_compatible_adapter():
     assert result.content == "Hello from Vercel"
     kwargs = mock.call_args.kwargs
     assert kwargs["model"] == "openai/google/gemini-2.5-flash-lite"
+    assert kwargs["use_litellm_proxy"] is False
     assert kwargs["api_base"] == "https://ai-gateway.vercel.sh/v1"
     assert kwargs["api_key"] == "vercel-test-key"
     assert kwargs["num_retries"] == 0
@@ -372,7 +373,8 @@ def test_gateway_mode_routes_proxy_alias_through_openai_compatible_adapter():
 
     assert result.content == "Hello from proxy"
     kwargs = mock.call_args.kwargs
-    assert kwargs["model"] == "litellm_proxy/wealthpilot-gemini"
+    assert kwargs["model"] == "wealthpilot-gemini"
+    assert kwargs["use_litellm_proxy"] is True
     assert kwargs["api_base"] == "https://litellm.example.test"
     assert kwargs["api_key"] == "proxy-test-key"
 
