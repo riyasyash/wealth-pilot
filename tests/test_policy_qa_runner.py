@@ -28,8 +28,6 @@ def test_query_expansion_can_be_enabled():
     assert args.enable_query_expansion is True
 
 
-from pathlib import Path
-
 from evals.policy_qa.runner import PROJECT_ROOT, portable_report_path
 from evals.policy_qa.retrieval_runner import portable_report_path as portable_retrieval_path
 
