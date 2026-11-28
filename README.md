@@ -334,6 +334,7 @@ LLM_API_BASE=
 LLM_TEMPERATURE=0
 LLM_MAX_TOKENS=2048
 LLM_TIMEOUT=60
+LLM_TLS_COMPAT_MODE=false
 ```
 
 For Langfuse tracing, configure:
@@ -354,6 +355,8 @@ WEALTHPILOT_API_OWNER_ID=wealthpilot-api
 ```
 
 `LLM_MODEL` is required. The remaining LLM and observability settings depend on the selected provider and integrations.
+
+Set `LLM_TLS_COMPAT_MODE=true` only when a TLS-inspecting network causes Python's default HTTPS transport to fail. This opts LiteLLM into the operating-system trust store and a shared HTTPX client restricted to TLS 1.2 and HTTP/1.1. The default is `false`.
 
 Never commit `.env` or provider credentials.
 

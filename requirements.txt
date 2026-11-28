@@ -140,6 +140,7 @@ httpcore2==2.16.0
     # via httpx2
 httpx[http2]==0.28.1
     # via
+    #   -r requirements.in
     #   fastapi-sso
     #   huggingface-hub
     #   langchain-core
@@ -463,6 +464,7 @@ tqdm==4.70.1
     #   huggingface-hub
 truststore==0.10.5
     # via
+    #   -r requirements.in
     #   httpcore2
     #   httpx2
 typing-extensions==4.16.0

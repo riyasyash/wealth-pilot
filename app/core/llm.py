@@ -1,13 +1,17 @@
-import logging
-import time
+import atexit
 import json
+import logging
+import os
+import ssl
+import time
+from contextvars import ContextVar
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
-from copy import deepcopy
 
+from app.core.config import LLMConfig
 from app.core.circuit_breaker import CircuitBreaker, CircuitBreakerOpenError
 from app.core.pricing import estimate_cost
-import litellm
 from tenacity import (
     retry,
     retry_if_exception,
@@ -15,14 +19,54 @@ from tenacity import (
     wait_exponential,
 )
 
-from app.core.config import LLMConfig
+
+def _configure_litellm():
+    """Create LiteLLM's shared HTTP transport when TLS compatibility is enabled."""
+    compatibility_mode = os.getenv(
+        "LLM_TLS_COMPAT_MODE", "false"
+    ).strip().lower() in {"1", "true", "yes", "on"}
+
+    http_client = None
+    if compatibility_mode:
+        # Inject the OS trust store before importing HTTPX or LiteLLM.
+        import truststore
+
+        truststore.inject_into_ssl()
+
+        import httpx
+
+        ssl_context = ssl.create_default_context()
+        ssl_context.minimum_version = ssl.TLSVersion.TLSv1_2
+        ssl_context.maximum_version = ssl.TLSVersion.TLSv1_2
+        ssl_context.set_alpn_protocols(["http/1.1"])
+
+        http_client = httpx.Client(
+            verify=ssl_context,
+            timeout=httpx.Timeout(30.0, connect=10.0),
+        )
+
+    import litellm
+
+    if http_client is not None:
+        # LiteLLM reuses this synchronous client across completion calls.
+        litellm.client_session = http_client
+        atexit.register(http_client.close)
+        logging.getLogger(__name__).info(
+            "LiteLLM TLS compatibility transport enabled "
+            "(system trust store, TLS 1.2, HTTP/1.1)"
+        )
+
+    return litellm
+
+
+litellm = _configure_litellm()
+
 from app.observability.tracing import (
     current_observability_context,
     start_observation,
     _safe_update,
 )
 from app.observability.metrics import metrics_collector
-from contextvars import ContextVar
 
 _attempt_count = ContextVar("llm_attempt_count", default=1)
 
