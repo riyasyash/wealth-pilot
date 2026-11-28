@@ -21,6 +21,8 @@ from app.core.llm import LLMClient, LLMClientError
 from app.domain.models import Sector
 from app.domain.underwriting_models import UnderwritingRequest
 from app.tools.registry import ToolRegistry
+from app.mcp.client import MCPClient
+from app.services.mcp_gateway import MCPGateway
 
 
 OUTPUT_PATH = Path("reports/underwriting-human-handoff-tool-run.json")
@@ -314,7 +316,7 @@ def main(argv: list[str] | None = None) -> int:
     progress("Building synthetic underwriting request")
     # Synthetic applicant with deliberately incomplete financial evidence.
     request = UnderwritingRequest(
-        applicant_id="ASH-A-00000",
+        applicant_id="ASH-A-00350",
         sector=Sector.LIGHT_ENGINEERING,
         requested_amount_inr="20000000",
         requested_tenor_months=48,
@@ -322,18 +324,21 @@ def main(argv: list[str] | None = None) -> int:
         statement_end_month="2026-06",
     )
 
-    progress("Initializing underwriting agent")
-    agent = UnderwritingAgent(
-        llm,
-        registry=registry,
-        required_tool_names=set(),
-        enable_human_handoff=True,
-    )
-
-    progress("Starting UnderwritingAgent.analyze(); waiting for agent workflow")
+    progress("Initializing underwriting agent with committee-equivalent MCP tools")
     analysis_started = time.perf_counter()
     try:
-        analysis = agent.analyze(request)
+        # Match the committee bootstrap: use MCP-backed tools and keep the
+        # MCP client alive for the entire analyst run.
+        with MCPClient() as mcp_client:
+            gateway = MCPGateway(mcp_client)
+            registry._tools = ToolRegistry(mcp_gateway=gateway)._tools
+            agent = UnderwritingAgent(
+                llm,
+                registry=registry,
+                enable_human_handoff=True,
+            )
+            progress("Starting UnderwritingAgent.analyze() with default required tools")
+            analysis = agent.analyze(request)
     except Exception as exc:
         elapsed = time.perf_counter() - analysis_started
         failure = {
