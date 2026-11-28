@@ -42,7 +42,7 @@ def test_llm_client_calls_litellm():
     mock.assert_called_once()
 
     call_kwargs = mock.call_args.kwargs
-    assert call_kwargs["model"] == "openai/reflection/beem"
+    assert call_kwargs["model"] == "reflection/beem"
     assert call_kwargs["temperature"] == 0
     assert call_kwargs["max_tokens"] == 500
 
