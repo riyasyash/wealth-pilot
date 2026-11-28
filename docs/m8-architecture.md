@@ -360,7 +360,7 @@ it does not establish semantic fairness. The scanner remains a
 conservative lexical screen with documented paraphrase and indirect-proxy
 limitations.
 
-### 6.8 Evaluation limitations
+### 6.9 Evaluation limitations
 
 The results must be interpreted within their scope:
 
