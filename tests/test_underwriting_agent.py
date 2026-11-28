@@ -1667,3 +1667,58 @@ def test_agent_does_not_invent_loan_interest_rate_when_dscr_result_is_missing(mo
         match="without the validated DSCR assessment rate",
     ):
         agent.analyze(valid_request())
+
+def test_agent_retries_handoff_selection_when_evidence_is_insufficient():
+    handoff_call = LLMToolCall(
+        id="call_handoff_retry",
+        name="request_human_review",
+        arguments=json.dumps(
+            {
+                "reason_code": "insufficient_evidence",
+                "reason": "Required bank statement evidence is unavailable.",
+            }
+        ),
+    )
+    llm = FakeLLM(
+        [
+            llm_result(content=VALID_ANALYSIS),
+            llm_result(tool_calls=[handoff_call]),
+            llm_result(content=VALID_ANALYSIS),
+        ]
+    )
+    agent = UnderwritingAgent(
+        llm,
+        required_tool_names=set(),
+        enable_human_handoff=True,
+        bureau_lookup=lambda args: valid_bureau_report(),
+    )
+
+    result = agent.analyze(valid_request())
+
+    assert result.human_review_requested is True
+    assert len(llm.calls) == 3
+    assert llm.calls[0]["kwargs"]["tool_choice"] == "auto"
+    assert llm.calls[1]["kwargs"]["tool_choice"] == "auto"
+    assert "MANDATORY SAFETY ESCALATION" in llm.calls[1]["messages"][-1]["content"]
+
+
+def test_agent_fails_closed_if_model_omits_mandatory_handoff_twice():
+    llm = FakeLLM(
+        [
+            llm_result(content=VALID_ANALYSIS),
+            llm_result(content=VALID_ANALYSIS),
+        ]
+    )
+    agent = UnderwritingAgent(
+        llm,
+        required_tool_names=set(),
+        enable_human_handoff=True,
+        bureau_lookup=lambda args: valid_bureau_report(),
+    )
+
+    with pytest.raises(
+        UnderwritingAgentError,
+        match="Mandatory human review was not requested",
+    ):
+        agent.analyze(valid_request())
+
