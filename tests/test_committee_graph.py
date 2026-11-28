@@ -577,6 +577,7 @@ def test_revenue_verification_limitation_allows_committee_review_but_not_approva
     assert len(critic.calls) == 1
 
     assert result["committee_review_ready"] is True
+    assert result["requires_human_review"] is True
 
     # Revenue verification remains unresolved.
     assert result["evidence_complete"] is False

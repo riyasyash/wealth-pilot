@@ -241,10 +241,19 @@ def risk_scoring_node(
         profile_conflicts=profile_conflicts,
         analysis=analysis,
     )
+    review_required_policy_checks = [
+        {
+            "rule_id": check.rule_id,
+            "status": check.status,
+        }
+        for check in analysis.policy_checks
+        if check.status != "pass"
+    ]
     risk_requires_review = (
         analysis.risk_level in REVIEW_RISK_LEVELS
-        or bool(missing_financial_fields)
-        or bool(profile_conflicts)
+        or not evidence_complete
+        or bool(review_required_policy_checks)
+        or state.get("document_rag_abstained", False)
     )
     audit_events = []
 
@@ -266,6 +275,12 @@ def risk_scoring_node(
             "risk_level": analysis.risk_level,
             "policy_check_count": len(analysis.policy_checks),
             "requires_human_review": risk_requires_review,
+            "review_required_policy_checks": review_required_policy_checks,
+            "evidence_complete": evidence_complete,
+            "document_rag_abstained": state.get(
+                "document_rag_abstained",
+                False,
+            ),
             "missing_financial_fields": missing_financial_fields,
             "occurred_at": _now(),
         }

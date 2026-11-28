@@ -162,6 +162,10 @@ def main() -> int:
                     "committee_review_ready",
                     False,
                 ),
+                "requires_human_review": result.get(
+                    "requires_human_review",
+                    False,
+                ),
                 "evidence_complete": result.get(
                     "evidence_complete",
                     False,

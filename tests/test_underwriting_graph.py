@@ -118,9 +118,29 @@ class FakeDocumentRAG:
 
 
 class FakeUnderwritingSession:
-    def __init__(self, *, risk_level="low", missing_information=None):
+    def __init__(
+        self,
+        *,
+        risk_level="low",
+        missing_information=None,
+        policy_checks=None,
+    ):
         self.risk_level = risk_level
         self.missing_information = missing_information or []
+        self.policy_checks = (
+            policy_checks
+            if policy_checks is not None
+            else [
+                RuleEvaluation(
+                    rule_id="TEST_POLICY",
+                    status="pass",
+                    observed_value="1.5",
+                    threshold="1.25",
+                    source="test",
+                    explanation="Test policy passed.",
+                )
+            ]
+        )
         self.calls = []
 
     def analyze(
@@ -144,16 +164,7 @@ class FakeUnderwritingSession:
             risk_level=self.risk_level,
             summary="Test underwriting assessment.",
             missing_information=self.missing_information,
-            policy_checks=[
-                RuleEvaluation(
-                    rule_id="TEST_POLICY",
-                    status="pass",
-                    observed_value="1.5",
-                    threshold="1.25",
-                    source="test",
-                    explanation="Test policy passed.",
-                )
-            ],
+            policy_checks=self.policy_checks,
         )
 
 
@@ -191,6 +202,7 @@ def build_test_graph(
     rag_abstained=False,
     checkpointer=None,
     requested_amount_inr=Decimal("800000"),
+    policy_checks=None,
 ):
     if checkpointer is None:
         checkpointer = InMemorySaver()
@@ -201,6 +213,7 @@ def build_test_graph(
     session = FakeUnderwritingSession(
         risk_level=risk_level,
         missing_information=missing_information,
+        policy_checks=policy_checks,
     )
 
     graph = build_underwriting_graph(
@@ -246,6 +259,44 @@ def test_graph_integrates_intake_rag_and_underwriting():
     assert retrieved_context.citations[0].source_id == "source-001"
     assert result["underwriting_request"].applicant_id == "ASH-A-00000"
     assert result["committee_evidence_manifest"] == result["risk_analysis"].evidence
+
+
+def test_not_assessable_policy_check_requires_human_review_even_for_low_risk():
+    unassessed_check = RuleEvaluation(
+        rule_id="REVENUE_VERIFICATION",
+        status="not_assessable",
+        observed_value=None,
+        threshold="verified revenue required",
+        source="bank_statements.csv",
+        explanation="Revenue verification is not assessable.",
+    )
+
+    graph, _, _, _ = build_test_graph(
+        risk_level="low",
+        policy_checks=[unassessed_check],
+    )
+
+    result = invoke_underwriting_graph(graph, graph_input())
+
+    # Risk classification and review requirement are separate concepts.
+    assert result["risk_analysis"].risk_level == "low"
+    assert result["requires_human_review"] is True
+    assert result["route"] == "human_review"
+    assert result["routing_decision"].reason_code == "POLICY_CHECKS_INCOMPLETE"
+
+    risk_event = next(
+        event
+        for event in result["audit_events"]
+        if event["event_type"] == "risk_assessment_completed"
+    )
+
+    assert risk_event["requires_human_review"] is True
+    assert risk_event["review_required_policy_checks"] == [
+        {
+            "rule_id": "REVENUE_VERIFICATION",
+            "status": "not_assessable",
+        }
+    ]
 
 
 def test_medium_risk_requires_human_review():
@@ -313,6 +364,7 @@ def test_rag_abstention_requires_human_review():
 
     assert len(rag.queries) == 1
     assert result["document_rag_abstained"] is True
+    assert result["requires_human_review"] is True
     assert result["route"] == "human_review"
 
 
