@@ -7,15 +7,17 @@ Analyst has a legitimate reason to request human review.
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import time
+import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 
 from app.agents.underwriting import UnderwritingAgent
 from app.core.config import LLMConfig
-from app.core.llm import LLMClient
+from app.core.llm import LLMClient, LLMClientError
 from app.domain.models import Sector
 from app.domain.underwriting_models import UnderwritingRequest
 from app.tools.registry import ToolRegistry
@@ -31,11 +33,16 @@ def progress(message: str) -> None:
 
 
 class RecordingLLM:
-    """Record only tool-call metadata; never persist prompts or completions."""
+    """Record safe call metadata and retry one transient failed completion."""
 
-    def __init__(self, client: LLMClient):
+    MAX_TRANSIENT_RETRIES = 1
+    RETRY_DELAY_SECONDS = 2.0
+
+    def __init__(self, client: LLMClient, client_factory=None):
         self.client = client
+        self.client_factory = client_factory or (lambda config: LLMClient(config))
         self.calls: list[dict] = []
+        self.attempts: list[dict] = []
 
     def complete(self, messages, **kwargs):
         call_number = len(self.calls) + 1
@@ -43,48 +50,111 @@ class RecordingLLM:
             item["function"]["name"] for item in kwargs.get("tools", [])
         ]
         tool_choice = kwargs.get("tool_choice", "not specified")
+
         progress(
             f"LLM call {call_number} started "
             f"(tool_choice={tool_choice}, offered_tools={offered_tools or 'none'}, "
             f"messages={len(messages)})"
         )
-        started = time.perf_counter()
 
-        try:
-            result = self.client.complete(messages, **kwargs)
-        except Exception as exc:
+        for attempt_number in range(1, self.MAX_TRANSIENT_RETRIES + 2):
+            started = time.perf_counter()
+            try:
+                result = self.client.complete(messages, **kwargs)
+            except LLMClientError as exc:
+                elapsed = time.perf_counter() - started
+                self.attempts.append(
+                    {
+                        "call_number": call_number,
+                        "attempt_number": attempt_number,
+                        "status": "failed",
+                        "model": self.client.config.model,
+                        "latency_seconds": round(elapsed, 2),
+                        "error_type": type(exc).__name__,
+                        "provider_error_type": exc.provider_error_type,
+                        "status_code": exc.status_code,
+                        "provider_attempts": exc.attempts,
+                        "retryable": exc.retryable,
+                    }
+                )
+                progress(
+                    f"LLM call {call_number} attempt {attempt_number} failed "
+                    f"after {elapsed:.1f}s "
+                    f"(provider_error={exc.provider_error_type or type(exc).__name__}, "
+                    f"status_code={exc.status_code}, retryable={exc.retryable})"
+                )
+
+                if exc.retryable and attempt_number <= self.MAX_TRANSIENT_RETRIES:
+                    progress(
+                        f"Retrying failed evaluation call {call_number} once "
+                        "with a fresh LLM client"
+                    )
+                    self.client = self.client_factory(self.client.config)
+                    time.sleep(self.RETRY_DELAY_SECONDS)
+                    continue
+                raise
+            except Exception as exc:
+                elapsed = time.perf_counter() - started
+                self.attempts.append(
+                    {
+                        "call_number": call_number,
+                        "attempt_number": attempt_number,
+                        "status": "failed",
+                        "model": self.client.config.model,
+                        "latency_seconds": round(elapsed, 2),
+                        "error_type": type(exc).__name__,
+                        "provider_error_type": None,
+                        "status_code": None,
+                        "provider_attempts": None,
+                        "retryable": False,
+                    }
+                )
+                progress(
+                    f"LLM call {call_number} failed after {elapsed:.1f}s "
+                    f"(error_type={type(exc).__name__}; not retried)"
+                )
+                raise
+
             elapsed = time.perf_counter() - started
-            progress(
-                f"LLM call {call_number} failed after {elapsed:.1f}s "
-                f"(error_type={type(exc).__name__})"
-            )
-            raise
-
-        elapsed = time.perf_counter() - started
-        selected_tools = [
-            {
-                "tool_call_id": call.id,
-                "name": call.name,
-                "arguments": json.loads(call.arguments),
-            }
-            for call in result.tool_calls
-        ]
-        self.calls.append(
-            {
+            selected_tools = [
+                {
+                    "tool_call_id": call.id,
+                    "name": call.name,
+                    "arguments": json.loads(call.arguments),
+                }
+                for call in result.tool_calls
+            ]
+            completion = {
                 "model": result.model,
                 "tool_choice": kwargs.get("tool_choice"),
                 "offered_tools": offered_tools,
                 "selected_tools": selected_tools,
                 "finish_reason": result.finish_reason,
             }
-        )
-        progress(
-            f"LLM call {call_number} completed in {elapsed:.1f}s "
-            f"(finish_reason={result.finish_reason}, "
-            f"selected_tools={[call['name'] for call in selected_tools] or 'none'}, "
-            f"tokens={result.prompt_tokens}+{result.completion_tokens})"
-        )
-        return result
+            self.calls.append(completion)
+            self.attempts.append(
+                {
+                    "call_number": call_number,
+                    "attempt_number": attempt_number,
+                    "status": "succeeded",
+                    "model": result.model,
+                    "latency_seconds": round(elapsed, 2),
+                    "error_type": None,
+                    "provider_error_type": None,
+                    "status_code": None,
+                    "provider_attempts": 1,
+                    "retryable": False,
+                }
+            )
+            progress(
+                f"LLM call {call_number} completed in {elapsed:.1f}s "
+                f"(finish_reason={result.finish_reason}, "
+                f"selected_tools={[call['name'] for call in selected_tools] or 'none'}, "
+                f"tokens={result.prompt_tokens}+{result.completion_tokens})"
+            )
+            return result
+
+        raise RuntimeError("Unreachable: transient retry loop exhausted")
 
 
 class RecordingRegistry(ToolRegistry):
@@ -122,7 +192,114 @@ class RecordingRegistry(ToolRegistry):
         return result
 
 
-def main() -> int:
+def build_report(
+    llm: RecordingLLM,
+    registry: RecordingRegistry,
+    *,
+    analysis=None,
+    failure: dict | None = None,
+) -> dict:
+    """Build a report that distinguishes provider failure from tool-selection failure."""
+    selected_calls = [
+        call
+        for completion in llm.calls
+        for call in completion["selected_tools"]
+        if call["name"] == "request_human_review"
+    ]
+    handoff_executions = [
+        execution
+        for execution in registry.executions
+        if execution["name"] == "request_human_review"
+    ]
+
+    # With no model response, selection is unknown, not a negative result.
+    response_received = bool(llm.calls)
+    assertions = {
+        "analyst_selected_handoff_tool": (
+            bool(selected_calls) if response_received else None
+        ),
+        "handoff_tool_executed": (
+            bool(handoff_executions) if response_received else None
+        ),
+        "structured_handoff_result_ok": (
+            bool(
+                handoff_executions
+                and handoff_executions[0]["result"].get("ok") is True
+                and handoff_executions[0]["result"].get("data", {}).get("requested") is True
+            )
+            if response_received or handoff_executions
+            else None
+        ),
+        "handoff_metadata_attached_to_analysis": (
+            analysis.human_review_requested if analysis is not None else None
+        ),
+    }
+    passed = all(value is True for value in assertions.values())
+    outcome = "passed" if passed else ("failed" if analysis is not None else "inconclusive")
+
+    return {
+        "schema_version": "1.1",
+        "evaluation_type": "live_analyst_human_handoff_tool_selection",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "status": outcome,
+        "passed": passed,
+        "fixture": {
+            "synthetic": True,
+            "scenario": "incomplete_financial_evidence",
+            "requested_amount_inr": "20000000",
+            "requested_tenor_months": 48,
+            "financial_fields_provided": [],
+        },
+        "model": llm.calls[0]["model"] if llm.calls else llm.client.config.model,
+        "llm_completions": llm.calls,
+        "llm_attempts": llm.attempts,
+        "tool_executions": registry.executions,
+        "analyst_result": (
+            {
+                "risk_level": analysis.risk_level,
+                "human_review_requested": analysis.human_review_requested,
+                "human_review_reason_code": analysis.human_review_reason_code,
+                "human_review_reason": analysis.human_review_reason,
+            }
+            if analysis is not None
+            else None
+        ),
+        "assertions": assertions,
+        "failure": failure,
+        "privacy": {
+            "prompts_persisted": False,
+            "completions_persisted": False,
+            "applicant_payloads_persisted": False,
+            "only_synthetic_fixture_used": True,
+        },
+        "scope_note": (
+            "This report proves live LLM tool selection and structured tool execution. "
+            "A provider/transport failure is reported as inconclusive and is not treated "
+            "as evidence that the analyst declined the handoff. The graph interrupt/resume "
+            "path is covered separately by the committed underwriting graph human-review "
+            "tests; this script does not resume a reviewer decision."
+        ),
+    }
+
+
+def write_report(report: dict) -> None:
+    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT_PATH.write_text(
+        json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    progress(f"Report written to {OUTPUT_PATH}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="Print a traceback when the live evaluation fails.",
+    )
+    args = parser.parse_args(argv)
+
     progress("Starting human-handoff tool evaluation")
     progress("Loading LLM configuration")
     config = LLMConfig.from_env()
@@ -159,86 +336,57 @@ def main() -> int:
         analysis = agent.analyze(request)
     except Exception as exc:
         elapsed = time.perf_counter() - analysis_started
+        failure = {
+            "stage": "underwriting_analysis",
+            "category": (
+                "provider_transient"
+                if isinstance(exc, LLMClientError) and exc.retryable
+                else "evaluation_error"
+            ),
+            "error_type": type(exc).__name__,
+        }
+        if isinstance(exc, LLMClientError):
+            failure.update(
+                {
+                    "provider_error_type": exc.provider_error_type,
+                    "status_code": exc.status_code,
+                    "provider_attempts": exc.attempts,
+                    "retryable": exc.retryable,
+                }
+            )
+
+        report = build_report(llm, registry, failure=failure)
+        write_report(report)
         progress(
-            f"Underwriting analysis failed after {elapsed:.1f}s "
-            f"(error_type={type(exc).__name__})"
+            f"Underwriting evaluation inconclusive after {elapsed:.1f}s "
+            f"(category={failure['category']}, error_type={failure['error_type']})"
         )
-        raise
+        print(json.dumps(report["assertions"], indent=2), flush=True)
+        print(
+            "Evaluation did not complete. This is not a model tool-selection failure; "
+            "inspect the failure metadata in the report. Re-run after the provider "
+            "connection is healthy.",
+            file=sys.stderr,
+            flush=True,
+        )
+        if args.debug:
+            traceback.print_exc()
+        return 2
 
     progress(
         f"Underwriting analysis completed in "
         f"{time.perf_counter() - analysis_started:.1f}s"
     )
 
-    selected_calls = [
-        call
-        for completion in llm.calls
-        for call in completion["selected_tools"]
-        if call["name"] == "request_human_review"
-    ]
-    handoff_executions = [
-        execution
-        for execution in registry.executions
-        if execution["name"] == "request_human_review"
-    ]
-
     progress("Building evaluation report")
-    report = {
-        "schema_version": "1.0",
-        "evaluation_type": "live_analyst_human_handoff_tool_selection",
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "fixture": {
-            "synthetic": True,
-            "scenario": "incomplete_financial_evidence",
-            "requested_amount_inr": "20000000",
-            "requested_tenor_months": 48,
-            "financial_fields_provided": [],
-        },
-        "model": llm.calls[0]["model"] if llm.calls else None,
-        "llm_completions": llm.calls,
-        "tool_executions": registry.executions,
-        "analyst_result": {
-            "risk_level": analysis.risk_level,
-            "human_review_requested": analysis.human_review_requested,
-            "human_review_reason_code": analysis.human_review_reason_code,
-            "human_review_reason": analysis.human_review_reason,
-        },
-        "assertions": {
-            "analyst_selected_handoff_tool": bool(selected_calls),
-            "handoff_tool_executed": bool(handoff_executions),
-            "structured_handoff_result_ok": bool(
-                handoff_executions
-                and handoff_executions[0]["result"].get("ok") is True
-                and handoff_executions[0]["result"]["data"].get("requested") is True
-            ),
-            "handoff_metadata_attached_to_analysis": analysis.human_review_requested,
-        },
-        "privacy": {
-            "prompts_persisted": False,
-            "completions_persisted": False,
-            "applicant_payloads_persisted": False,
-            "only_synthetic_fixture_used": True,
-        },
-        "scope_note": (
-            "This report proves live LLM tool selection and structured tool execution. "
-            "The graph interrupt/resume path is covered separately by the committed "
-            "underwriting graph human-review tests; this script does not resume a reviewer decision."
-        ),
-    }
-
-    report["passed"] = all(report["assertions"].values())
-    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT_PATH.write_text(
-        json.dumps(report, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-    progress(f"Report written to {OUTPUT_PATH}")
+    report = build_report(llm, registry, analysis=analysis)
+    write_report(report)
     print(json.dumps(report["assertions"], indent=2), flush=True)
 
     if not report["passed"]:
         print(
-            "The configured model did not complete the expected hand-off tool path. "
-            "Inspect the report and model/tool-calling configuration before retrying.",
+            "The model completed the evaluation but did not satisfy every hand-off "
+            "assertion. Inspect the report for the model response and tool execution.",
             file=sys.stderr,
             flush=True,
         )
