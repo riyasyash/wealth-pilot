@@ -1712,7 +1712,14 @@ def test_agent_requires_handoff_for_limited_evidence():
 
 
 def test_agent_fails_closed_if_model_omits_mandatory_handoff():
-    llm = FakeLLM([llm_result(content=VALID_ANALYSIS)])
+    # The model declines both the initial handoff request and the one bounded
+    # safety-escalation retry. The agent must then fail closed.
+    llm = FakeLLM(
+        [
+            llm_result(content=VALID_ANALYSIS),
+            llm_result(content=VALID_ANALYSIS),
+        ]
+    )
     agent = UnderwritingAgent(
         llm,
         required_tool_names=set(),
