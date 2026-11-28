@@ -669,6 +669,26 @@ pytest -q
 
 The repository configures branch coverage and a minimum coverage threshold of 80%.
 
+### Observability and reliability evidence
+
+Run the deterministic fault-injection harness against the production LLM client, with provider calls replaced by deterministic fakes:
+
+```bash
+python -m scripts.fault_injection.production_report \
+  --output reports/m7/fault-injection-production.json
+```
+
+The report records baseline versus hardened success rates, retries and circuit-breaker behaviour. It does not call a live provider or claim live latency measurements. The separate `reports/m7/fault-injection.json` report contains explicitly modelled latency assumptions, not production measurements.
+
+After running the multi-agent committee demo with Langfuse configured, verify the emitted trace without exporting prompts, completions or applicant payloads:
+
+```bash
+python -m scripts.verify_langfuse_trace \
+  --output reports/m7/langfuse-verification.json
+```
+
+The verifier checks nested node/tool spans, LLM generations, model/token/cost fields, pseudonymized session/user context and the allowlisted degradation metadata (`retry_count`, `fallback_used`, `circuit_breaker_state`). The verifier exits non-zero when required trace evidence is missing. Keep the resulting JSON report with the submission evidence.
+
 ---
 
 ## 12. Evaluation Results
