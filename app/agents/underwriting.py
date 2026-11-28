@@ -27,7 +27,7 @@ from app.services.rationale import build_canonical_rationale
 
 logger = logging.getLogger(__name__)
 
-MAX_LLM_ROUNDS = 5
+MAX_LLM_ROUNDS = 7
 MAX_TOOL_CALLS = 8
 DEFAULT_REQUIRED_TOOL_NAMES = frozenset(
     {
@@ -56,6 +56,7 @@ class UnderwritingAgent:
         max_rounds: int = MAX_LLM_ROUNDS,
         max_tool_calls: int = MAX_TOOL_CALLS,
         required_tool_names: set[str] | None = None,
+        enable_human_handoff: bool = False,
     ):
         if not 1 <= max_rounds <= MAX_LLM_ROUNDS:
             raise ValueError(f"max_rounds must be between 1 and {MAX_LLM_ROUNDS}")
@@ -79,6 +80,10 @@ class UnderwritingAgent:
             )
         self.policies = policies or load_policy_bundle()
         self.bureau_lookup = bureau_lookup or external_data.get_credit_bureau_report
+        if enable_human_handoff and "request_human_review" not in self.registry.names:
+            raise ValueError("Human hand-off is enabled but its tool is not registered")
+
+        self.enable_human_handoff = enable_human_handoff
         self.max_rounds = max_rounds
         self.max_tool_calls = max_tool_calls
 
@@ -106,6 +111,8 @@ class UnderwritingAgent:
         tool_schemas = self.registry.get_tool_schemas()
         executed_tool_calls = 0
         executed_tool_results = {}
+        handoff_decision_checked = False
+        human_review_handoff = None
         required_tool_names = set(self.required_tool_names)
 
         # DSCR requires both EBITDA and existing annual debt service.
@@ -159,6 +166,87 @@ class UnderwritingAgent:
                             ),
                         }
                     )
+
+                    if self.enable_human_handoff and not handoff_decision_checked:
+                        handoff_schema = next(
+                            schema
+                            for schema in tool_schemas
+                            if schema["function"]["name"] == "request_human_review"
+                        )
+                        handoff_response = self.llm.complete(
+                            messages,
+                            tools=[handoff_schema],
+                            tool_choice="auto",
+                        )
+                        handoff_decision_checked = True
+
+                        if handoff_response.tool_calls:
+                            assistant_message = {
+                                "role": "assistant",
+                                "content": handoff_response.content,
+                                "tool_calls": [
+                                    {
+                                        "id": call.id,
+                                        "type": "function",
+                                        "function": {
+                                            "name": call.name,
+                                            "arguments": call.arguments,
+                                        },
+                                    }
+                                    for call in handoff_response.tool_calls
+                                ],
+                            }
+                            if handoff_response.reasoning_content is not None:
+                                assistant_message["reasoning_content"] = (
+                                    handoff_response.reasoning_content
+                                )
+                            messages.append(assistant_message)
+
+                            for index, call in enumerate(handoff_response.tool_calls):
+                                if index > 0 or call.name != "request_human_review":
+                                    result = {
+                                        "ok": False,
+                                        "error": {
+                                            "code": "HANDOFF_TOOL_NOT_ALLOWED",
+                                            "message": (
+                                                "Only one request_human_review call is "
+                                                "allowed in this hand-off step."
+                                            ),
+                                        },
+                                    }
+                                elif executed_tool_calls >= self.max_tool_calls:
+                                    result = {
+                                        "ok": False,
+                                        "error": {
+                                            "code": "TOOL_CALL_LIMIT_REACHED",
+                                            "message": (
+                                                "The maximum number of tool executions "
+                                                "has been reached."
+                                            ),
+                                        },
+                                    }
+                                else:
+                                    executed_tool_calls += 1
+                                    result = self.registry.execute(
+                                        call.name,
+                                        call.arguments,
+                                    )
+                                    if result.get("ok") is True:
+                                        human_review_handoff = result["data"]
+
+                                messages.append(
+                                    {
+                                        "role": "tool",
+                                        "tool_call_id": call.id,
+                                        "content": json.dumps(
+                                            result,
+                                            ensure_ascii=False,
+                                            default=str,
+                                        ),
+                                    }
+                                )
+
+                            continue
 
                     response = self.llm.complete(
                         messages,
@@ -421,6 +509,17 @@ class UnderwritingAgent:
 
             result_payload = analysis.model_dump()
             result_payload.update(canonical_rationale)
+            result_payload["human_review_requested"] = human_review_handoff is not None
+            result_payload["human_review_reason_code"] = (
+                human_review_handoff.get("reason_code")
+                if human_review_handoff is not None
+                else None
+            )
+            result_payload["human_review_reason"] = (
+                human_review_handoff.get("reason")
+                if human_review_handoff is not None
+                else None
+            )
 
             result_payload["policy_checks"] = [
                 check.model_dump() for check in policy_result.checks
