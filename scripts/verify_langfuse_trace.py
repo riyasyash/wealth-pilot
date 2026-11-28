@@ -83,9 +83,13 @@ def inspect_trace(observations: list[dict[str, Any]]) -> dict[str, Any]:
         if str(value(row, "name", default="")).startswith("node.")
     ]
     tool_spans = [
-        row for row in spans
-        if any(token in str(value(row, "name", default="")).lower()
-               for token in ("tool.", "tool_", "mcp."))
+        row for row in observations
+        if str(value(row, "type", default="")).upper() == "TOOL"
+        or (
+            str(value(row, "type", default="")).upper() == "SPAN"
+            and any(token in str(value(row, "name", default="")).lower()
+                    for token in ("tool.", "tool_", "mcp."))
+        )
     ]
 
     generation_details = []
@@ -108,6 +112,8 @@ def inspect_trace(observations: list[dict[str, Any]]) -> dict[str, Any]:
         cost_value = as_number(get_value(
             cost, "total", "totalCost", "total_cost"
         ))
+        if cost_value is None:
+            cost_value = as_number(value(row, "totalCost", "total_cost"))
 
         if input_tokens is not None:
             token_totals["input"] += input_tokens
