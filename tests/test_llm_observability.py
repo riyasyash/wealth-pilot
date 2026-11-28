@@ -83,7 +83,7 @@ def test_llm_generation_records_model_usage_and_cost(monkeypatch):
 
     assert observation_args["name"] == "llm.completion"
     assert observation_args["as_type"] == "generation"
-    assert observation_args["model"] == "openai/test-model"
+    assert observation_args["model"] == "test-model"
     assert observation_args["model_parameters"]["temperature"] == 0.2
 
     assert observation.updates == [
