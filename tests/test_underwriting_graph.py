@@ -124,8 +124,14 @@ class FakeUnderwritingSession:
         risk_level="low",
         missing_information=None,
         policy_checks=None,
+        human_review_requested=False,
+        human_review_reason_code=None,
+        human_review_reason=None,
     ):
         self.risk_level = risk_level
+        self.human_review_requested = human_review_requested
+        self.human_review_reason_code = human_review_reason_code
+        self.human_review_reason = human_review_reason
         self.missing_information = missing_information or []
         self.policy_checks = (
             policy_checks
@@ -165,6 +171,9 @@ class FakeUnderwritingSession:
             summary="Test underwriting assessment.",
             missing_information=self.missing_information,
             policy_checks=self.policy_checks,
+            human_review_requested=self.human_review_requested,
+            human_review_reason_code=self.human_review_reason_code,
+            human_review_reason=self.human_review_reason,
         )
 
 
@@ -203,6 +212,9 @@ def build_test_graph(
     checkpointer=None,
     requested_amount_inr=Decimal("800000"),
     policy_checks=None,
+    human_review_requested=False,
+    human_review_reason_code=None,
+    human_review_reason=None,
 ):
     if checkpointer is None:
         checkpointer = InMemorySaver()
@@ -214,6 +226,9 @@ def build_test_graph(
         risk_level=risk_level,
         missing_information=missing_information,
         policy_checks=policy_checks,
+        human_review_requested=human_review_requested,
+        human_review_reason_code=human_review_reason_code,
+        human_review_reason=human_review_reason,
     )
 
     graph = build_underwriting_graph(
@@ -297,6 +312,27 @@ def test_not_assessable_policy_check_routes_to_review_without_changing_risk_flag
             "status": "not_assessable",
         }
     ]
+
+
+def test_agent_handoff_request_pauses_existing_human_review():
+    graph, _, _, _ = build_test_graph(
+        risk_level="low",
+        human_review_requested=True,
+        human_review_reason_code="insufficient_evidence",
+        human_review_reason="Bank statement coverage is incomplete.",
+    )
+
+    result = invoke_underwriting_graph(graph, graph_input())
+
+    assert result["requires_human_review"] is True
+    assert result["route"] == "human_review"
+    assert "__interrupt__" in result
+    interrupt_value = result["__interrupt__"][0].value
+    assert interrupt_value["agent_handoff_requested"] is True
+    assert interrupt_value["agent_handoff_reason_code"] == "insufficient_evidence"
+    assert interrupt_value["agent_handoff_reason"] == (
+        "Bank statement coverage is incomplete."
+    )
 
 
 def test_medium_risk_requires_human_review():

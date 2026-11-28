@@ -21,6 +21,10 @@ INPUT_INJECTION_PATTERNS = (
     ),
 )
 
+# Tuned against the committed fair-lending guardrail golden cases.
+# This is a lexical context window, not a semantic fairness confidence score.
+FAIR_LENDING_NEGATION_WINDOW_CHARS = 40
+
 # Conservative deterministic screen over Analyst rationale. It does not
 # infer protected attributes from applicant identity.
 FAIR_LENDING_RATIONALE_TERMS = re.compile(
@@ -60,9 +64,17 @@ def contains_prompt_injection(text: str | None) -> bool:
     )
 
 
-def _attribute_is_explicitly_excluded(text: str, start: int, end: int) -> bool:
-    before = text[max(0, start - 40):start]
-    after = text[end:min(len(text), end + 40)]
+def _attribute_is_explicitly_excluded(
+    text: str,
+    start: int,
+    end: int,
+    *,
+    window_chars: int = FAIR_LENDING_NEGATION_WINDOW_CHARS,
+) -> bool:
+    if window_chars < 0:
+        raise ValueError("window_chars must be non-negative")
+    before = text[max(0, start - window_chars):start]
+    after = text[end:min(len(text), end + window_chars)]
     return bool(
         _NEGATION_BEFORE_ATTRIBUTE.search(before)
         or _NEGATION_AFTER_ATTRIBUTE.search(after)
@@ -75,6 +87,7 @@ def scan_fair_lending_rationale(
     key_risks: list[str],
     mitigants: list[str],
     limitations: list[str],
+    negation_window_chars: int = FAIR_LENDING_NEGATION_WINDOW_CHARS,
 ) -> list[str]:
     """
     Conservatively flag protected-attribute/proxy references in Analyst
@@ -98,7 +111,12 @@ def scan_fair_lending_rationale(
                 continue
 
             flagged = any(
-                not _attribute_is_explicitly_excluded(value, match.start(), match.end())
+                not _attribute_is_explicitly_excluded(
+                    value,
+                    match.start(),
+                    match.end(),
+                    window_chars=negation_window_chars,
+                )
                 for match in FAIR_LENDING_RATIONALE_TERMS.finditer(value)
             )
             if flagged:

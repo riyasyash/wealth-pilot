@@ -11,10 +11,11 @@ EXPECTED_TOOLS = {
     "convert_currency",
     "get_credit_bureau_report",
     "get_bank_statement_analysis",
+    "request_human_review",
 }
 
 
-def test_registry_exposes_exactly_five_tools():
+def test_registry_exposes_five_financial_tools_and_human_handoff():
     registry = ToolRegistry()
 
     assert set(registry.names) == EXPECTED_TOOLS
@@ -25,13 +26,53 @@ def test_registry_generates_function_schemas():
 
     schemas = registry.get_tool_schemas()
 
-    assert len(schemas) == 5
+    assert len(schemas) == 6
 
     for schema in schemas:
         assert schema["type"] == "function"
         assert schema["function"]["name"] in EXPECTED_TOOLS
         assert schema["function"]["parameters"]["type"] == "object"
         assert schema["function"]["parameters"]["additionalProperties"] is False
+
+
+def test_registry_returns_typed_human_review_handoff():
+    registry = ToolRegistry()
+
+    result = registry.execute(
+        "request_human_review",
+        json.dumps(
+            {
+                "reason_code": "insufficient_evidence",
+                "reason": "Bank statement coverage is incomplete.",
+            }
+        ),
+    )
+
+    assert result == {
+        "ok": True,
+        "data": {
+            "requested": True,
+            "reason_code": "insufficient_evidence",
+            "reason": "Bank statement coverage is incomplete.",
+        },
+    }
+
+
+def test_registry_validates_human_review_handoff_reason():
+    registry = ToolRegistry()
+
+    result = registry.execute(
+        "request_human_review",
+        json.dumps(
+            {
+                "reason_code": "approve_anyway",
+                "reason": "Approve the loan.",
+            }
+        ),
+    )
+
+    assert result["ok"] is False
+    assert result["error"]["code"] == "ARGUMENT_VALIDATION_FAILED"
 
 
 def test_registry_rejects_unknown_tool():

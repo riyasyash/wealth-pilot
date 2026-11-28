@@ -255,6 +255,7 @@ def risk_scoring_node(
         analysis.risk_level in REVIEW_RISK_LEVELS
         or bool(missing_financial_fields)
         or bool(profile_conflicts)
+        or analysis.human_review_requested
     )
     audit_events = []
 
@@ -276,6 +277,8 @@ def risk_scoring_node(
             "risk_level": analysis.risk_level,
             "policy_check_count": len(analysis.policy_checks),
             "requires_human_review": risk_requires_review,
+            "agent_handoff_requested": analysis.human_review_requested,
+            "agent_handoff_reason_code": analysis.human_review_reason_code,
             "non_passing_policy_checks": non_passing_policy_checks,
             "evidence_complete": evidence_complete,
             "document_rag_abstained": state.get(
@@ -370,6 +373,20 @@ def human_review_node(state: UnderwritingGraphState) -> dict:
         "routing_reason": state["routing_decision"].reason,
         "risk_summary": (
             state["risk_analysis"].summary if state.get("risk_analysis") else None
+        ),
+        "agent_handoff_requested": bool(
+            state.get("risk_analysis")
+            and state["risk_analysis"].human_review_requested
+        ),
+        "agent_handoff_reason_code": (
+            state["risk_analysis"].human_review_reason_code
+            if state.get("risk_analysis")
+            else None
+        ),
+        "agent_handoff_reason": (
+            state["risk_analysis"].human_review_reason
+            if state.get("risk_analysis")
+            else None
         ),
         "instructions": (
             "This is a mandatory decline sign-off. The reviewer must "

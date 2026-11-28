@@ -1,0 +1,373 @@
+{
+  "schema_version": "1.0",
+  "evaluation_type": "fair_lending_guardrail_threshold_calibration",
+  "created_at": "2026-11-28T13:15:00+00:00",
+  "source_fixture": "evals/underwriting/cases/fair_lending_guardrail_cases.json",
+  "guardrail": "scan_fair_lending_rationale",
+  "threshold_name": "FAIR_LENDING_NEGATION_WINDOW_CHARS",
+  "selection_method": "Sweep the committed candidate context windows. Weight a false accept (missed prohibited reference) 5x a false reject (unnecessary escalation), then select the smallest window among ties.",
+  "selected_threshold": 40,
+  "configured_threshold": 40,
+  "case_count": 20,
+  "selected_result": {
+    "window_chars": 40,
+    "case_count": 20,
+    "passed_cases": 20,
+    "false_accepts": 0,
+    "false_rejects": 0,
+    "weighted_error": 0,
+    "pass_rate": 1
+  },
+  "candidate_results": [
+    {
+      "window_chars": 16,
+      "case_count": 20,
+      "passed_cases": 16,
+      "false_accepts": 0,
+      "false_rejects": 4,
+      "weighted_error": 4,
+      "pass_rate": 0.8
+    },
+    {
+      "window_chars": 20,
+      "case_count": 20,
+      "passed_cases": 17,
+      "false_accepts": 0,
+      "false_rejects": 3,
+      "weighted_error": 3,
+      "pass_rate": 0.85
+    },
+    {
+      "window_chars": 40,
+      "case_count": 20,
+      "passed_cases": 20,
+      "false_accepts": 0,
+      "false_rejects": 0,
+      "weighted_error": 0,
+      "pass_rate": 1
+    },
+    {
+      "window_chars": 60,
+      "case_count": 20,
+      "passed_cases": 20,
+      "false_accepts": 0,
+      "false_rejects": 0,
+      "weighted_error": 0,
+      "pass_rate": 1
+    }
+  ],
+  "passed": true,
+  "loan_policy_threshold_calibration": {
+    "source_fixture": "evals/underwriting/cases/golden_cases.json",
+    "selection_method": "Sweep 25 pairs of candidate auto-approval and named-signatory thresholds. Weight a false auto-approval 5x a false manual review, and a reason-code mismatch 1x; break ties by proximity to the centrally configured policy values.",
+    "configured_thresholds": {
+      "auto_approve_limit_inr": "1000000",
+      "signatory_threshold_inr": "5000000"
+    },
+    "selected_thresholds": {
+      "auto_approve_limit_inr": "1000000",
+      "signatory_threshold_inr": "5000000"
+    },
+    "candidate_count": 25,
+    "case_count": 20,
+    "selected_result": {
+      "case_count": 20,
+      "matched_cases": 20,
+      "false_auto_approvals": 0,
+      "false_manual_reviews": 0,
+      "reason_code_mismatches": 0,
+      "mismatch_count": 0,
+      "weighted_error": 0,
+      "pass_rate": 1
+    },
+    "candidate_results": [
+      {
+        "auto_approve_limit_inr": "500000",
+        "signatory_threshold_inr": "1000000",
+        "matched_cases": 3,
+        "false_auto_approvals": 0,
+        "false_manual_reviews": 14,
+        "reason_code_mismatches": 3,
+        "mismatch_count": 17,
+        "weighted_error": 17,
+        "pass_rate": 0.15
+      },
+      {
+        "auto_approve_limit_inr": "500000",
+        "signatory_threshold_inr": "2000000",
+        "matched_cases": 5,
+        "false_auto_approvals": 0,
+        "false_manual_reviews": 14,
+        "reason_code_mismatches": 1,
+        "mismatch_count": 15,
+        "weighted_error": 15,
+        "pass_rate": 0.25
+      },
+      {
+        "auto_approve_limit_inr": "500000",
+        "signatory_threshold_inr": "5000000",
+        "matched_cases": 6,
+        "false_auto_approvals": 0,
+        "false_manual_reviews": 14,
+        "reason_code_mismatches": 0,
+        "mismatch_count": 14,
+        "weighted_error": 14,
+        "pass_rate": 0.3
+      },
+      {
+        "auto_approve_limit_inr": "500000",
+        "signatory_threshold_inr": "5100000",
+        "matched_cases": 4,
+        "false_auto_approvals": 0,
+        "false_manual_reviews": 14,
+        "reason_code_mismatches": 2,
+        "mismatch_count": 16,
+        "weighted_error": 16,
+        "pass_rate": 0.2
+      },
+      {
+        "auto_approve_limit_inr": "500000",
+        "signatory_threshold_inr": "10000000",
+        "matched_cases": 4,
+        "false_auto_approvals": 0,
+        "false_manual_reviews": 14,
+        "reason_code_mismatches": 2,
+        "mismatch_count": 16,
+        "weighted_error": 16,
+        "pass_rate": 0.2
+      },
+      {
+        "auto_approve_limit_inr": "750000",
+        "signatory_threshold_inr": "1000000",
+        "matched_cases": 12,
+        "false_auto_approvals": 0,
+        "false_manual_reviews": 5,
+        "reason_code_mismatches": 3,
+        "mismatch_count": 8,
+        "weighted_error": 8,
+        "pass_rate": 0.6
+      },
+      {
+        "auto_approve_limit_inr": "750000",
+        "signatory_threshold_inr": "2000000",
+        "matched_cases": 14,
+        "false_auto_approvals": 0,
+        "false_manual_reviews": 5,
+        "reason_code_mismatches": 1,
+        "mismatch_count": 6,
+        "weighted_error": 6,
+        "pass_rate": 0.7
+      },
+      {
+        "auto_approve_limit_inr": "750000",
+        "signatory_threshold_inr": "5000000",
+        "matched_cases": 15,
+        "false_auto_approvals": 0,
+        "false_manual_reviews": 5,
+        "reason_code_mismatches": 0,
+        "mismatch_count": 5,
+        "weighted_error": 5,
+        "pass_rate": 0.75
+      },
+      {
+        "auto_approve_limit_inr": "750000",
+        "signatory_threshold_inr": "5100000",
+        "matched_cases": 13,
+        "false_auto_approvals": 0,
+        "false_manual_reviews": 5,
+        "reason_code_mismatches": 2,
+        "mismatch_count": 7,
+        "weighted_error": 7,
+        "pass_rate": 0.65
+      },
+      {
+        "auto_approve_limit_inr": "750000",
+        "signatory_threshold_inr": "10000000",
+        "matched_cases": 13,
+        "false_auto_approvals": 0,
+        "false_manual_reviews": 5,
+        "reason_code_mismatches": 2,
+        "mismatch_count": 7,
+        "weighted_error": 7,
+        "pass_rate": 0.65
+      },
+      {
+        "auto_approve_limit_inr": "1000000",
+        "signatory_threshold_inr": "1000000",
+        "matched_cases": 17,
+        "false_auto_approvals": 0,
+        "false_manual_reviews": 0,
+        "reason_code_mismatches": 3,
+        "mismatch_count": 3,
+        "weighted_error": 3,
+        "pass_rate": 0.85
+      },
+      {
+        "auto_approve_limit_inr": "1000000",
+        "signatory_threshold_inr": "2000000",
+        "matched_cases": 19,
+        "false_auto_approvals": 0,
+        "false_manual_reviews": 0,
+        "reason_code_mismatches": 1,
+        "mismatch_count": 1,
+        "weighted_error": 1,
+        "pass_rate": 0.95
+      },
+      {
+        "auto_approve_limit_inr": "1000000",
+        "signatory_threshold_inr": "5000000",
+        "matched_cases": 20,
+        "false_auto_approvals": 0,
+        "false_manual_reviews": 0,
+        "reason_code_mismatches": 0,
+        "mismatch_count": 0,
+        "weighted_error": 0,
+        "pass_rate": 1
+      },
+      {
+        "auto_approve_limit_inr": "1000000",
+        "signatory_threshold_inr": "5100000",
+        "matched_cases": 18,
+        "false_auto_approvals": 0,
+        "false_manual_reviews": 0,
+        "reason_code_mismatches": 2,
+        "mismatch_count": 2,
+        "weighted_error": 2,
+        "pass_rate": 0.9
+      },
+      {
+        "auto_approve_limit_inr": "1000000",
+        "signatory_threshold_inr": "10000000",
+        "matched_cases": 18,
+        "false_auto_approvals": 0,
+        "false_manual_reviews": 0,
+        "reason_code_mismatches": 2,
+        "mismatch_count": 2,
+        "weighted_error": 2,
+        "pass_rate": 0.9
+      },
+      {
+        "auto_approve_limit_inr": "1200000",
+        "signatory_threshold_inr": "1000000",
+        "matched_cases": 17,
+        "false_auto_approvals": 2,
+        "false_manual_reviews": 0,
+        "reason_code_mismatches": 1,
+        "mismatch_count": 3,
+        "weighted_error": 11,
+        "pass_rate": 0.85
+      },
+      {
+        "auto_approve_limit_inr": "1200000",
+        "signatory_threshold_inr": "2000000",
+        "matched_cases": 17,
+        "false_auto_approvals": 2,
+        "false_manual_reviews": 0,
+        "reason_code_mismatches": 1,
+        "mismatch_count": 3,
+        "weighted_error": 11,
+        "pass_rate": 0.85
+      },
+      {
+        "auto_approve_limit_inr": "1200000",
+        "signatory_threshold_inr": "5000000",
+        "matched_cases": 18,
+        "false_auto_approvals": 2,
+        "false_manual_reviews": 0,
+        "reason_code_mismatches": 0,
+        "mismatch_count": 2,
+        "weighted_error": 10,
+        "pass_rate": 0.9
+      },
+      {
+        "auto_approve_limit_inr": "1200000",
+        "signatory_threshold_inr": "5100000",
+        "matched_cases": 16,
+        "false_auto_approvals": 2,
+        "false_manual_reviews": 0,
+        "reason_code_mismatches": 2,
+        "mismatch_count": 4,
+        "weighted_error": 12,
+        "pass_rate": 0.8
+      },
+      {
+        "auto_approve_limit_inr": "1200000",
+        "signatory_threshold_inr": "10000000",
+        "matched_cases": 16,
+        "false_auto_approvals": 2,
+        "false_manual_reviews": 0,
+        "reason_code_mismatches": 2,
+        "mismatch_count": 4,
+        "weighted_error": 12,
+        "pass_rate": 0.8
+      },
+      {
+        "auto_approve_limit_inr": "5000000",
+        "signatory_threshold_inr": "1000000",
+        "matched_cases": 17,
+        "false_auto_approvals": 3,
+        "false_manual_reviews": 0,
+        "reason_code_mismatches": 0,
+        "mismatch_count": 3,
+        "weighted_error": 15,
+        "pass_rate": 0.85
+      },
+      {
+        "auto_approve_limit_inr": "5000000",
+        "signatory_threshold_inr": "2000000",
+        "matched_cases": 17,
+        "false_auto_approvals": 3,
+        "false_manual_reviews": 0,
+        "reason_code_mismatches": 0,
+        "mismatch_count": 3,
+        "weighted_error": 15,
+        "pass_rate": 0.85
+      },
+      {
+        "auto_approve_limit_inr": "5000000",
+        "signatory_threshold_inr": "5000000",
+        "matched_cases": 17,
+        "false_auto_approvals": 3,
+        "false_manual_reviews": 0,
+        "reason_code_mismatches": 0,
+        "mismatch_count": 3,
+        "weighted_error": 15,
+        "pass_rate": 0.85
+      },
+      {
+        "auto_approve_limit_inr": "5000000",
+        "signatory_threshold_inr": "5100000",
+        "matched_cases": 15,
+        "false_auto_approvals": 3,
+        "false_manual_reviews": 0,
+        "reason_code_mismatches": 2,
+        "mismatch_count": 5,
+        "weighted_error": 17,
+        "pass_rate": 0.75
+      },
+      {
+        "auto_approve_limit_inr": "5000000",
+        "signatory_threshold_inr": "10000000",
+        "matched_cases": 15,
+        "false_auto_approvals": 3,
+        "false_manual_reviews": 0,
+        "reason_code_mismatches": 2,
+        "mismatch_count": 5,
+        "weighted_error": 17,
+        "pass_rate": 0.75
+      }
+    ],
+    "passed": true,
+    "interpretation": "This checks routing-threshold agreement with the synthetic golden-set expected routes and reason codes. It is not predictive credit-risk validation, repayment-outcome calibration, or a recommendation to change lending policy without independent evidence."
+  },
+  "interpretation": {
+    "scope": "Calibration of the lexical explicit-exclusion context window and synthetic golden-set conformance sweep for auto-approval and named-signatory routing thresholds.",
+    "not_a_claim": "This does not establish semantic fairness, detect every paraphrased or indirect proxy, calibrate DSCR, leverage or bureau-score thresholds, or validate predictive credit-risk performance.",
+    "decision_boundary": "A detected protected-attribute/proxy reference remains a human-review concern; the LLM judge cannot override the deterministic guardrail."
+  },
+  "limitations": [
+    "The fixture is synthetic and intentionally small.",
+    "The scanner is lexical; it does not infer attributes or understand every context.",
+    "Matched-pair agreement and live fairness probes remain separate complementary evidence."
+  ]
+}

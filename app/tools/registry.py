@@ -9,6 +9,10 @@ from app.domain.external_data_models import (
     BankStatementLookupInput,
     CreditBureauLookupInput,
 )
+from app.domain.underwriting_models import (
+    HumanReviewHandoff,
+    HumanReviewHandoffInput,
+)
 from app.domain.financial_models import (
     CalculateDSCRInput,
     CalculateLoanInterestInput,
@@ -37,6 +41,15 @@ def _lookup_bank(mcp_gateway, args: BankStatementLookupInput):
         args.applicant_id,
         args.start_month,
         args.end_month,
+    )
+
+
+def _request_human_review(args: HumanReviewHandoffInput) -> HumanReviewHandoff:
+    """Return a typed hand-off request for the graph's existing HITL interrupt."""
+    return HumanReviewHandoff(
+        requested=True,
+        reason_code=args.reason_code,
+        reason=args.reason,
     )
 
 
@@ -142,6 +155,20 @@ class ToolRegistry:
                     ),
                     input_model=BankStatementLookupInput,
                     handler=bank_handler,
+                ),
+                ToolDefinition(
+                    name="request_human_review",
+                    description=(
+                        "Request that the underwriting workflow pause for an authorised human reviewer. "
+                        "This tool does not approve, decline, or change a loan decision. "
+                        "Use when: the case is borderline, evidence is insufficient, policy interpretation "
+                        "is uncertain, a compliance concern exists, or you cannot safely complete the assessment. "
+                        "Do not use when: the evidence and policy findings are clear and no review concern exists. "
+                        "Returns: JSON object with requested=true, reason_code and reason. "
+                        "The application will route this request through its existing authorised human-review interrupt."
+                    ),
+                    input_model=HumanReviewHandoffInput,
+                    handler=_request_human_review,
                 ),
             )
         }

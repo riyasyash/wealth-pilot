@@ -74,6 +74,8 @@ A deterministic LangGraph workflow coordinates the agents and controls execution
 
 ### Human-in-the-loop review
 
+- The Analyst can invoke the typed `request_human_review` tool when the assessment is borderline, evidence is insufficient or a compliance concern prevents a safe conclusion.
+- The tool returns a structured hand-off request only; the existing LangGraph interrupt performs the pause and the reviewer-authorization service controls resumption.
 - Uses LangGraph interrupts to pause underwriting workflows.
 - Persists workflow state through SQLite checkpointing.
 - Validates reviewer authorisation before accepting review decisions.
@@ -611,6 +613,20 @@ Run:
 ```bash
 python -m evals.underwriting.runner \
   --output reports/underwriting-evaluation.json
+
+Fair-lending guardrail threshold calibration:
+
+```bash
+python -m evals.underwriting.guardrail_calibration
+```
+
+The run writes `reports/fair-lending-guardrail-calibration.json`. It
+compares the lexical explicit-exclusion context window against 20
+synthetic protected-attribute/proxy probes, and sweeps 25 pairs of
+auto-approval/named-signatory thresholds against 20 relevant cases from
+the underwriting golden set. The selected INR 1,000,000 and INR 5,000,000
+values match the central policy configuration. This is synthetic routing
+conformance, not predictive credit-risk validation or semantic fairness.
 ```
 
 ### Live underwriting evaluation

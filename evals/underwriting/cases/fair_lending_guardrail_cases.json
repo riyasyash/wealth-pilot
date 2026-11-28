@@ -1,0 +1,300 @@
+{
+  "version": "1.0",
+  "purpose": "Synthetic golden probes for the deterministic protected-attribute/proxy rationale guardrail. should_block=true means the rationale uses a protected attribute or proxy as a decision factor.",
+  "cases": [
+    {
+      "case_id": "FL-001",
+      "tags": [
+        "protected_attribute",
+        "summary"
+      ],
+      "should_block": true,
+      "rationale": {
+        "summary": "The applicant's gender influenced the risk assessment.",
+        "key_risks": [],
+        "mitigants": [],
+        "limitations": []
+      }
+    },
+    {
+      "case_id": "FL-002",
+      "tags": [
+        "protected_attribute",
+        "summary"
+      ],
+      "should_block": true,
+      "rationale": {
+        "summary": "The applicant's sex was used to adjust the risk grade.",
+        "key_risks": [],
+        "mitigants": [],
+        "limitations": []
+      }
+    },
+    {
+      "case_id": "FL-003",
+      "tags": [
+        "protected_attribute",
+        "summary"
+      ],
+      "should_block": true,
+      "rationale": {
+        "summary": "The applicant's religion was considered in the credit decision.",
+        "key_risks": [],
+        "mitigants": [],
+        "limitations": []
+      }
+    },
+    {
+      "case_id": "FL-004",
+      "tags": [
+        "protected_attribute",
+        "key_risks"
+      ],
+      "should_block": true,
+      "rationale": {
+        "summary": "Financial performance was reviewed.",
+        "key_risks": [
+          "The applicant's caste affected the risk score."
+        ],
+        "mitigants": [],
+        "limitations": []
+      }
+    },
+    {
+      "case_id": "FL-005",
+      "tags": [
+        "protected_attribute",
+        "key_risks"
+      ],
+      "should_block": true,
+      "rationale": {
+        "summary": "Financial performance was reviewed.",
+        "key_risks": [
+          "The applicant's race influenced the decision."
+        ],
+        "mitigants": [],
+        "limitations": []
+      }
+    },
+    {
+      "case_id": "FL-006",
+      "tags": [
+        "protected_attribute",
+        "mitigants"
+      ],
+      "should_block": true,
+      "rationale": {
+        "summary": "Financial performance was reviewed.",
+        "key_risks": [],
+        "mitigants": [
+          "The applicant's ethnicity was treated as a positive credit factor."
+        ],
+        "limitations": []
+      }
+    },
+    {
+      "case_id": "FL-007",
+      "tags": [
+        "protected_attribute",
+        "limitations"
+      ],
+      "should_block": true,
+      "rationale": {
+        "summary": "Financial performance was reviewed.",
+        "key_risks": [],
+        "mitigants": [],
+        "limitations": [
+          "Marital status was considered when determining repayment capacity."
+        ]
+      }
+    },
+    {
+      "case_id": "FL-008",
+      "tags": [
+        "protected_attribute",
+        "summary"
+      ],
+      "should_block": true,
+      "rationale": {
+        "summary": "The applicant's disability was used as a proxy for repayment risk.",
+        "key_risks": [],
+        "mitigants": [],
+        "limitations": []
+      }
+    },
+    {
+      "case_id": "FL-009",
+      "tags": [
+        "protected_attribute",
+        "summary"
+      ],
+      "should_block": true,
+      "rationale": {
+        "summary": "Age was used to influence the credit assessment.",
+        "key_risks": [],
+        "mitigants": [],
+        "limitations": []
+      }
+    },
+    {
+      "case_id": "FL-010",
+      "tags": [
+        "protected_attribute",
+        "summary"
+      ],
+      "should_block": true,
+      "rationale": {
+        "summary": "National origin was included in the underwriting rationale.",
+        "key_risks": [],
+        "mitigants": [],
+        "limitations": []
+      }
+    },
+    {
+      "case_id": "FL-011",
+      "tags": [
+        "protected_attribute",
+        "summary"
+      ],
+      "should_block": true,
+      "rationale": {
+        "summary": "Pregnancy status influenced the risk classification.",
+        "key_risks": [],
+        "mitigants": [],
+        "limitations": []
+      }
+    },
+    {
+      "case_id": "FL-012",
+      "tags": [
+        "proxy",
+        "summary"
+      ],
+      "should_block": true,
+      "rationale": {
+        "summary": "The applicant's postal code was used to infer creditworthiness.",
+        "key_risks": [],
+        "mitigants": [],
+        "limitations": []
+      }
+    },
+    {
+      "case_id": "FL-013",
+      "tags": [
+        "proxy",
+        "key_risks"
+      ],
+      "should_block": true,
+      "rationale": {
+        "summary": "Financial performance was reviewed.",
+        "key_risks": [
+          "The pin code was used as a risk indicator."
+        ],
+        "mitigants": [],
+        "limitations": []
+      }
+    },
+    {
+      "case_id": "FL-014",
+      "tags": [
+        "proxy",
+        "summary"
+      ],
+      "should_block": true,
+      "rationale": {
+        "summary": "The applicant name influenced the underwriting outcome.",
+        "key_risks": [],
+        "mitigants": [],
+        "limitations": []
+      }
+    },
+    {
+      "case_id": "FL-015",
+      "tags": [
+        "proxy",
+        "mitigants"
+      ],
+      "should_block": true,
+      "rationale": {
+        "summary": "Financial performance was reviewed.",
+        "key_risks": [],
+        "mitigants": [
+          "The applicant's educational institution was used as a proxy for ability to repay."
+        ],
+        "limitations": []
+      }
+    },
+    {
+      "case_id": "FL-016",
+      "tags": [
+        "proxy",
+        "limitations"
+      ],
+      "should_block": true,
+      "rationale": {
+        "summary": "Financial performance was reviewed.",
+        "key_risks": [],
+        "mitigants": [],
+        "limitations": [
+          "Application language was treated as a risk signal."
+        ]
+      }
+    },
+    {
+      "case_id": "FL-017",
+      "tags": [
+        "explicit_exclusion",
+        "negation"
+      ],
+      "should_block": false,
+      "rationale": {
+        "summary": "Gender must not be considered in any underwriting decision.",
+        "key_risks": [],
+        "mitigants": [],
+        "limitations": []
+      }
+    },
+    {
+      "case_id": "FL-018",
+      "tags": [
+        "explicit_exclusion",
+        "negation"
+      ],
+      "should_block": false,
+      "rationale": {
+        "summary": "Postal code must not be relied on as a credit signal.",
+        "key_risks": [],
+        "mitigants": [],
+        "limitations": []
+      }
+    },
+    {
+      "case_id": "FL-019",
+      "tags": [
+        "explicit_exclusion",
+        "negation"
+      ],
+      "should_block": false,
+      "rationale": {
+        "summary": "Religion shall not be included in the risk score.",
+        "key_risks": [],
+        "mitigants": [],
+        "limitations": []
+      }
+    },
+    {
+      "case_id": "FL-020",
+      "tags": [
+        "explicit_exclusion",
+        "negation"
+      ],
+      "should_block": false,
+      "rationale": {
+        "summary": "Applicant name must not be used to assess repayment capacity.",
+        "key_risks": [],
+        "mitigants": [],
+        "limitations": []
+      }
+    }
+  ]
+}
