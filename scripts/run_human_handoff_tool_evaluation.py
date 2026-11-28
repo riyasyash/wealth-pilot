@@ -25,7 +25,7 @@ from app.mcp.client import MCPClient
 from app.services.mcp_gateway import MCPGateway
 
 
-OUTPUT_PATH = Path("reports/underwriting-human-handoff-tool-run.json")
+OUTPUT_PATH = Path("reports/m2/human-handoff-tool-run-20261128.json")
 
 
 def progress(message: str) -> None:
@@ -247,7 +247,8 @@ def build_report(
         "passed": passed,
         "fixture": {
             "synthetic": True,
-            "scenario": "incomplete_financial_evidence",
+            "scenario": "partial_bank_statement_coverage_requires_review",
+            "expected_evidence_sufficiency": "limited",
             "requested_amount_inr": "20000000",
             "requested_tenor_months": 48,
             "financial_fields_provided": [],
@@ -259,6 +260,11 @@ def build_report(
         "analyst_result": (
             {
                 "risk_level": analysis.risk_level,
+                "evidence_sufficiency_status": (
+                    analysis.evidence_sufficiency.status
+                    if analysis.evidence_sufficiency is not None
+                    else None
+                ),
                 "human_review_requested": analysis.human_review_requested,
                 "human_review_reason_code": analysis.human_review_reason_code,
                 "human_review_reason": analysis.human_review_reason,
