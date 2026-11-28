@@ -1707,7 +1707,7 @@ def test_agent_requires_handoff_for_limited_evidence():
 
     assert result.human_review_requested is True
     assert len(llm.calls) == 2
-    assert llm.calls[0]["kwargs"]["tool_choice"] == "required"
+    assert llm.calls[0]["kwargs"]["tool_choice"] == "auto"
     assert llm.calls[0]["kwargs"]["tools"][0]["function"]["name"] == "request_human_review"
 
 
@@ -1732,6 +1732,7 @@ def test_agent_fails_closed_if_model_omits_mandatory_handoff():
     ):
         agent.analyze(valid_request())
 
-    assert len(llm.calls) == 1
-    assert llm.calls[0]["kwargs"]["tool_choice"] == "required"
+    assert len(llm.calls) == 2
+    assert all(call["kwargs"]["tool_choice"] == "auto" for call in llm.calls)
+    assert "MANDATORY SAFETY ESCALATION" in llm.calls[1]["messages"][-1]["content"]
 
