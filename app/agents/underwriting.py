@@ -311,6 +311,11 @@ class UnderwritingAgent:
                         "tenor_months": request.requested_tenor_months,
                     }
                 )
+                if executed_tool_calls >= self.max_tool_calls:
+                    raise UnderwritingAgentError(
+                        "The maximum number of tool executions has been reached."
+                    )
+                executed_tool_calls += 1
                 interest_result = self.registry.execute(
                     "calculate_loan_interest",
                     interest_arguments,
