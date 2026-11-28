@@ -5,6 +5,11 @@ import threading
 from collections import defaultdict
 from typing import Any
 
+from app.observability.thresholds import (
+    KPI_ALERT_THRESHOLDS,
+    evaluate_kpi_alerts,
+)
+
 
 class MetricsCollector:
     """Thread-safe in-process LLM metrics grouped by run and agent."""
@@ -135,7 +140,7 @@ class MetricsCollector:
             record for records in bureau_records_by_run.values() for record in records
         ]
 
-        return {
+        snapshot = {
             "overall": self._aggregate(all_records),
             "runs": {
                 current_run: {
@@ -159,6 +164,9 @@ class MetricsCollector:
                 },
             },
         }
+        snapshot["alert_thresholds"] = dict(KPI_ALERT_THRESHOLDS)
+        snapshot["alerts"] = evaluate_kpi_alerts(snapshot)
+        return snapshot
 
     def reset(self) -> None:
         """Clear collected metrics. Intended for tests and controlled resets."""
