@@ -61,7 +61,8 @@ def test_report_discloses_mock_provider_and_missing_latency_measurements():
 
     assert report["harness"]["live_provider_calls"] is False
     assert report["harness"]["latency_measurements_included"] is False
-    assert report["harness"]["llm_provider_fallback_implemented"] is False
+    assert report["harness"]["llm_provider_fallback_supported"] is True
+    assert report["harness"]["llm_provider_fallback_exercised"] is False
 
 
 def test_baseline_disables_retries_and_circuit_breaking():

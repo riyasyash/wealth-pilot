@@ -17,6 +17,10 @@ class LLMConfig:
     api_key: str | None = field(default=None, repr=False)
     api_base: str | None = None
     llm_mode: str = "direct"
+    fallback_model: str | None = None
+    fallback_llm_mode: str | None = None
+    fallback_api_base: str | None = None
+    fallback_api_key: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_env(cls) -> "LLMConfig":
@@ -59,4 +63,10 @@ class LLMConfig:
             api_key=os.getenv("LLM_API_KEY"),
             api_base=api_base.rstrip("/"),
             llm_mode=llm_mode,
+            fallback_model=os.getenv("LLM_FALLBACK_MODEL") or None,
+            fallback_llm_mode=(
+                os.getenv("LLM_FALLBACK_MODE", "").strip().lower() or None
+            ),
+            fallback_api_base=os.getenv("LLM_FALLBACK_API_BASE") or None,
+            fallback_api_key=os.getenv("LLM_FALLBACK_API_KEY") or None,
         )
