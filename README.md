@@ -169,7 +169,8 @@ The workflow separates analysis from decision authority.
 For additional implementation details, see:
 
 - [M5 — LangGraph Underwriting Architecture](docs/m5-architecture.md)
-- [M6 — Multi-Agent Underwriting Committee and MCP Architecture](docs/m6-architecture.md)\n- [M8 — Evaluation, Guardrails and Deployment Architecture](docs/m8-architecture.md)
+- [M6 — Multi-Agent Underwriting Committee and MCP Architecture](docs/m6-architecture.md)
+- [M8 — Evaluation, Guardrails and Deployment Architecture](docs/m8-architecture.md)\n- [M8 — Evaluation, Guardrails and Deployment Architecture](docs/m8-architecture.md)
 
 ---
 
@@ -214,6 +215,8 @@ wealth-pilot/
 ├── scripts/             # Indexing, demos and evaluation utilities
 ├── tests/               # Automated test suite
 ├── .env.example
+├── Dockerfile
+├── .dockerignore
 ├── requirements.in
 ├── requirements.txt
 ├── requirements-dev.in
@@ -382,6 +385,39 @@ The API will report an unavailable runtime if the policy index is empty.
 ---
 
 ## 9. Running the Application
+
+### Run with Docker
+
+Build the image from the repository root:
+
+```bash
+docker build -t wealth-pilot:local .
+```
+
+Create a persistent volume for the Qdrant index and SQLite runtime state, then start the API:
+
+```bash
+docker volume create wealthpilot-runtime
+
+docker run --rm \
+  --name wealth-pilot \
+  --env-file .env \
+  -p 8000:8000 \
+  -v wealthpilot-runtime:/app/data/wealthpilot/runtime \
+  wealth-pilot:local
+```
+
+On first startup, the container builds the policy index if the persistent Qdrant store is empty. Subsequent starts reuse the indexed data. The volume also preserves working memory and LangGraph checkpoints. Keep `WEALTHPILOT_RUNTIME_DIR` and `WEALTHPILOT_QDRANT_PATH` aligned with the container paths shown above when overriding the defaults.
+
+Check readiness:
+
+```bash
+curl http://localhost:8000/health
+```
+
+Supply credentials through `.env` using `--env-file`; never bake secrets into the image.
+
+### Run without Docker
 
 ### Start the API server
 
