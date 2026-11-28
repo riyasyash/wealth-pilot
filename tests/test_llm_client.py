@@ -349,7 +349,7 @@ def test_gateway_mode_routes_proxy_alias_through_openai_compatible_adapter():
     config = LLMConfig(
         model="wealthpilot-gemini",
         api_key="proxy-test-key",
-        api_base="https://litellm.example.test/v1",
+        api_base="https://litellm.example.test",
         llm_mode="gateway",
     )
     client = LLMClient(config)
@@ -372,8 +372,8 @@ def test_gateway_mode_routes_proxy_alias_through_openai_compatible_adapter():
 
     assert result.content == "Hello from proxy"
     kwargs = mock.call_args.kwargs
-    assert kwargs["model"] == "openai/wealthpilot-gemini"
-    assert kwargs["api_base"] == "https://litellm.example.test/v1"
+    assert kwargs["model"] == "litellm_proxy/wealthpilot-gemini"
+    assert kwargs["api_base"] == "https://litellm.example.test"
     assert kwargs["api_key"] == "proxy-test-key"
 
 
