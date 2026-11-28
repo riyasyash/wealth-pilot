@@ -467,7 +467,7 @@ curl -X POST http://localhost:8000/underwrite \
   -d '{
     "application_id": "ASH-DEMO-001",
     "applicant_id": "ASH-A-00001",
-    "application_text": "Business: Example Auto Components Pvt Ltd. The applicant requests an SME loan to purchase machinery and expand production capacity. Annual revenue is INR 85000000 and EBITDA is INR 16713441. Existing debt is INR 34114701.",
+    "application_text": "Business: Example Auto Components Pvt Ltd. Sector: Auto Components. Location: Pune, Maharashtra. The business requests a term loan of INR 20000000 for a tenor of 48 months. Purpose: Purchase machinery and expand production capacity. Annual revenue is INR 85000000. EBITDA is INR 16713441. Existing debt is INR 34114701.",
     "statement_start_month": "2025-02",
     "statement_end_month": "2026-07",
     "channel": "api",
