@@ -8,12 +8,21 @@
     "provider": "gemini",
     "model": "gemini-3.5-flash-lite"
   },
+  "demo_fixtures": {
+    "m6_committee": {
+      "applicant_id": "ASH-A-00350",
+      "statement_period": "2025-02 to 2026-07",
+      "statement_months": 18,
+      "synthetic": true,
+      "revenue_verification": "not_assessable"
+    }
+  },
   "assets": {
     "mock_api": {
       "tables": {
-        "applicants": 350,
-        "bureau_reports": 350,
-        "bank_statements": 1200,
+        "applicants": 351,
+        "bureau_reports": 351,
+        "bank_statements": 1218,
         "past_decisions": 220,
         "policy_limits": 11,
         "risk_grades": 8,

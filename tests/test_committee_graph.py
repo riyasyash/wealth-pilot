@@ -535,6 +535,66 @@ def test_incomplete_financial_snapshot_bypasses_committee():
     assert "committee_assessment" not in result
 
 
+def test_revenue_verification_limitation_allows_committee_review_but_not_approval():
+    assessment = analysis(
+        risk_level="unable_to_assess",
+        missing_information=[
+            "The available bank statement inflows are not correlated "
+            "with declared revenue and cannot be used as verified revenue."
+        ],
+    ).model_copy(
+        update={
+            "policy_checks": [
+                RuleEvaluation(
+                    rule_id="REVENUE_VERIFICATION",
+                    status="not_assessable",
+                    observed_value=None,
+                    threshold="verified revenue required",
+                    source="reason_codes.csv, bank_statements.csv",
+                    explanation=(
+                        "Bank statement inflows cannot establish verified revenue."
+                    ),
+                )
+            ]
+        }
+    )
+
+    (
+        graph,
+        _,
+        _,
+        _,
+        risk_reviewer,
+        compliance_reviewer,
+        critic,
+    ) = build_committee_graph(analyses=[assessment])
+
+    result = invoke_underwriting_graph(graph, graph_input())
+
+    # The committee must execute.
+    assert len(risk_reviewer.calls) == 1
+    assert len(compliance_reviewer.calls) == 1
+    assert len(critic.calls) == 1
+
+    assert result["committee_review_ready"] is True
+
+    # Revenue verification remains unresolved.
+    assert result["evidence_complete"] is False
+
+    revenue_check = next(
+        check
+        for check in result["policy_checks"]
+        if check.rule_id == "REVENUE_VERIFICATION"
+    )
+    assert revenue_check.status == "not_assessable"
+
+    # Committee acceptance cannot override deterministic routing.
+    assert result["committee_routing_decision"].route == "continue"
+    assert result["route"] == "human_review"
+    assert result["routing_decision"].reason_code == "POLICY_CHECKS_INCOMPLETE"
+    assert "__interrupt__" in result
+
+
 @pytest.mark.parametrize(
     "failure_target",
     ["risk_reviewer", "compliance_reviewer", "committee_critic"],

@@ -14,39 +14,40 @@ from app.services.semantic_index import SemanticIndexStore
 from app.services.working_memory import WorkingMemoryStore
 from app.bootstrap import open_committee_underwriting_graph
 from app.observability.metrics import metrics_collector
-from app.observability.tracing import pseudonymize
+from app.observability.tracing import flush_tracing, pseudonymize
 
 
 def build_demo_input() -> dict:
     return {
         "application_id": "ASH-M6-DEMO-001",
-        "applicant_id": "ASH-A-00001",
+        "applicant_id": "ASH-A-00350",
         "channel": IntakeChannel.WEB_FORM,
         "owner_id": "wealth-pilot-demo",
         "thread_id": f"m6-demo-{uuid4()}",
         "statement_start_month": "2025-02",
         "statement_end_month": "2026-07",
-        "export_receivables_usd": 310000,
+        "export_receivables_usd": 0,
         "user_id": "wealth-pilot-demo-user",
         "application_text": """
-        Business: Ashoka Auto Components Pvt Ltd
+        Business: Saffron Precision Components Pvt Ltd
 Sector: Auto Components
 Requested loan: INR 51,00,000
 Tenor: 36 months
 Purpose: Purchase machinery and expand production capacity.
 
 Financial information from the applicant:
-Annual revenue: INR 2,40,00,000
-Annual EBITDA: INR 36,00,000
-Existing outstanding debt: INR 25,00,000
-Existing annual debt service: INR 8,00,000
-Current assets: INR 65,00,000
-Current liabilities: INR 30,00,000
+Annual revenue: INR 8,50,00,000
+Annual EBITDA: INR 2,40,00,000
+Existing outstanding debt: INR 3,40,00,000
+Existing annual debt service: INR 72,38,000
+Current assets: INR 2,84,16,000
+Current liabilities: INR 1,52,99,000
 Operating history: 96 months
-Collateral value: INR 70,00,000
+Collateral value: INR 1,01,22,000
 
-The applicant has provided bank statements for January 2026
-through June 2026 and requests assessment of the above facility.
+The applicant has provided bank statements covering
+February 2025 through July 2026 and requests assessment
+of the above facility.
         """,
     }
 
@@ -157,12 +158,18 @@ def main() -> int:
                     "metrics": run_metrics,
                     "credit_bureau": bureau_metrics,
                 },
+                "committee_review_ready": result.get(
+                    "committee_review_ready",
+                    False,
+                ),
+                "evidence_complete": result.get(
+                    "evidence_complete",
+                    False,
+                ),
             }
 
-            output_dir = Path("artifacts")
-            output_dir.mkdir(parents=True, exist_ok=True)
-
-            output_path = output_dir / "committee_underwriting_demo.json"
+            output_path = Path("reports/m7/committee-observability.json")
+            output_path.parent.mkdir(parents=True, exist_ok=True)
             output_path.write_text(
                 json.dumps(
                     transcript,
@@ -176,6 +183,7 @@ def main() -> int:
                 ),
                 encoding="utf-8",
             )
+            flush_tracing()
 
             print("\n=== WEALTH PILOT M6 COMMITTEE DEMO ===")
             print(f"Model                 : {config.model}")
@@ -195,7 +203,7 @@ def main() -> int:
             print(f"Final route          : {result.get('route')}")
             print(f"Transcript            : {output_path}")
 
-            if not all((risk_review, compliance_review, critique)):
+            if not all((risk_review, compliance_review, critique, assessment)):
                 print(
                     "\nDEMO INCOMPLETE: one or more committee stages did not execute."
                 )
@@ -255,9 +263,7 @@ def main() -> int:
                 latency = agent_metrics["latency_ms"]
                 agent_cost = agent_metrics.get("cost_usd")
                 cost_display = (
-                    f"${agent_cost:.6f}"
-                    if agent_cost is not None
-                    else "unknown"
+                    f"${agent_cost:.6f}" if agent_cost is not None else "unknown"
                 )
                 print(
                     f"{agent_name:24} "

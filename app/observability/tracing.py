@@ -43,6 +43,20 @@ def tracing_enabled() -> bool:
     return bool(os.getenv("LANGFUSE_PUBLIC_KEY") and os.getenv("LANGFUSE_SECRET_KEY"))
 
 
+def flush_tracing() -> None:
+    """Flush buffered Langfuse observations before a demo process exits."""
+    if not tracing_enabled():
+        return
+
+    try:
+        get_client().flush()
+    except Exception as exc:
+        logger.warning(
+            "Observability flush failed: error_type=%s",
+            type(exc).__name__,
+        )
+
+
 def pseudonymize(value: str | None) -> str | None:
     if not value:
         return None

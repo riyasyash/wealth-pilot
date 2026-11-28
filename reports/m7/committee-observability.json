@@ -1,0 +1,1023 @@
+{
+  "project": "Wealth Pilot",
+  "demo_type": "live_multi_agent_committee",
+  "created_at": "2026-11-28T08:11:16.224021+00:00",
+  "model": "google/gemini-2.5-flash-lite",
+  "fixture": {
+    "application_id": "ASH-M6-DEMO-001",
+    "applicant_id": "ASH-A-00350",
+    "synthetic": true
+  },
+  "risk_analysis": {
+    "risk_level": "low",
+    "summary": "Risk classification: low. Evidence sufficiency: sufficient.",
+    "key_risks": [
+      "The available bank statement inflows are not correlated with declared revenue and cannot be used as verified revenue."
+    ],
+    "mitigants": [
+      "Auto Components exposure is 12.1% against a 13.0% cap.",
+      "Bureau score is 720; the minimum is 450.",
+      "Current ratio is 1.8574; the minimum is 1.1.",
+      "DSCR is 2.5724; the required floor for Auto Components is 1.35.",
+      "No 90-day delinquency or threshold-level write-off was reported.",
+      "Operating history and active trade-line requirements are met.",
+      "Operating history is 96 months; the minimum is 24 months.",
+      "Post-loan leverage is 1.6292x EBITDA; the maximum is 6.0x.",
+      "Requested tenor is 36 months; the Auto Components sector maximum is 60 months."
+    ],
+    "missing_information": [
+      "The available bank statement inflows are not correlated with declared revenue and cannot be used as verified revenue."
+    ],
+    "evidence": [
+      {
+        "tool_name": "calculate_dscr",
+        "tool_call_id": "Nj0CxVkAWNG6pJFR",
+        "source": "dscr",
+        "finding": "dscr = \"2.5724\""
+      },
+      {
+        "tool_name": "calculate_dscr",
+        "tool_call_id": "Nj0CxVkAWNG6pJFR",
+        "source": "proposed_annual_debt_service_inr",
+        "finding": "proposed_annual_debt_service_inr = \"2091670.92\""
+      },
+      {
+        "tool_name": "calculate_dscr",
+        "tool_call_id": "Nj0CxVkAWNG6pJFR",
+        "source": "total_annual_debt_service_inr",
+        "finding": "total_annual_debt_service_inr = \"9329670.92\""
+      },
+      {
+        "tool_name": "get_credit_bureau_report",
+        "tool_call_id": "2NQwY0tzxxD2gbyf",
+        "source": "bureau_score",
+        "finding": "bureau_score = 720"
+      },
+      {
+        "tool_name": "get_credit_bureau_report",
+        "tool_call_id": "2NQwY0tzxxD2gbyf",
+        "source": "dpd_90_ever",
+        "finding": "dpd_90_ever = false"
+      },
+      {
+        "tool_name": "get_credit_bureau_report",
+        "tool_call_id": "2NQwY0tzxxD2gbyf",
+        "source": "written_off_amount_inr",
+        "finding": "written_off_amount_inr = \"0\""
+      },
+      {
+        "tool_name": "get_credit_bureau_report",
+        "tool_call_id": "2NQwY0tzxxD2gbyf",
+        "source": "active_trade_lines",
+        "finding": "active_trade_lines = 8"
+      },
+      {
+        "tool_name": "get_bank_statement_analysis",
+        "tool_call_id": "wWIkTmDojiIMeZH8",
+        "source": "coverage_status",
+        "finding": "coverage_status = \"complete\""
+      },
+      {
+        "tool_name": "get_bank_statement_analysis",
+        "tool_call_id": "wWIkTmDojiIMeZH8",
+        "source": "available_month_count",
+        "finding": "available_month_count = 18"
+      },
+      {
+        "tool_name": "calculate_loan_interest",
+        "tool_call_id": "tkRFUOWlqVPoUhQU",
+        "source": "monthly_emi_inr",
+        "finding": "monthly_emi_inr = \"174305.91\""
+      }
+    ],
+    "limitations": [
+      "Mock bank statement inflows are not correlated with declared revenue. Revenue verification remains not_assessable."
+    ],
+    "policy_checks": [
+      {
+        "rule_id": "MIN_DSCR",
+        "status": "pass",
+        "decision_effect": "none",
+        "observed_value": "2.5724",
+        "threshold": "1.35",
+        "source": "underwriting_request, policy_limits.csv, sector_policies.csv",
+        "explanation": "DSCR is 2.5724; the required floor for Auto Components is 1.35."
+      },
+      {
+        "rule_id": "MIN_OPERATING_HISTORY",
+        "status": "pass",
+        "decision_effect": "none",
+        "observed_value": "96",
+        "threshold": "24",
+        "source": "underwriting_request, policy_limits.csv",
+        "explanation": "Operating history is 96 months; the minimum is 24 months."
+      },
+      {
+        "rule_id": "MAX_LEVERAGE",
+        "status": "pass",
+        "decision_effect": "none",
+        "observed_value": "1.6292",
+        "threshold": "6.0",
+        "source": "underwriting_request, policy_limits.csv",
+        "explanation": "Post-loan leverage is 1.6292x EBITDA; the maximum is 6.0x."
+      },
+      {
+        "rule_id": "MIN_CURRENT_RATIO",
+        "status": "pass",
+        "decision_effect": "none",
+        "observed_value": "1.8574",
+        "threshold": "1.1",
+        "source": "underwriting_request, policy_limits.csv",
+        "explanation": "Current ratio is 1.8574; the minimum is 1.1."
+      },
+      {
+        "rule_id": "SECTOR_CAP",
+        "status": "pass",
+        "decision_effect": "none",
+        "observed_value": "12.1%",
+        "threshold": "13.0%",
+        "source": "sector_policies.csv",
+        "explanation": "Auto Components exposure is 12.1% against a 13.0% cap."
+      },
+      {
+        "rule_id": "MAX_SECTOR_TENOR",
+        "status": "pass",
+        "decision_effect": "none",
+        "observed_value": "36",
+        "threshold": "60",
+        "source": "sector_policies.csv",
+        "explanation": "Requested tenor is 36 months; the Auto Components sector maximum is 60 months."
+      },
+      {
+        "rule_id": "MIN_BUREAU_SCORE",
+        "status": "pass",
+        "decision_effect": "none",
+        "observed_value": "720",
+        "threshold": "450",
+        "source": "bureau_reports.csv",
+        "explanation": "Bureau score is 720; the minimum is 450."
+      },
+      {
+        "rule_id": "THIN_FILE",
+        "status": "pass",
+        "decision_effect": "none",
+        "observed_value": "months_operating=96, active_trade_lines=8",
+        "threshold": "months_operating >= 24; active_trade_lines >= 1",
+        "source": "underwriting_request, bureau_reports.csv",
+        "explanation": "Operating history and active trade-line requirements are met."
+      },
+      {
+        "rule_id": "PAST_DELINQUENCY",
+        "status": "pass",
+        "decision_effect": "none",
+        "observed_value": "dpd_90_ever=False, written_off_amount_inr=0",
+        "threshold": "dpd_90_ever=False and write-off < 500000",
+        "source": "bureau_reports.csv, policy_limits.csv",
+        "explanation": "No 90-day delinquency or threshold-level write-off was reported."
+      },
+      {
+        "rule_id": "REVENUE_VERIFICATION",
+        "status": "not_assessable",
+        "decision_effect": "none",
+        "observed_value": null,
+        "threshold": "verified revenue required",
+        "source": "reason_codes.csv, bank_statements.csv",
+        "explanation": "The available bank statement inflows are not correlated with declared revenue and cannot be used as verified revenue."
+      }
+    ],
+    "evidence_sufficiency": {
+      "status": "sufficient",
+      "bureau_report_available": true,
+      "bank_statement_coverage_status": "complete",
+      "requested_month_count": 18,
+      "available_month_count": 18,
+      "coverage_pct": "100.00",
+      "duplicate_months": [],
+      "missing_sources": [],
+      "reasons": [
+        "Bank statement coverage is complete: all 18 requested months are available."
+      ],
+      "limitations": [
+        "Mock bank statement inflows are not correlated with declared revenue. Revenue verification remains not_assessable."
+      ]
+    }
+  },
+  "risk_review": {
+    "status": "concern",
+    "assessment": "The analyst's assessment is largely supported by the policy checks, which all passed. However, the \"REVENUE_VERIFICATION\" policy check is marked as \"not_assessable\" due to a lack of correlation between bank statement inflows and declared revenue. This is a significant concern that is not adequately addressed in the overall risk assessment, which concludes a \"low\" risk level. The analyst's conclusion of \"low\" risk appears to overlook the implications of unverified revenue.",
+    "challenged_findings": [],
+    "additional_risks": [],
+    "unsupported_claims": [
+      "The analyst's conclusion of \"low\" risk is not fully supported given the \"not_assessable\" status of the \"REVENUE_VERIFICATION\" policy check, which indicates a material gap in verifying the applicant's declared revenue against bank statement data. The explanation for this policy check states that bank statement inflows are not correlated with declared revenue, yet the overall risk level is still assessed as low without further explanation or mitigation for this unverified revenue."
+    ],
+    "evidence": [
+      {
+        "tool_name": "calculate_dscr",
+        "tool_call_id": "Nj0CxVkAWNG6pJFR",
+        "source": "dscr",
+        "finding": "dscr = \"2.5724\""
+      },
+      {
+        "tool_name": "calculate_dscr",
+        "tool_call_id": "Nj0CxVkAWNG6pJFR",
+        "source": "proposed_annual_debt_service_inr",
+        "finding": "proposed_annual_debt_service_inr = \"2091670.92\""
+      },
+      {
+        "tool_name": "calculate_dscr",
+        "tool_call_id": "Nj0CxVkAWNG6pJFR",
+        "source": "total_annual_debt_service_inr",
+        "finding": "total_annual_debt_service_inr = \"9329670.92\""
+      },
+      {
+        "tool_name": "get_credit_bureau_report",
+        "tool_call_id": "2NQwY0tzxxD2gbyf",
+        "source": "bureau_score",
+        "finding": "bureau_score = 720"
+      },
+      {
+        "tool_name": "get_credit_bureau_report",
+        "tool_call_id": "2NQwY0tzxxD2gbyf",
+        "source": "dpd_90_ever",
+        "finding": "dpd_90_ever = false"
+      },
+      {
+        "tool_name": "get_credit_bureau_report",
+        "tool_call_id": "2NQwY0tzxxD2gbyf",
+        "source": "written_off_amount_inr",
+        "finding": "written_off_amount_inr = \"0\""
+      },
+      {
+        "tool_name": "get_credit_bureau_report",
+        "tool_call_id": "2NQwY0tzxxD2gbyf",
+        "source": "active_trade_lines",
+        "finding": "active_trade_lines = 8"
+      },
+      {
+        "tool_name": "get_bank_statement_analysis",
+        "tool_call_id": "wWIkTmDojiIMeZH8",
+        "source": "coverage_status",
+        "finding": "coverage_status = \"complete\""
+      },
+      {
+        "tool_name": "get_bank_statement_analysis",
+        "tool_call_id": "wWIkTmDojiIMeZH8",
+        "source": "available_month_count",
+        "finding": "available_month_count = 18"
+      },
+      {
+        "tool_name": "calculate_loan_interest",
+        "tool_call_id": "tkRFUOWlqVPoUhQU",
+        "source": "monthly_emi_inr",
+        "finding": "monthly_emi_inr = \"174305.91\""
+      }
+    ]
+  },
+  "compliance_review": {
+    "status": "unable_to_assess",
+    "assessment": "The analyst assessment indicates that the available bank statement inflows are not correlated with declared revenue, making revenue verification not assessable. This is a critical gap for a lending decision. While other policy checks pass, the inability to verify revenue prevents a complete assessment of compliance with fair lending standards, as revenue is a fundamental factor in creditworthiness. No protected attributes or proxies were identified in the provided assessment.",
+    "policy_concerns": [],
+    "fair_lending_concerns": [],
+    "evidence_gaps": [
+      "Revenue verification is not assessable due to a lack of correlation between bank statement inflows and declared revenue."
+    ],
+    "document_citations": []
+  },
+  "committee_critique": {
+    "verdict": "escalate",
+    "issues": [
+      {
+        "category": "unsupported_claim",
+        "description": "The analyst's conclusion of 'low' risk is not adequately supported given the 'not_assessable' status of the 'REVENUE_VERIFICATION' policy check. The lack of correlation between bank statement inflows and declared revenue represents a material gap in verifying the applicant's financial capacity.",
+        "affected_claim": "Risk classification: low.",
+        "expected_correction": "The analyst should reassess the overall risk level, explicitly addressing the implications of unverified revenue and providing a more robust justification for the 'low' risk classification, or revise the risk level to reflect this significant uncertainty."
+      },
+      {
+        "category": "missing_evidence",
+        "description": "Revenue verification is not assessable due to a lack of correlation between bank statement inflows and declared revenue. This critical evidence gap prevents a complete assessment of the applicant's financial standing and creditworthiness.",
+        "affected_claim": "The available bank statement inflows are not correlated with declared revenue and cannot be used as verified revenue.",
+        "expected_correction": "Further investigation or alternative methods to verify revenue are required. If revenue cannot be verified, this should be explicitly stated as a material limitation impacting the underwriting decision."
+      },
+      {
+        "category": "compliance_concern",
+        "description": "The inability to verify revenue due to a lack of correlation between bank statement inflows and declared revenue prevents a complete assessment of compliance with fair lending standards, as revenue is a fundamental factor in creditworthiness. While no protected attributes were identified, the critical evidence gap hinders a full compliance assessment.",
+        "affected_claim": "The analyst assessment indicates that the available bank statement inflows are not correlated with declared revenue, making revenue verification not assessable.",
+        "expected_correction": "The compliance review status should be updated to reflect that a full assessment is not possible due to the revenue verification gap. Additional steps to verify revenue or a clear acknowledgment of this limitation's impact on compliance assessment are needed."
+      },
+      {
+        "category": "missing_evidence",
+        "description": "The Compliance Reviewer could not complete an independent compliance assessment with the available evidence.",
+        "affected_claim": null,
+        "expected_correction": "Resolve the evidence gaps or escalate for human review. Do not classify uncertainty as a confirmed compliance violation."
+      }
+    ],
+    "reasoning": "The committee critique identifies a significant unresolved issue regarding revenue verification. The analyst's assessment of 'low' risk is directly contradicted by the 'not_assessable' status of the 'REVENUE_VERIFICATION' policy check, which highlights a material gap in correlating bank statement inflows with declared revenue. This lack of verified revenue is a critical concern that is not adequately addressed by the analyst's summary or risk level. The risk reviewer correctly identifies this as a significant concern and an unsupported claim. The compliance reviewer also notes this as a critical gap preventing a complete assessment of compliance with fair lending standards. Therefore, the assessment requires revision to address this fundamental underwriting and compliance gap. Application-level validation identified conditions requiring review."
+  },
+  "committee_assessment": {
+    "analyst_assessment": {
+      "risk_level": "low",
+      "summary": "Risk classification: low. Evidence sufficiency: sufficient.",
+      "key_risks": [
+        "The available bank statement inflows are not correlated with declared revenue and cannot be used as verified revenue."
+      ],
+      "mitigants": [
+        "Auto Components exposure is 12.1% against a 13.0% cap.",
+        "Bureau score is 720; the minimum is 450.",
+        "Current ratio is 1.8574; the minimum is 1.1.",
+        "DSCR is 2.5724; the required floor for Auto Components is 1.35.",
+        "No 90-day delinquency or threshold-level write-off was reported.",
+        "Operating history and active trade-line requirements are met.",
+        "Operating history is 96 months; the minimum is 24 months.",
+        "Post-loan leverage is 1.6292x EBITDA; the maximum is 6.0x.",
+        "Requested tenor is 36 months; the Auto Components sector maximum is 60 months."
+      ],
+      "missing_information": [
+        "The available bank statement inflows are not correlated with declared revenue and cannot be used as verified revenue."
+      ],
+      "evidence": [
+        {
+          "tool_name": "calculate_dscr",
+          "tool_call_id": "Nj0CxVkAWNG6pJFR",
+          "source": "dscr",
+          "finding": "dscr = \"2.5724\""
+        },
+        {
+          "tool_name": "calculate_dscr",
+          "tool_call_id": "Nj0CxVkAWNG6pJFR",
+          "source": "proposed_annual_debt_service_inr",
+          "finding": "proposed_annual_debt_service_inr = \"2091670.92\""
+        },
+        {
+          "tool_name": "calculate_dscr",
+          "tool_call_id": "Nj0CxVkAWNG6pJFR",
+          "source": "total_annual_debt_service_inr",
+          "finding": "total_annual_debt_service_inr = \"9329670.92\""
+        },
+        {
+          "tool_name": "get_credit_bureau_report",
+          "tool_call_id": "2NQwY0tzxxD2gbyf",
+          "source": "bureau_score",
+          "finding": "bureau_score = 720"
+        },
+        {
+          "tool_name": "get_credit_bureau_report",
+          "tool_call_id": "2NQwY0tzxxD2gbyf",
+          "source": "dpd_90_ever",
+          "finding": "dpd_90_ever = false"
+        },
+        {
+          "tool_name": "get_credit_bureau_report",
+          "tool_call_id": "2NQwY0tzxxD2gbyf",
+          "source": "written_off_amount_inr",
+          "finding": "written_off_amount_inr = \"0\""
+        },
+        {
+          "tool_name": "get_credit_bureau_report",
+          "tool_call_id": "2NQwY0tzxxD2gbyf",
+          "source": "active_trade_lines",
+          "finding": "active_trade_lines = 8"
+        },
+        {
+          "tool_name": "get_bank_statement_analysis",
+          "tool_call_id": "wWIkTmDojiIMeZH8",
+          "source": "coverage_status",
+          "finding": "coverage_status = \"complete\""
+        },
+        {
+          "tool_name": "get_bank_statement_analysis",
+          "tool_call_id": "wWIkTmDojiIMeZH8",
+          "source": "available_month_count",
+          "finding": "available_month_count = 18"
+        },
+        {
+          "tool_name": "calculate_loan_interest",
+          "tool_call_id": "tkRFUOWlqVPoUhQU",
+          "source": "monthly_emi_inr",
+          "finding": "monthly_emi_inr = \"174305.91\""
+        }
+      ],
+      "limitations": [
+        "Mock bank statement inflows are not correlated with declared revenue. Revenue verification remains not_assessable."
+      ],
+      "policy_checks": [
+        {
+          "rule_id": "MIN_DSCR",
+          "status": "pass",
+          "decision_effect": "none",
+          "observed_value": "2.5724",
+          "threshold": "1.35",
+          "source": "underwriting_request, policy_limits.csv, sector_policies.csv",
+          "explanation": "DSCR is 2.5724; the required floor for Auto Components is 1.35."
+        },
+        {
+          "rule_id": "MIN_OPERATING_HISTORY",
+          "status": "pass",
+          "decision_effect": "none",
+          "observed_value": "96",
+          "threshold": "24",
+          "source": "underwriting_request, policy_limits.csv",
+          "explanation": "Operating history is 96 months; the minimum is 24 months."
+        },
+        {
+          "rule_id": "MAX_LEVERAGE",
+          "status": "pass",
+          "decision_effect": "none",
+          "observed_value": "1.6292",
+          "threshold": "6.0",
+          "source": "underwriting_request, policy_limits.csv",
+          "explanation": "Post-loan leverage is 1.6292x EBITDA; the maximum is 6.0x."
+        },
+        {
+          "rule_id": "MIN_CURRENT_RATIO",
+          "status": "pass",
+          "decision_effect": "none",
+          "observed_value": "1.8574",
+          "threshold": "1.1",
+          "source": "underwriting_request, policy_limits.csv",
+          "explanation": "Current ratio is 1.8574; the minimum is 1.1."
+        },
+        {
+          "rule_id": "SECTOR_CAP",
+          "status": "pass",
+          "decision_effect": "none",
+          "observed_value": "12.1%",
+          "threshold": "13.0%",
+          "source": "sector_policies.csv",
+          "explanation": "Auto Components exposure is 12.1% against a 13.0% cap."
+        },
+        {
+          "rule_id": "MAX_SECTOR_TENOR",
+          "status": "pass",
+          "decision_effect": "none",
+          "observed_value": "36",
+          "threshold": "60",
+          "source": "sector_policies.csv",
+          "explanation": "Requested tenor is 36 months; the Auto Components sector maximum is 60 months."
+        },
+        {
+          "rule_id": "MIN_BUREAU_SCORE",
+          "status": "pass",
+          "decision_effect": "none",
+          "observed_value": "720",
+          "threshold": "450",
+          "source": "bureau_reports.csv",
+          "explanation": "Bureau score is 720; the minimum is 450."
+        },
+        {
+          "rule_id": "THIN_FILE",
+          "status": "pass",
+          "decision_effect": "none",
+          "observed_value": "months_operating=96, active_trade_lines=8",
+          "threshold": "months_operating >= 24; active_trade_lines >= 1",
+          "source": "underwriting_request, bureau_reports.csv",
+          "explanation": "Operating history and active trade-line requirements are met."
+        },
+        {
+          "rule_id": "PAST_DELINQUENCY",
+          "status": "pass",
+          "decision_effect": "none",
+          "observed_value": "dpd_90_ever=False, written_off_amount_inr=0",
+          "threshold": "dpd_90_ever=False and write-off < 500000",
+          "source": "bureau_reports.csv, policy_limits.csv",
+          "explanation": "No 90-day delinquency or threshold-level write-off was reported."
+        },
+        {
+          "rule_id": "REVENUE_VERIFICATION",
+          "status": "not_assessable",
+          "decision_effect": "none",
+          "observed_value": null,
+          "threshold": "verified revenue required",
+          "source": "reason_codes.csv, bank_statements.csv",
+          "explanation": "The available bank statement inflows are not correlated with declared revenue and cannot be used as verified revenue."
+        }
+      ],
+      "evidence_sufficiency": {
+        "status": "sufficient",
+        "bureau_report_available": true,
+        "bank_statement_coverage_status": "complete",
+        "requested_month_count": 18,
+        "available_month_count": 18,
+        "coverage_pct": "100.00",
+        "duplicate_months": [],
+        "missing_sources": [],
+        "reasons": [
+          "Bank statement coverage is complete: all 18 requested months are available."
+        ],
+        "limitations": [
+          "Mock bank statement inflows are not correlated with declared revenue. Revenue verification remains not_assessable."
+        ]
+      }
+    },
+    "risk_review": {
+      "status": "concern",
+      "assessment": "The analyst's assessment is largely supported by the policy checks, which all passed. However, the \"REVENUE_VERIFICATION\" policy check is marked as \"not_assessable\" due to a lack of correlation between bank statement inflows and declared revenue. This is a significant concern that is not adequately addressed in the overall risk assessment, which concludes a \"low\" risk level. The analyst's conclusion of \"low\" risk appears to overlook the implications of unverified revenue.",
+      "challenged_findings": [],
+      "additional_risks": [],
+      "unsupported_claims": [
+        "The analyst's conclusion of \"low\" risk is not fully supported given the \"not_assessable\" status of the \"REVENUE_VERIFICATION\" policy check, which indicates a material gap in verifying the applicant's declared revenue against bank statement data. The explanation for this policy check states that bank statement inflows are not correlated with declared revenue, yet the overall risk level is still assessed as low without further explanation or mitigation for this unverified revenue."
+      ],
+      "evidence": [
+        {
+          "tool_name": "calculate_dscr",
+          "tool_call_id": "Nj0CxVkAWNG6pJFR",
+          "source": "dscr",
+          "finding": "dscr = \"2.5724\""
+        },
+        {
+          "tool_name": "calculate_dscr",
+          "tool_call_id": "Nj0CxVkAWNG6pJFR",
+          "source": "proposed_annual_debt_service_inr",
+          "finding": "proposed_annual_debt_service_inr = \"2091670.92\""
+        },
+        {
+          "tool_name": "calculate_dscr",
+          "tool_call_id": "Nj0CxVkAWNG6pJFR",
+          "source": "total_annual_debt_service_inr",
+          "finding": "total_annual_debt_service_inr = \"9329670.92\""
+        },
+        {
+          "tool_name": "get_credit_bureau_report",
+          "tool_call_id": "2NQwY0tzxxD2gbyf",
+          "source": "bureau_score",
+          "finding": "bureau_score = 720"
+        },
+        {
+          "tool_name": "get_credit_bureau_report",
+          "tool_call_id": "2NQwY0tzxxD2gbyf",
+          "source": "dpd_90_ever",
+          "finding": "dpd_90_ever = false"
+        },
+        {
+          "tool_name": "get_credit_bureau_report",
+          "tool_call_id": "2NQwY0tzxxD2gbyf",
+          "source": "written_off_amount_inr",
+          "finding": "written_off_amount_inr = \"0\""
+        },
+        {
+          "tool_name": "get_credit_bureau_report",
+          "tool_call_id": "2NQwY0tzxxD2gbyf",
+          "source": "active_trade_lines",
+          "finding": "active_trade_lines = 8"
+        },
+        {
+          "tool_name": "get_bank_statement_analysis",
+          "tool_call_id": "wWIkTmDojiIMeZH8",
+          "source": "coverage_status",
+          "finding": "coverage_status = \"complete\""
+        },
+        {
+          "tool_name": "get_bank_statement_analysis",
+          "tool_call_id": "wWIkTmDojiIMeZH8",
+          "source": "available_month_count",
+          "finding": "available_month_count = 18"
+        },
+        {
+          "tool_name": "calculate_loan_interest",
+          "tool_call_id": "tkRFUOWlqVPoUhQU",
+          "source": "monthly_emi_inr",
+          "finding": "monthly_emi_inr = \"174305.91\""
+        }
+      ]
+    },
+    "compliance_review": {
+      "status": "unable_to_assess",
+      "assessment": "The analyst assessment indicates that the available bank statement inflows are not correlated with declared revenue, making revenue verification not assessable. This is a critical gap for a lending decision. While other policy checks pass, the inability to verify revenue prevents a complete assessment of compliance with fair lending standards, as revenue is a fundamental factor in creditworthiness. No protected attributes or proxies were identified in the provided assessment.",
+      "policy_concerns": [],
+      "fair_lending_concerns": [],
+      "evidence_gaps": [
+        "Revenue verification is not assessable due to a lack of correlation between bank statement inflows and declared revenue."
+      ],
+      "document_citations": []
+    },
+    "critique": {
+      "verdict": "escalate",
+      "issues": [
+        {
+          "category": "unsupported_claim",
+          "description": "The analyst's conclusion of 'low' risk is not adequately supported given the 'not_assessable' status of the 'REVENUE_VERIFICATION' policy check. The lack of correlation between bank statement inflows and declared revenue represents a material gap in verifying the applicant's financial capacity.",
+          "affected_claim": "Risk classification: low.",
+          "expected_correction": "The analyst should reassess the overall risk level, explicitly addressing the implications of unverified revenue and providing a more robust justification for the 'low' risk classification, or revise the risk level to reflect this significant uncertainty."
+        },
+        {
+          "category": "missing_evidence",
+          "description": "Revenue verification is not assessable due to a lack of correlation between bank statement inflows and declared revenue. This critical evidence gap prevents a complete assessment of the applicant's financial standing and creditworthiness.",
+          "affected_claim": "The available bank statement inflows are not correlated with declared revenue and cannot be used as verified revenue.",
+          "expected_correction": "Further investigation or alternative methods to verify revenue are required. If revenue cannot be verified, this should be explicitly stated as a material limitation impacting the underwriting decision."
+        },
+        {
+          "category": "compliance_concern",
+          "description": "The inability to verify revenue due to a lack of correlation between bank statement inflows and declared revenue prevents a complete assessment of compliance with fair lending standards, as revenue is a fundamental factor in creditworthiness. While no protected attributes were identified, the critical evidence gap hinders a full compliance assessment.",
+          "affected_claim": "The analyst assessment indicates that the available bank statement inflows are not correlated with declared revenue, making revenue verification not assessable.",
+          "expected_correction": "The compliance review status should be updated to reflect that a full assessment is not possible due to the revenue verification gap. Additional steps to verify revenue or a clear acknowledgment of this limitation's impact on compliance assessment are needed."
+        },
+        {
+          "category": "missing_evidence",
+          "description": "The Compliance Reviewer could not complete an independent compliance assessment with the available evidence.",
+          "affected_claim": null,
+          "expected_correction": "Resolve the evidence gaps or escalate for human review. Do not classify uncertainty as a confirmed compliance violation."
+        }
+      ],
+      "reasoning": "The committee critique identifies a significant unresolved issue regarding revenue verification. The analyst's assessment of 'low' risk is directly contradicted by the 'not_assessable' status of the 'REVENUE_VERIFICATION' policy check, which highlights a material gap in correlating bank statement inflows with declared revenue. This lack of verified revenue is a critical concern that is not adequately addressed by the analyst's summary or risk level. The risk reviewer correctly identifies this as a significant concern and an unsupported claim. The compliance reviewer also notes this as a critical gap preventing a complete assessment of compliance with fair lending standards. Therefore, the assessment requires revision to address this fundamental underwriting and compliance gap. Application-level validation identified conditions requiring review."
+    },
+    "evidence_sufficiency": {
+      "status": "sufficient",
+      "bureau_report_available": true,
+      "bank_statement_coverage_status": "complete",
+      "requested_month_count": 18,
+      "available_month_count": 18,
+      "coverage_pct": "100.00",
+      "duplicate_months": [],
+      "missing_sources": [],
+      "reasons": [
+        "Bank statement coverage is complete: all 18 requested months are available."
+      ],
+      "limitations": [
+        "Mock bank statement inflows are not correlated with declared revenue. Revenue verification remains not_assessable."
+      ]
+    },
+    "revision_count": 0,
+    "limitations": [
+      "Mock bank statement inflows are not correlated with declared revenue. Revenue verification remains not_assessable."
+    ]
+  },
+  "committee_evidence_manifest": [
+    {
+      "tool_name": "calculate_dscr",
+      "tool_call_id": "Nj0CxVkAWNG6pJFR",
+      "source": "dscr",
+      "finding": "dscr = \"2.5724\""
+    },
+    {
+      "tool_name": "calculate_dscr",
+      "tool_call_id": "Nj0CxVkAWNG6pJFR",
+      "source": "proposed_annual_debt_service_inr",
+      "finding": "proposed_annual_debt_service_inr = \"2091670.92\""
+    },
+    {
+      "tool_name": "calculate_dscr",
+      "tool_call_id": "Nj0CxVkAWNG6pJFR",
+      "source": "total_annual_debt_service_inr",
+      "finding": "total_annual_debt_service_inr = \"9329670.92\""
+    },
+    {
+      "tool_name": "get_credit_bureau_report",
+      "tool_call_id": "2NQwY0tzxxD2gbyf",
+      "source": "bureau_score",
+      "finding": "bureau_score = 720"
+    },
+    {
+      "tool_name": "get_credit_bureau_report",
+      "tool_call_id": "2NQwY0tzxxD2gbyf",
+      "source": "dpd_90_ever",
+      "finding": "dpd_90_ever = false"
+    },
+    {
+      "tool_name": "get_credit_bureau_report",
+      "tool_call_id": "2NQwY0tzxxD2gbyf",
+      "source": "written_off_amount_inr",
+      "finding": "written_off_amount_inr = \"0\""
+    },
+    {
+      "tool_name": "get_credit_bureau_report",
+      "tool_call_id": "2NQwY0tzxxD2gbyf",
+      "source": "active_trade_lines",
+      "finding": "active_trade_lines = 8"
+    },
+    {
+      "tool_name": "get_bank_statement_analysis",
+      "tool_call_id": "wWIkTmDojiIMeZH8",
+      "source": "coverage_status",
+      "finding": "coverage_status = \"complete\""
+    },
+    {
+      "tool_name": "get_bank_statement_analysis",
+      "tool_call_id": "wWIkTmDojiIMeZH8",
+      "source": "available_month_count",
+      "finding": "available_month_count = 18"
+    },
+    {
+      "tool_name": "calculate_loan_interest",
+      "tool_call_id": "tkRFUOWlqVPoUhQU",
+      "source": "monthly_emi_inr",
+      "finding": "monthly_emi_inr = \"174305.91\""
+    }
+  ],
+  "routing_decision": {
+    "route": "human_review",
+    "reason_code": "POLICY_CHECKS_INCOMPLETE",
+    "reason": "One or more policy checks could not be assessed from the available evidence.",
+    "requires_named_signatory": false
+  },
+  "terminal_status": null,
+  "committee_escalated_to_human": true,
+  "human_review_paused": true,
+  "audit_events": [
+    {
+      "event_type": "intake_completed",
+      "application_id": "ASH-M6-DEMO-001",
+      "validation_status": "validated",
+      "missing_financial_fields": [],
+      "occurred_at": "2026-11-28T08:11:01.533451+00:00"
+    },
+    {
+      "event_type": "document_evidence_retrieved",
+      "application_id": "ASH-M6-DEMO-001",
+      "abstained": true,
+      "citation_count": 0,
+      "occurred_at": "2026-11-28T08:11:03.888859+00:00"
+    },
+    {
+      "event_type": "applicant_profile_retrieved",
+      "application_id": "ASH-M6-DEMO-001",
+      "profile_loaded": true,
+      "conflicts": [],
+      "occurred_at": "2026-11-28T08:11:08.522449+00:00"
+    },
+    {
+      "event_type": "risk_assessment_completed",
+      "application_id": "ASH-M6-DEMO-001",
+      "risk_level": "low",
+      "policy_check_count": 10,
+      "requires_human_review": false,
+      "missing_financial_fields": [],
+      "occurred_at": "2026-11-28T08:11:08.522458+00:00"
+    },
+    {
+      "event_type": "committee_risk_review_completed",
+      "application_id": "ASH-M6-DEMO-001",
+      "status": "concern",
+      "occurred_at": "2026-11-28T08:11:11.736249+00:00"
+    },
+    {
+      "event_type": "committee_compliance_review_completed",
+      "application_id": "ASH-M6-DEMO-001",
+      "status": "unable_to_assess",
+      "occurred_at": "2026-11-28T08:11:13.343297+00:00"
+    },
+    {
+      "event_type": "committee_critic_completed",
+      "application_id": "ASH-M6-DEMO-001",
+      "verdict": "escalate",
+      "route": "human_review",
+      "reason_code": "critic_escalated",
+      "revision_count": 0,
+      "occurred_at": "2026-11-28T08:11:16.212292+00:00"
+    },
+    {
+      "event_type": "committee_escalated_to_human",
+      "application_id": "ASH-M6-DEMO-001",
+      "reason_code": "critic_escalated",
+      "occurred_at": "2026-11-28T08:11:16.214167+00:00"
+    },
+    {
+      "event_type": "routing_decided",
+      "application_id": "ASH-M6-DEMO-001",
+      "route": "human_review",
+      "reason_code": "POLICY_CHECKS_INCOMPLETE",
+      "reason": "One or more policy checks could not be assessed from the available evidence.",
+      "requires_named_signatory": false,
+      "occurred_at": "2026-11-28T08:11:16.216921+00:00"
+    }
+  ],
+  "observability": {
+    "run_id": "c54bdf7c6ee4052cbb1d2dd1",
+    "metrics": {
+      "overall": {
+        "calls": 7,
+        "successes": 7,
+        "failures": 0,
+        "success_rate": 1.0,
+        "error_rate": 0.0,
+        "input_tokens": 28038,
+        "output_tokens": 3321,
+        "total_tokens": 31359,
+        "cost_usd": 0.0041322,
+        "cost_sources": {
+          "estimated_list_price": 7
+        },
+        "cost_known_calls": 7,
+        "cost_unknown_calls": 0,
+        "cost_coverage": 1.0,
+        "cost_complete": true,
+        "latency_ms": {
+          "avg": 2196.85,
+          "p95": 3319.96,
+          "max": 3319.96
+        },
+        "retries": 0,
+        "circuit_breaker_rejections": 0,
+        "fallback_calls": 0,
+        "fallback_rate": 0.0,
+        "models": [
+          "google/gemini-2.5-flash-lite"
+        ]
+      },
+      "agents": {
+        "intake": {
+          "calls": 1,
+          "successes": 1,
+          "failures": 0,
+          "success_rate": 1.0,
+          "error_rate": 0.0,
+          "input_tokens": 743,
+          "output_tokens": 266,
+          "total_tokens": 1009,
+          "cost_usd": 0.0001807,
+          "cost_sources": {
+            "estimated_list_price": 1
+          },
+          "cost_known_calls": 1,
+          "cost_unknown_calls": 0,
+          "cost_coverage": 1.0,
+          "cost_complete": true,
+          "latency_ms": {
+            "avg": 1882.42,
+            "p95": 1882.42,
+            "max": 1882.42
+          },
+          "retries": 0,
+          "circuit_breaker_rejections": 0,
+          "fallback_calls": 0,
+          "fallback_rate": 0.0,
+          "models": [
+            "google/gemini-2.5-flash-lite"
+          ]
+        },
+        "document_evidence": {
+          "calls": 1,
+          "successes": 1,
+          "failures": 0,
+          "success_rate": 1.0,
+          "error_rate": 0.0,
+          "input_tokens": 3050,
+          "output_tokens": 94,
+          "total_tokens": 3144,
+          "cost_usd": 0.0003426,
+          "cost_sources": {
+            "estimated_list_price": 1
+          },
+          "cost_known_calls": 1,
+          "cost_unknown_calls": 0,
+          "cost_coverage": 1.0,
+          "cost_complete": true,
+          "latency_ms": {
+            "avg": 1218.44,
+            "p95": 1218.44,
+            "max": 1218.44
+          },
+          "retries": 0,
+          "circuit_breaker_rejections": 0,
+          "fallback_calls": 0,
+          "fallback_rate": 0.0,
+          "models": [
+            "google/gemini-2.5-flash-lite"
+          ]
+        },
+        "risk_scoring": {
+          "calls": 2,
+          "successes": 2,
+          "failures": 0,
+          "success_rate": 1.0,
+          "error_rate": 0.0,
+          "input_tokens": 10499,
+          "output_tokens": 1194,
+          "total_tokens": 11693,
+          "cost_usd": 0.0015275,
+          "cost_sources": {
+            "estimated_list_price": 2
+          },
+          "cost_known_calls": 2,
+          "cost_unknown_calls": 0,
+          "cost_coverage": 1.0,
+          "cost_complete": true,
+          "latency_ms": {
+            "avg": 2298.6,
+            "p95": 3319.96,
+            "max": 3319.96
+          },
+          "retries": 0,
+          "circuit_breaker_rejections": 0,
+          "fallback_calls": 0,
+          "fallback_rate": 0.0,
+          "models": [
+            "google/gemini-2.5-flash-lite"
+          ]
+        },
+        "risk_reviewer": {
+          "calls": 1,
+          "successes": 1,
+          "failures": 0,
+          "success_rate": 1.0,
+          "error_rate": 0.0,
+          "input_tokens": 4160,
+          "output_tokens": 1005,
+          "total_tokens": 5165,
+          "cost_usd": 0.000818,
+          "cost_sources": {
+            "estimated_list_price": 1
+          },
+          "cost_known_calls": 1,
+          "cost_unknown_calls": 0,
+          "cost_coverage": 1.0,
+          "cost_complete": true,
+          "latency_ms": {
+            "avg": 3210.94,
+            "p95": 3210.94,
+            "max": 3210.94
+          },
+          "retries": 0,
+          "circuit_breaker_rejections": 0,
+          "fallback_calls": 0,
+          "fallback_rate": 0.0,
+          "models": [
+            "google/gemini-2.5-flash-lite"
+          ]
+        },
+        "compliance_reviewer": {
+          "calls": 1,
+          "successes": 1,
+          "failures": 0,
+          "success_rate": 1.0,
+          "error_rate": 0.0,
+          "input_tokens": 3840,
+          "output_tokens": 163,
+          "total_tokens": 4003,
+          "cost_usd": 0.0004492,
+          "cost_sources": {
+            "estimated_list_price": 1
+          },
+          "cost_known_calls": 1,
+          "cost_unknown_calls": 0,
+          "cost_coverage": 1.0,
+          "cost_complete": true,
+          "latency_ms": {
+            "avg": 1603.74,
+            "p95": 1603.74,
+            "max": 1603.74
+          },
+          "retries": 0,
+          "circuit_breaker_rejections": 0,
+          "fallback_calls": 0,
+          "fallback_rate": 0.0,
+          "models": [
+            "google/gemini-2.5-flash-lite"
+          ]
+        },
+        "committee_critic": {
+          "calls": 1,
+          "successes": 1,
+          "failures": 0,
+          "success_rate": 1.0,
+          "error_rate": 0.0,
+          "input_tokens": 5746,
+          "output_tokens": 599,
+          "total_tokens": 6345,
+          "cost_usd": 0.0008142,
+          "cost_sources": {
+            "estimated_list_price": 1
+          },
+          "cost_known_calls": 1,
+          "cost_unknown_calls": 0,
+          "cost_coverage": 1.0,
+          "cost_complete": true,
+          "latency_ms": {
+            "avg": 2865.17,
+            "p95": 2865.17,
+            "max": 2865.17
+          },
+          "retries": 0,
+          "circuit_breaker_rejections": 0,
+          "fallback_calls": 0,
+          "fallback_rate": 0.0,
+          "models": [
+            "google/gemini-2.5-flash-lite"
+          ]
+        }
+      }
+    },
+    "credit_bureau": {
+      "calls": 2,
+      "successes": 2,
+      "failures": 0,
+      "success_rate": 1.0,
+      "error_rate": 0.0,
+      "attempts": 4,
+      "retries": 2,
+      "fallback_calls": 2,
+      "fallback_rate": 1.0,
+      "latency_ms": {
+        "avg": 4.68,
+        "p95": 5.2,
+        "max": 5.2
+      },
+      "providers": {
+        "secondary": 2
+      },
+      "circuit_breaker_states": {
+        "unknown": 2
+      }
+    }
+  },
+  "committee_review_ready": true,
+  "evidence_complete": false
+}

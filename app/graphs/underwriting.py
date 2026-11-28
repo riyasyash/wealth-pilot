@@ -13,6 +13,7 @@ from app.graphs.committee import (
     risk_reviewer_node,
     select_committee_entry,
     select_committee_route,
+    is_committee_review_ready,
 )
 from app.graphs.committee_routing import DEFAULT_MAX_COMMITTEE_REVISIONS
 from app.services.reviewer_authorization import ReviewerAuthorizationService
@@ -235,7 +236,11 @@ def risk_scoring_node(
         and not analysis.missing_information
         and not profile_conflicts
     )
-
+    committee_review_ready = is_committee_review_ready(
+        missing_financial_fields=missing_financial_fields,
+        profile_conflicts=profile_conflicts,
+        analysis=analysis,
+    )
     risk_requires_review = (
         analysis.risk_level in REVIEW_RISK_LEVELS
         or bool(missing_financial_fields)
@@ -273,6 +278,7 @@ def risk_scoring_node(
         "requires_human_review": risk_requires_review,
         "policy_checks": analysis.policy_checks,
         "evidence_complete": evidence_complete,
+        "committee_review_ready": committee_review_ready,
         "missing_financial_fields": missing_financial_fields,
         "profile_conflicts": profile_conflicts,
         "audit_events": audit_events,

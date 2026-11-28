@@ -55,3 +55,39 @@ def test_traced_node_preserves_node_result(monkeypatch):
     wrapped = tracing.traced_node("sample", sample_node)
 
     assert wrapped({"value": 5}) == {"result": 10}
+
+
+def test_flush_tracing_flushes_enabled_client(monkeypatch):
+    class FakeClient:
+        def __init__(self):
+            self.flush_calls = 0
+
+        def flush(self):
+            self.flush_calls += 1
+
+    client = FakeClient()
+
+    monkeypatch.setattr(
+        tracing,
+        "tracing_enabled",
+        lambda: True,
+    )
+    monkeypatch.setattr(
+        tracing,
+        "get_client",
+        lambda: client,
+    )
+
+    tracing.flush_tracing()
+
+    assert client.flush_calls == 1
+
+
+def test_flush_tracing_is_noop_when_disabled(monkeypatch):
+    monkeypatch.setattr(
+        tracing,
+        "tracing_enabled",
+        lambda: False,
+    )
+
+    tracing.flush_tracing()

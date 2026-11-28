@@ -497,9 +497,13 @@ python -m scripts.demo_underwriting_committee
 
 This demonstration exercises the multi-agent committee workflow, including risk review, compliance review, committee critique, routing and observability.
 
-The transcript is written to:
+The committee transcript and per-agent observability metrics are written to:
 
-`artifacts/committee_underwriting_demo.json`
+`reports/m7/committee-observability.json`
+
+When Langfuse credentials are configured, the demonstration flushes its traces
+before exiting. Verify the run contains nested workflow-node spans, tool spans,
+and LLM generations with token usage and cost.
 
 Both demonstrations require a configured LLM provider and the indexed policy corpus.
 

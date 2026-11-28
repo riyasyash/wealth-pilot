@@ -15,6 +15,57 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def is_committee_review_ready(
+    *,
+    missing_financial_fields: list[str],
+    profile_conflicts: list[str],
+    analysis,
+) -> bool:
+    """
+    Committee reviewers may examine a sufficiently supported case even
+    when revenue verification is not assessable.
+
+    This does not make the application eligible for approval. The
+    deterministic router still evaluates every policy check.
+    """
+    if missing_financial_fields or profile_conflicts or analysis is None:
+        return False
+
+    evidence = analysis.evidence_sufficiency
+
+    if evidence is None:
+        return False
+
+    if (
+        evidence.status != "sufficient"
+        or not evidence.bureau_report_available
+        or evidence.bank_statement_coverage_status != "complete"
+        or evidence.duplicate_months
+        or evidence.missing_sources
+    ):
+        return False
+
+    # Revenue verification is the one known limitation of the current
+    # synthetic bank dataset. Other missing information remains blocking.
+    for item in analysis.missing_information:
+        normalized = item.lower()
+        if not (
+            "revenue" in normalized
+            and ("bank statement" in normalized or "inflow" in normalized)
+        ):
+            return False
+
+    blocking_unassessed_checks = [
+        check
+        for check in analysis.policy_checks
+        if (
+            check.status == "not_assessable" and check.rule_id != "REVENUE_VERIFICATION"
+        )
+    ]
+
+    return not blocking_unassessed_checks
+
+
 def risk_reviewer_node(state, *, risk_reviewer) -> dict:
     review = risk_reviewer.review(
         financial_snapshot=state["financial_snapshot"],
@@ -145,7 +196,11 @@ def analyst_revision_node(
         state["financial_snapshot"].is_complete
         and not revised_analysis.missing_information
     )
-
+    committee_review_ready = is_committee_review_ready(
+        missing_financial_fields=state.get("missing_financial_fields", []),
+        profile_conflicts=state.get("profile_conflicts", []),
+        analysis=revised_analysis,
+    )
     next_revision_count = state.get("committee_revision_count", 0) + 1
 
     return {
@@ -157,6 +212,7 @@ def analyst_revision_node(
         ),
         "policy_checks": revised_analysis.policy_checks,
         "evidence_complete": evidence_complete,
+        "committee_review_ready": committee_review_ready,
         "committee_revision_count": next_revision_count,
         "audit_events": [
             {
@@ -192,17 +248,11 @@ def select_committee_route(state):
 
 
 def select_committee_entry(state):
-    # Committee review requires a complete financial snapshot and
-    # application-generated evidence sufficiency. Partial evidence
-    # must go directly to the deterministic routing stage.
-    analysis = state.get("risk_analysis")
-
-    if (
-        state.get("underwriting_request") is None
-        or not state.get("evidence_complete", False)
-        or analysis is None
-        or analysis.evidence_sufficiency is None
-    ):
+    # The committee can review a case with complete financial inputs
+    # and sufficient source coverage, even if revenue verification is
+    # explicitly not assessable. The deterministic router remains
+    # responsible for preventing approval in that situation.
+    if not state.get("committee_review_ready", False):
         return "route"
 
     return "committee"

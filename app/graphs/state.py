@@ -66,6 +66,7 @@ class UnderwritingGraphState(TypedDict, total=False):
     # Deterministic policy evaluation
     policy_checks: list[RuleEvaluation]
     evidence_complete: bool
+    committee_review_ready: bool
     requires_human_signoff: bool
 
     # Routing
