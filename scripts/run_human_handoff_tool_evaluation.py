@@ -142,7 +142,7 @@ class RecordingLLM:
                     "error_type": None,
                     "provider_error_type": None,
                     "status_code": None,
-                    "provider_attempts": 1,
+                    "provider_attempts": None,
                     "retryable": False,
                 }
             )
