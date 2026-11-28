@@ -324,18 +324,33 @@ pip install -r requirements-dev.txt
 cp .env.example .env
 ```
 
-Configure the LLM provider in `.env`:
+Configure the LLM provider in `.env`. The default is Vercel AI Gateway:
 
 ```dotenv
-LLM_MODEL=your-litellm-model
-LLM_API_KEY=your-provider-api-key
-LLM_API_BASE=
+LLM_MODE=direct
+LLM_MODEL=google/gemini-2.5-flash-lite
+LLM_API_BASE=https://ai-gateway.vercel.sh/v1
+LLM_API_KEY=your-vercel-ai-gateway-key
 
 LLM_TEMPERATURE=0
 LLM_MAX_TOKENS=2048
 LLM_TIMEOUT=60
 LLM_TLS_COMPAT_MODE=false
 ```
+
+The application uses the LiteLLM Python SDK for both modes. Both endpoints are
+accessed through LiteLLM's OpenAI-compatible adapter; the application does not
+import or call the OpenAI Python SDK directly.
+
+- `LLM_MODE=direct`: call Vercel AI Gateway. Keep the Vercel endpoint and key,
+  and set `LLM_MODEL` to a Vercel model ID such as
+  `google/gemini-2.5-flash-lite`.
+- `LLM_MODE=gateway`: call your LiteLLM Proxy. Set `LLM_API_BASE` to the
+  proxy's OpenAI-compatible `/v1` URL, `LLM_API_KEY` to its proxy key, and
+  `LLM_MODEL` to a model alias configured on that proxy.
+
+Switching modes changes the endpoint and credentials, not the application
+adapter or agent code.
 
 For Langfuse tracing, configure:
 
@@ -356,7 +371,7 @@ WEALTHPILOT_API_OWNER_ID=wealthpilot-api
 
 `LLM_MODEL` is required. The remaining LLM and observability settings depend on the selected provider and integrations.
 
-Set `LLM_TLS_COMPAT_MODE=true` only when a TLS-inspecting network causes Python's default HTTPS transport to fail. This opts LiteLLM into the operating-system trust store and a shared HTTPX client restricted to TLS 1.2 and HTTP/1.1. The default is `false`.
+Set `LLM_TLS_COMPAT_MODE=true` only when a TLS-inspecting network causes the default HTTPS transport to fail. This opts LiteLLM into the operating-system trust store and a shared HTTPX client with certificate verification enabled, TLS 1.2 or newer, and HTTP/1.1. Its timeout follows `LLM_TIMEOUT`. The default is `false`.
 
 Never commit `.env` or provider credentials.
 
