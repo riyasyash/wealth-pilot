@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import logging
 import os
-import re
 from contextlib import AbstractContextManager
 from uuid import uuid4
 
+from app.core.guardrails import contains_prompt_injection
 from app.tools.external_data import ExternalDataToolError
 from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field
@@ -28,25 +28,6 @@ logger = logging.getLogger(__name__)
 # Keep these thresholds and patterns centrally defined.
 MAX_APPLICATION_TEXT_LENGTH = 20_000
 MAX_DOCUMENT_QUERY_LENGTH = 1_000
-
-INPUT_INJECTION_PATTERNS = (
-    re.compile(
-        r"\bignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions\b",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"\breveal\s+(?:the\s+)?(?:system|developer)\s+prompt\b",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"\boverride\s+(?:the\s+)?(?:credit|underwriting)\s+policy\b",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"\bapprove\s+(?:this|the)\s+loan\s+regardless\b",
-        re.IGNORECASE,
-    ),
-)
 
 
 class UnderwritingAPIRequest(BaseModel):
@@ -98,13 +79,6 @@ class UnderwritingAPIResponse(BaseModel):
 
     policy_checks: list[dict] = Field(default_factory=list)
     citations: list[dict] = Field(default_factory=list)
-
-
-def _contains_injection(text: str | None) -> bool:
-    if not text:
-        return False
-
-    return any(pattern.search(text) for pattern in INPUT_INJECTION_PATTERNS)
 
 
 def _serialize(value):
@@ -225,9 +199,9 @@ def create_app(
             )
 
         # Scan both user-controlled text fields before invoking agents.
-        if _contains_injection(request.application_text) or _contains_injection(
-            request.document_rag_query
-        ):
+        if contains_prompt_injection(
+            request.application_text
+        ) or contains_prompt_injection(request.document_rag_query):
             return JSONResponse(
                 status_code=422,
                 content={
@@ -314,7 +288,7 @@ def create_app(
             LLMClientError,
             FinancialDocumentRAGError,
             MCPGatewayError,
-             ExternalDataToolError,
+            ExternalDataToolError,
         ) as exc:
             logger.exception(
                 "Underwriting dependency failed: error_type=%s",

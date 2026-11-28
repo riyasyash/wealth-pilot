@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.core.guardrails import contains_prompt_injection
 from app.services.query_expander import RetrievalQueryExpander
 import json
 import logging
@@ -92,6 +93,25 @@ class FinancialDocumentRAG:
                 "I cannot answer this question because no retrieved "
                 "evidence fits within the context budget."
             )
+
+        # Retrieved documents are untrusted input. Scan the selected
+        # chunks before including them in an LLM prompt.
+        for result in selection.results:
+            content = str(result.payload.get("content", ""))
+
+            if contains_prompt_injection(content):
+                logger.warning(
+                    "Retrieved document injection detected: "
+                    "document_id=%s chunk_id=%s",
+                    result.payload.get("document_id"),
+                    result.point_id,
+                )
+
+                return self._abstention(
+                    "I cannot answer this question because retrieved "
+                    "policy evidence contains instructions that may "
+                    "attempt to override the system or underwriting policy."
+                )
 
         context = self._build_context(list(selection.results))
 
