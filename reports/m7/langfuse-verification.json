@@ -1,0 +1,287 @@
+{
+  "trace_id": "a4c762bf85903fd0715b7b38b064cc9c",
+  "verification": {
+    "observation_count": 20,
+    "root": {
+      "found": true,
+      "name": "wealth-pilot-underwriting",
+      "session_id_present": true,
+      "user_id_present": true
+    },
+    "spans": {
+      "total": 9,
+      "node_spans": 8,
+      "parented_node_spans": 8,
+      "parented_generations": 8,
+      "tool_or_mcp_spans": 3,
+      "node_names": [
+        "node.committee_critic",
+        "node.committee_escalation",
+        "node.compliance_reviewer",
+        "node.document_evidence",
+        "node.intake",
+        "node.risk_reviewer",
+        "node.risk_scoring",
+        "node.route"
+      ],
+      "tool_names": [
+        "tool.get_bank_statement_analysis",
+        "tool.get_credit_bureau_report"
+      ]
+    },
+    "generations": {
+      "count": 8,
+      "all_have_model": true,
+      "input_tokens_available": true,
+      "output_tokens_available": true,
+      "input_tokens_total": 38849,
+      "output_tokens_total": 5634,
+      "cost_available_count": 8,
+      "cost_total": 0.0061385,
+      "items": [
+        {
+          "name": "llm.completion",
+          "model_present": true,
+          "input_tokens": 6641.0,
+          "output_tokens": 313.0,
+          "cost": 0.0007893,
+          "metadata_keys": [
+            "circuit_breaker_state",
+            "fallback_used",
+            "llm_mode",
+            "provider",
+            "resourceAttributes.langfuse.environment",
+            "resourceAttributes.service.instance.id",
+            "resourceAttributes.service.name",
+            "resourceAttributes.telemetry.sdk.language",
+            "resourceAttributes.telemetry.sdk.name",
+            "resourceAttributes.telemetry.sdk.version",
+            "retry_count",
+            "scope.attributes.public_key",
+            "scope.name",
+            "scope.version"
+          ],
+          "retry_count": 0,
+          "fallback_used": false,
+          "circuit_breaker_state": "closed"
+        },
+        {
+          "name": "llm.completion",
+          "model_present": true,
+          "input_tokens": 4149.0,
+          "output_tokens": 138.0,
+          "cost": 0.0004701,
+          "metadata_keys": [
+            "circuit_breaker_state",
+            "fallback_used",
+            "llm_mode",
+            "provider",
+            "resourceAttributes.langfuse.environment",
+            "resourceAttributes.service.instance.id",
+            "resourceAttributes.service.name",
+            "resourceAttributes.telemetry.sdk.language",
+            "resourceAttributes.telemetry.sdk.name",
+            "resourceAttributes.telemetry.sdk.version",
+            "retry_count",
+            "scope.attributes.public_key",
+            "scope.name",
+            "scope.version"
+          ],
+          "retry_count": 0,
+          "fallback_used": false,
+          "circuit_breaker_state": "closed"
+        },
+        {
+          "name": "llm.completion",
+          "model_present": true,
+          "input_tokens": 4465.0,
+          "output_tokens": 1314.0,
+          "cost": 0.0009721,
+          "metadata_keys": [
+            "circuit_breaker_state",
+            "fallback_used",
+            "llm_mode",
+            "provider",
+            "resourceAttributes.langfuse.environment",
+            "resourceAttributes.service.instance.id",
+            "resourceAttributes.service.name",
+            "resourceAttributes.telemetry.sdk.language",
+            "resourceAttributes.telemetry.sdk.name",
+            "resourceAttributes.telemetry.sdk.version",
+            "retry_count",
+            "scope.attributes.public_key",
+            "scope.name",
+            "scope.version"
+          ],
+          "retry_count": 0,
+          "fallback_used": false,
+          "circuit_breaker_state": "closed"
+        },
+        {
+          "name": "llm.completion",
+          "model_present": true,
+          "input_tokens": 7656.0,
+          "output_tokens": 1661.0,
+          "cost": 0.00143,
+          "metadata_keys": [
+            "circuit_breaker_state",
+            "fallback_used",
+            "llm_mode",
+            "provider",
+            "resourceAttributes.langfuse.environment",
+            "resourceAttributes.service.instance.id",
+            "resourceAttributes.service.name",
+            "resourceAttributes.telemetry.sdk.language",
+            "resourceAttributes.telemetry.sdk.name",
+            "resourceAttributes.telemetry.sdk.version",
+            "retry_count",
+            "scope.attributes.public_key",
+            "scope.name",
+            "scope.version"
+          ],
+          "retry_count": 0,
+          "fallback_used": false,
+          "circuit_breaker_state": "closed"
+        },
+        {
+          "name": "llm.completion",
+          "model_present": true,
+          "input_tokens": 6919.0,
+          "output_tokens": 1695.0,
+          "cost": 0.0013699,
+          "metadata_keys": [
+            "circuit_breaker_state",
+            "fallback_used",
+            "llm_mode",
+            "provider",
+            "resourceAttributes.langfuse.environment",
+            "resourceAttributes.service.instance.id",
+            "resourceAttributes.service.name",
+            "resourceAttributes.telemetry.sdk.language",
+            "resourceAttributes.telemetry.sdk.name",
+            "resourceAttributes.telemetry.sdk.version",
+            "retry_count",
+            "scope.attributes.public_key",
+            "scope.name",
+            "scope.version"
+          ],
+          "retry_count": 0,
+          "fallback_used": false,
+          "circuit_breaker_state": "closed"
+        },
+        {
+          "name": "llm.completion",
+          "model_present": true,
+          "input_tokens": 5226.0,
+          "output_tokens": 153.0,
+          "cost": 0.0005838,
+          "metadata_keys": [
+            "circuit_breaker_state",
+            "fallback_used",
+            "llm_mode",
+            "provider",
+            "resourceAttributes.langfuse.environment",
+            "resourceAttributes.service.instance.id",
+            "resourceAttributes.service.name",
+            "resourceAttributes.telemetry.sdk.language",
+            "resourceAttributes.telemetry.sdk.name",
+            "resourceAttributes.telemetry.sdk.version",
+            "retry_count",
+            "scope.attributes.public_key",
+            "scope.name",
+            "scope.version"
+          ],
+          "retry_count": 0,
+          "fallback_used": false,
+          "circuit_breaker_state": "closed"
+        },
+        {
+          "name": "llm.completion",
+          "model_present": true,
+          "input_tokens": 3050.0,
+          "output_tokens": 94.0,
+          "cost": 0.0003426,
+          "metadata_keys": [
+            "circuit_breaker_state",
+            "fallback_used",
+            "llm_mode",
+            "provider",
+            "resourceAttributes.langfuse.environment",
+            "resourceAttributes.service.instance.id",
+            "resourceAttributes.service.name",
+            "resourceAttributes.telemetry.sdk.language",
+            "resourceAttributes.telemetry.sdk.name",
+            "resourceAttributes.telemetry.sdk.version",
+            "retry_count",
+            "scope.attributes.public_key",
+            "scope.name",
+            "scope.version"
+          ],
+          "retry_count": 0,
+          "fallback_used": false,
+          "circuit_breaker_state": "closed"
+        },
+        {
+          "name": "llm.completion",
+          "model_present": true,
+          "input_tokens": 743.0,
+          "output_tokens": 266.0,
+          "cost": 0.0001807,
+          "metadata_keys": [
+            "circuit_breaker_state",
+            "fallback_used",
+            "llm_mode",
+            "provider",
+            "resourceAttributes.langfuse.environment",
+            "resourceAttributes.service.instance.id",
+            "resourceAttributes.service.name",
+            "resourceAttributes.telemetry.sdk.language",
+            "resourceAttributes.telemetry.sdk.name",
+            "resourceAttributes.telemetry.sdk.version",
+            "retry_count",
+            "scope.attributes.public_key",
+            "scope.name",
+            "scope.version"
+          ],
+          "retry_count": 0,
+          "fallback_used": false,
+          "circuit_breaker_state": "closed"
+        }
+      ]
+    },
+    "degradation": {
+      "retry_count_available": true,
+      "fallback_flag_available": true,
+      "breaker_state_available": true,
+      "retry_generations": 0,
+      "fallback_generations": 0,
+      "breaker_state_counts": {
+        "closed": 8,
+        "open": 0,
+        "half_open": 0
+      }
+    }
+  },
+  "checks": {
+    "trace_root_found": true,
+    "nested_node_spans_found": true,
+    "nested_llm_generations_found": true,
+    "llm_generations_found": true,
+    "generation_model_names_present": true,
+    "input_and_output_token_usage_present": true,
+    "generation_cost_present": true,
+    "pseudonymized_session_id_present": true,
+    "pseudonymized_user_id_present": true,
+    "explicit_tool_or_mcp_spans_found": true,
+    "retry_count_metadata_verified": true,
+    "fallback_metadata_verified": true,
+    "circuit_breaker_state_metadata_verified": true
+  },
+  "privacy": {
+    "prompts_or_completions_exported": false,
+    "applicant_payloads_exported": false,
+    "raw_user_or_session_ids_printed": false
+  },
+  "passed": true,
+  "trace_url": "https://us.cloud.langfuse.com/project/cmwq8dvpw0166ad0d98v0roqm/traces/a4c762bf85903fd0715b7b38b064cc9c"
+}
