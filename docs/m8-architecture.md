@@ -483,7 +483,7 @@ Live underwriting evaluation requires the configured LLM provider and API creden
 6. **Revenue verification:** Mock bank inflows are not correlated with declared revenue; revenue verification remains not_assessable.
 7. **Evaluation breadth:** The deterministic 32-case workflow evaluation and smaller live component evaluation provide complementary evidence, but a larger full-production-pipeline evaluation remains desirable.
 8. **Retrieval tuning:** The document-aware context experiment improved deterministic QA results but slightly reduced LLM judge scores.
-9. **Externally hosted deployment:** A Dockerfile is provided for local/container deployment; an externally hosted public endpoint is not part of the current implementation.
+9. **Policy-threshold tuning:** Policy values are centralized in the policy bundle and applied consistently, but the current deterministic workflow golden set uses adapters and does not calculate live financial metrics. It therefore cannot honestly be used to tune DSCR, leverage, loan-size or bureau thresholds. These values have not been changed merely to improve golden-set scores.\n10. **Externally hosted deployment:** A Dockerfile is provided for local/container deployment; an externally hosted public endpoint is not part of the current implementation.
 
 These limitations are retained explicitly so that system capabilities and evaluation claims remain auditable.
 
@@ -512,4 +512,4 @@ These limitations are retained explicitly so that system capabilities and evalua
 
 ---
 
-**Architecture status:** This document records the M8 architecture and evaluation evidence against the current repository implementation. Clean-clone reproducibility, Langfuse UI verification and remaining operational checks must be independently completed before claiming those items as verified.
+**Architecture status:** This document records the M8 architecture and evaluation evidence against the current repository implementation. The project owner reports that a fresh-clone setup is working. Evaluators should independently repeat the README steps. Langfuse UI field verification remains pending, and lending-policy threshold tuning against live financial golden cases remains a known gap.
