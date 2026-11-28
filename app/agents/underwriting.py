@@ -654,23 +654,31 @@ class UnderwritingAgent:
 
         instructions = [
             "Assess the available validated underwriting evidence.",
-            "Retrieve the credit-bureau report and bank-statement evidence.",
             "Do not invent missing facts or financial values.",
+            "Do not cite or claim evidence from a tool that was not executed.",
             "Do not call a calculation tool when its required inputs are unavailable.",
             "Do not interpret missing values as zero.",
         ]
 
+        if "get_credit_bureau_report" in self.required_tool_names:
+            instructions.append("Retrieve and assess the credit-bureau report.")
+
+        if "get_bank_statement_analysis" in self.required_tool_names:
+            instructions.append("Retrieve and assess the bank-statement evidence.")
+
         if (
             request.ebitda_inr is not None
             and request.existing_annual_debt_service_inr is not None
+            and "calculate_dscr" in self.required_tool_names
         ):
             instructions.append("Calculate DSCR using the supplied financial inputs.")
 
-        instructions.append(
-            "Calculate loan repayment and interest using the supplied "
-            "assessment_rate_pct as annual_interest_rate_pct. "
-            "Do not substitute a different interest rate."
-        )
+        if "calculate_loan_interest" in self.required_tool_names:
+            instructions.append(
+                "Calculate loan repayment and interest using the supplied "
+                "assessment_rate_pct as annual_interest_rate_pct. "
+                "Do not substitute a different interest rate."
+            )
 
         if request.export_receivables_usd > 0:
             instructions.append(
