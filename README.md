@@ -611,6 +611,17 @@ Run:
 ```bash
 python -m evals.underwriting.runner \
   --output reports/underwriting-evaluation.json
+
+Fair-lending guardrail threshold calibration:
+
+```bash
+python -m evals.underwriting.guardrail_calibration
+```
+
+The run writes `reports/fair-lending-guardrail-calibration.json` and
+compares the lexical explicit-exclusion context window against 20
+synthetic protected-attribute/proxy probes. This does not tune lending
+policy values or establish semantic fairness.
 ```
 
 ### Live underwriting evaluation
