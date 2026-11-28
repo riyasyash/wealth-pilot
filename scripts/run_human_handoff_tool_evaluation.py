@@ -261,8 +261,8 @@ def build_report(
             {
                 "risk_level": analysis.risk_level,
                 "evidence_sufficiency_status": (
-                    analysis.evidence_sufficiency.status
-                    if analysis.evidence_sufficiency is not None
+                    getattr(analysis, "evidence_sufficiency", None).status
+                    if getattr(analysis, "evidence_sufficiency", None) is not None
                     else None
                 ),
                 "human_review_requested": analysis.human_review_requested,
