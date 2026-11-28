@@ -213,3 +213,15 @@ def test_human_review_interrupt_is_returned_to_api_caller():
     assert body["status"] == "pending_human_review"
     assert body["human_review_required"] is True
     assert body["review_request"]["reason_code"] == "RISK_REQUIRES_REVIEW"
+
+
+def test_malformed_request_returns_client_error_without_invoking_graph():
+    graph = FakeGraph()
+    client = TestClient(create_app(graph=graph))
+
+    response = client.post("/underwrite", json={})
+
+    assert response.status_code == 422
+    assert response.json()["detail"]
+    assert graph.calls == []
+
