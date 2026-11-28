@@ -51,3 +51,15 @@ jobs:
           path: test-results/junit.xml
           if-no-files-found: ignore
           retention-days: 14
+
+  docker-build:
+    name: Docker image build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build application image
+        run: docker build --tag wealth-pilot:ci .
