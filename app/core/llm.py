@@ -47,6 +47,7 @@ def record_llm_metric(
     cost_usd: float | None = None,
     cost_source: str = "unavailable",
     circuit_breaker_rejected: bool = False,
+    fallback_used: bool = False,
 ) -> None:
     """Record safe, aggregated LLM metrics without affecting the request."""
     try:
@@ -63,7 +64,7 @@ def record_llm_metric(
             output_tokens=output_tokens,
             cost_usd=cost_usd,
             circuit_breaker_rejected=circuit_breaker_rejected,
-            fallback_used=False,
+            fallback_used=fallback_used,
             cost_source=cost_source,
         )
     except Exception as exc:
@@ -272,6 +273,11 @@ class LLMClient:
             recovery_timeout=30.0,
             is_failure=is_transient_error,
         )
+        self.fallback_circuit_breaker = CircuitBreaker(
+            failure_threshold=3,
+            recovery_timeout=30.0,
+            is_failure=is_transient_error,
+        )
 
     @retry(
         retry=retry_if_exception(is_transient_error),
@@ -301,6 +307,9 @@ class LLMClient:
         cost_usd = None
         cost_source = "unavailable"
         generation = None
+        fallback_used = False
+        active_model = self.config.model
+        total_attempts = 1
         if response_format and response_format.get("type") == "json_schema":
             response_format = deepcopy(response_format)
 
@@ -379,9 +388,93 @@ class LLMClient:
                     "circuit_breaker_state": "closed",
                 },
             ) as generation:
-                response = self.circuit_breaker.call(
-                    lambda: self._call_provider(**kwargs)
-                )
+                try:
+                    response = self.circuit_breaker.call(
+                        lambda: self._call_provider(**kwargs)
+                    )
+                    total_attempts = max(1, _attempt_count.get())
+                except Exception as primary_error:
+                    primary_attempts = (
+                        0
+                        if isinstance(primary_error, CircuitBreakerOpenError)
+                        else max(1, _attempt_count.get())
+                    )
+                    total_attempts = primary_attempts
+                    fallback_model = self.config.fallback_model
+                    if not fallback_model or not (
+                        is_transient_error(primary_error)
+                        or isinstance(primary_error, CircuitBreakerOpenError)
+                    ):
+                        raise
+
+                    fallback_mode = self.config.fallback_llm_mode or self.config.llm_mode
+                    fallback_kwargs = dict(kwargs)
+                    fallback_kwargs["model"] = fallback_model
+                    if fallback_mode == "gateway":
+                        fallback_kwargs["use_litellm_proxy"] = True
+                    else:
+                        fallback_kwargs.pop("use_litellm_proxy", None)
+                    if fallback_mode == "direct" and fallback_model.startswith("gemini/"):
+                        fallback_kwargs.pop("temperature", None)
+                    if self.config.fallback_api_key:
+                        fallback_kwargs["api_key"] = self.config.fallback_api_key
+                    else:
+                        fallback_kwargs.pop("api_key", None)
+                    if self.config.fallback_api_base:
+                        fallback_kwargs["api_base"] = self.config.fallback_api_base
+                    else:
+                        fallback_kwargs.pop("api_base", None)
+
+                    active_model = fallback_model
+                    fallback_used = True
+                    endpoint_name = "litellm_proxy" if fallback_mode == "gateway" else "direct_provider"
+                    logger.warning(
+                        "Primary LLM provider unavailable; using configured fallback: "
+                        "primary_model=%s fallback_model=%s error_type=%s",
+                        self.config.model, fallback_model, type(primary_error).__name__,
+                    )
+                    with start_observation(
+                        name="llm.fallback_completion",
+                        as_type="generation",
+                        model=fallback_model,
+                        model_parameters={
+                            "temperature": self.config.temperature,
+                            "max_tokens": self.config.max_tokens,
+                            "timeout": self.config.timeout,
+                        },
+                        metadata={
+                            "provider": endpoint_name,
+                            "fallback_used": True,
+                            "primary_model": self.config.model,
+                            "trigger_error_type": type(primary_error).__name__,
+                        },
+                    ) as fallback_generation:
+                        try:
+                            response = self.fallback_circuit_breaker.call(
+                                lambda: self._call_provider(**fallback_kwargs)
+                            )
+                        finally:
+                            total_attempts = primary_attempts + max(1, _attempt_count.get())
+                        _safe_update(
+                            fallback_generation,
+                            model=fallback_model,
+                            metadata={
+                                "fallback_used": True,
+                                "primary_model": self.config.model,
+                                "fallback_model": fallback_model,
+                                "circuit_breaker_state": self.fallback_circuit_breaker.state.value,
+                            },
+                        )
+                    _safe_update(
+                        generation,
+                        model=fallback_model,
+                        metadata={
+                            "provider": endpoint_name,
+                            "fallback_used": True,
+                            "primary_model": self.config.model,
+                            "fallback_model": fallback_model,
+                        },
+                    )
 
                 usage = getattr(response, "usage", None)
                 prompt_tokens = getattr(usage, "prompt_tokens", None)
@@ -419,7 +512,7 @@ class LLMClient:
                     cost_source = "litellm_reported"
                 else:
                     cost_usd, cost_source = estimate_cost(
-                        model=self.config.model,
+                        model=active_model,
                         input_tokens=prompt_tokens,
                         output_tokens=completion_tokens,
                     )
@@ -432,7 +525,7 @@ class LLMClient:
 
                 _safe_update(
                     generation,
-                    model=self.config.model,
+                    model=active_model,
                     usage_details={
                         "input_tokens": prompt_tokens,
                         "output_tokens": completion_tokens,
@@ -441,10 +534,18 @@ class LLMClient:
                     metadata={
                         "provider": endpoint_name,
                         "llm_client": "litellm_sdk",
-                        "llm_mode": self.config.llm_mode,
-                        "retry_count": max(0, _attempt_count.get() - 1),
-                        "fallback_used": False,
-                        "circuit_breaker_state": self.circuit_breaker.state.value,
+                        "llm_mode": self.config.fallback_llm_mode if fallback_used else self.config.llm_mode,
+                        "retry_count": max(0, total_attempts - (2 if fallback_used else 1)),
+                        "fallback_used": fallback_used,
+                        **(
+                            {
+                                "primary_model": self.config.model,
+                                "fallback_model": active_model,
+                            }
+                            if fallback_used
+                            else {}
+                        ),
+                        "circuit_breaker_state": self.fallback_circuit_breaker.state.value if fallback_used else self.circuit_breaker.state.value,
                     },
                 )
 
@@ -463,13 +564,13 @@ class LLMClient:
 
                 if finish_reason == "length":
                     raise LLMClientError(
-                        f"LLM output token limit reached: model={self.config.model}",
-                        model=self.config.model,
+                        f"LLM output token limit reached: model={active_model}",
+                        model=active_model,
                     )
 
                 raise LLMClientError(
                     f"LLM returned empty or non-text content: "
-                    f"model={self.config.model}, "
+                    f"model={active_model}, "
                     f"finish_reason={finish_reason}",
                     model=self.config.model,
                 )
@@ -479,14 +580,14 @@ class LLMClient:
 
             if finish_reason == "length":
                 raise LLMClientError(
-                    f"LLM output token limit reached: model={self.config.model}, "
+                    f"LLM output token limit reached: model={active_model}, "
                     f"max_tokens={self.config.max_tokens}",
-                    model=self.config.model,
+                    model=active_model,
                 )
 
             result = LLMResult(
                 content=content,
-                model=getattr(response, "model", self.config.model),
+                model=getattr(response, "model", active_model),
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
                 latency_ms=(time.perf_counter() - start) * 1000,
@@ -496,17 +597,16 @@ class LLMClient:
                 reasoning_content=reasoning_content,
             )
 
-            attempts = getattr(response, "_llm_attempts", 1)
-
             record_llm_metric(
                 model=result.model,
                 latency_ms=result.latency_ms,
                 success=True,
-                attempts=_attempt_count.get(),
+                attempts=total_attempts,
                 input_tokens=prompt_tokens,
                 output_tokens=completion_tokens,
                 cost_usd=cost_usd,
                 cost_source=cost_source,
+                fallback_used=fallback_used,
             )
 
             return result
@@ -515,23 +615,25 @@ class LLMClient:
             _safe_update(
                 generation,
                 metadata={
-                    "retry_count": max(0, _attempt_count.get() - 1),
-                    "fallback_used": False,
-                    "circuit_breaker_state": self.circuit_breaker.state.value,
+                    "retry_count": max(0, total_attempts - (2 if fallback_used else 1)),
+                    "fallback_used": fallback_used,
+                    "circuit_breaker_state": self.fallback_circuit_breaker.state.value if fallback_used else self.circuit_breaker.state.value,
                 },
             )
             record_llm_metric(
-                model=self.config.model,
+                model=active_model,
                 latency_ms=(time.perf_counter() - start) * 1000,
                 success=False,
-                attempts=exc.attempts,
+                attempts=total_attempts,
                 input_tokens=prompt_tokens,
                 output_tokens=completion_tokens,
                 cost_usd=cost_usd,
                 cost_source=cost_source,
+                fallback_used=fallback_used,
             )
             raise
         except CircuitBreakerOpenError as exc:
+            total_attempts = 0
             logger.warning(
                 "LLM circuit breaker open: model=%s retry_after_seconds=%.2f",
                 self.config.model,
@@ -541,21 +643,22 @@ class LLMClient:
                 generation,
                 metadata={
                     "retry_count": max(0, _attempt_count.get() - 1),
-                    "fallback_used": False,
-                    "circuit_breaker_state": "open",
+                    "fallback_used": fallback_used,
+                    "circuit_breaker_state": self.fallback_circuit_breaker.state.value if fallback_used else "open",
                 },
             )
             record_llm_metric(
-                model=self.config.model,
+                model=active_model,
                 latency_ms=(time.perf_counter() - start) * 1000,
                 success=False,
-                attempts=0,
+                attempts=total_attempts,
                 circuit_breaker_rejected=True,
+                fallback_used=fallback_used,
             )
 
             raise LLMClientError(
-                f"LLM circuit breaker open: model={self.config.model}",
-                model=self.config.model,
+                f"LLM circuit breaker open: model={active_model}",
+                model=active_model,
                 provider_error_type="CircuitBreakerOpenError",
                 attempts=0,
                 retryable=False,
@@ -576,28 +679,29 @@ class LLMClient:
             _safe_update(
                 generation,
                 metadata={
-                    "retry_count": max(0, _attempt_count.get() - 1),
-                    "fallback_used": False,
-                    "circuit_breaker_state": self.circuit_breaker.state.value,
+                    "retry_count": max(0, total_attempts - (2 if fallback_used else 1)),
+                    "fallback_used": fallback_used,
+                    "circuit_breaker_state": self.fallback_circuit_breaker.state.value if fallback_used else self.circuit_breaker.state.value,
                 },
             )
             record_llm_metric(
-                model=self.config.model,
+                model=active_model,
                 latency_ms=(time.perf_counter() - start) * 1000,
                 success=False,
-                attempts=attempts,
+                attempts=total_attempts,
                 input_tokens=prompt_tokens,
                 output_tokens=completion_tokens,
                 cost_usd=cost_usd,
                 cost_source=cost_source,
+                fallback_used=fallback_used,
             )
 
             raise LLMClientError(
-                f"LLM request failed: model={self.config.model}, "
+                f"LLM request failed: model={active_model}, "
                 f"provider_error={type(exc).__name__}, "
                 f"status_code={status_code}, "
-                f"attempts={attempts}",
-                model=self.config.model,
+                f"attempts={total_attempts}",
+                model=active_model,
                 provider_error_type=type(exc).__name__,
                 status_code=status_code,
                 attempts=attempts,
