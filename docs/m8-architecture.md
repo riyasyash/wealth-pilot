@@ -301,7 +301,7 @@ Evidence:
 - reports/underwriting-live-tool-usage.json
 - reports/underwriting-judge-calibration.json
 
-### 6.6 Evaluation limitations
+### 6.6 Judge threshold calibration\n\nThe live judge uses centrally defined minimum dimension and overall scores in `evals/underwriting/thresholds.py`. The committed threshold-calibration report sweeps all 25 combinations of 1–5 thresholds against the five committed judge calibration fixtures. The selected 3/5 neutral-quality floor retains the clean control and rejects all four critical adversarial fixtures.\n\nRun:\n\n~~~bash\npython -m evals.underwriting.threshold_calibration\n~~~\n\nEvidence: `reports/underwriting-threshold-calibration.json`. This is calibration of the LLM-judge quality gate only. It does not tune DSCR, leverage, loan-size, bureau-score or other lending-policy values. The current 32-case deterministic workflow golden set uses adapters and does not calculate live financial metrics, so it cannot honestly be used to tune those policy values.\n\n### 6.7 Evaluation limitations
 
 The results must be interpreted within their scope:
 
@@ -481,7 +481,7 @@ These limitations are retained explicitly so that system capabilities and evalua
 |---|---|
 | M8.C1 — 20+ end-to-end cases | evals/underwriting/cases/golden_cases.json |
 | M8.C2 — Component evaluation and LLM judge | evals/underwriting/, evals/policy_qa/, reports/ |
-| M8.C3 — Code-enforced guardrails | app/core/guardrails.py, app/graphs/committee.py, app/graphs/committee_routing.py, app/graphs/routing.py |
+| M8.C3 — Code-enforced guardrails and judge threshold calibration | app/core/guardrails.py, app/graphs/committee.py, app/graphs/committee_routing.py, app/graphs/routing.py, evals/underwriting/thresholds.py, reports/underwriting-threshold-calibration.json |
 | M8.C4 — FastAPI service and health | app/api/main.py, tests/test_api.py |
 | M8.C5 — Reproducible setup | README.md, .env.example, requirements.txt, requirements-dev.txt, .github/workflows/ci.yml |
 | M8.C6 — Architecture document | docs/m8-architecture.md |
