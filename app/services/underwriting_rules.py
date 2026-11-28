@@ -330,7 +330,8 @@ def evaluate_underwriting_rules(
             ),
             (
                 "THIN_FILE",
-                f"{limits.min_months_operating} months and at least 1 active trade line",
+                f"{limits.min_months_operating} months and at least "
+                f"{limits.min_active_trade_lines} active trade lines",
                 "No bureau report was supplied; active trade lines cannot be assessed.",
             ),
             (
@@ -379,10 +380,11 @@ def evaluate_underwriting_rules(
             )
         )
 
-        if bureau_report.active_trade_lines == 0:
+        if bureau_report.active_trade_lines < limits.min_active_trade_lines:
             thin_file_status = "fail"
             thin_file_explanation = (
-                "Thin-file condition is present: no active trade lines exist."
+                "Thin-file condition is present: active trade lines are "
+                f"below the minimum of {limits.min_active_trade_lines}."
             )
         elif request.months_operating is None:
             thin_file_status = "not_assessable"
@@ -412,7 +414,7 @@ def evaluate_underwriting_rules(
                 ),
                 threshold=(
                     f"months_operating >= {limits.min_months_operating}; "
-                    "active_trade_lines >= 1"
+                    f"active_trade_lines >= {limits.min_active_trade_lines}"
                 ),
                 source="underwriting_request, bureau_reports.csv",
                 explanation=thin_file_explanation,
